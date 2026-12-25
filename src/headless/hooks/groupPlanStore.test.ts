@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   sendGroupPlanDecision: vi.fn(),
   replanGroupPlanLeg: vi.fn(),
   removeGroupPlanLeg: vi.fn(),
+  restoreGroupPlanLeg: vi.fn(),
   runApprovedGroupPlanLegs: vi.fn(),
 }))
 vi.mock('../api/groupPlanApi', () => api)
@@ -15,6 +16,9 @@ vi.mock('../api/storyPlanApi', () => storyApi)
 import { GROUP_PLAN_COPY } from '../utils/groupPlanGateConstants'
 import { STORY_PLAN_GATE_COPY } from '../utils/storyPlanGateConstants'
 import { GroupPlanStore } from './groupPlanStore'
+
+/** The plan gates the person saw as they pressed. */
+const STOPS = { a: 7 }
 
 const VIEW = {
   groupRunId: 'g1',
@@ -96,16 +100,22 @@ describe('GroupPlanStore', () => {
     await store.refresh()
     const sent = deferred<unknown>()
     api.sendGroupPlanDecision.mockReturnValue(sent.promise)
-    const first = store.decide('approve')
-    const again = store.decide('approve')
-    const other = store.reject('a')
+    const first = store.decide('approve', undefined, STOPS)
+    const again = store.decide('approve', undefined, STOPS)
+    const other = store.reject('a', undefined, STOPS)
     expect(store.getState().deciding).toBe('approve')
     sent.resolve(VIEW)
     expect(await first).toBe(true)
     expect(await again).toBe(true)
     expect(await other).toBe(false)
     expect(api.sendGroupPlanDecision).toHaveBeenCalledTimes(1)
-    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', 'approve', undefined, 'mobile', [])
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', {
+      choice: 'approve',
+      note: undefined,
+      decidedVia: 'mobile',
+      newProjects: [],
+      stops: STOPS,
+    })
     expect(store.getState().deciding).toBeUndefined()
   })
 
@@ -131,30 +141,65 @@ describe('GroupPlanStore', () => {
     expect(store.getState().chosen).toEqual({
       video: { visibility: 'public', license: 'UNLICENSED', npmAccess: 'none' },
     })
-    await store.decide('request-changes', 'Split it')
-    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith(
-      'g1',
-      'request-changes',
-      'Split it',
-      'web',
-      [],
-    )
-    await store.decide('approve')
-    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith('g1', 'approve', undefined, 'web', [
-      { projectId: 'video', visibility: 'public', license: 'UNLICENSED', npmAccess: 'none' },
-    ])
+    await store.decide('request-changes', 'Split it', STOPS)
+    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith('g1', {
+      choice: 'request-changes',
+      note: 'Split it',
+      decidedVia: 'web',
+      newProjects: [],
+      stops: STOPS,
+    })
+    await store.decide('approve', undefined, STOPS)
+    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith('g1', {
+      choice: 'approve',
+      note: undefined,
+      decidedVia: 'web',
+      newProjects: [
+        { projectId: 'video', visibility: 'public', license: 'UNLICENSED', npmAccess: 'none' },
+      ],
+      stops: STOPS,
+    })
   })
 
   it('takes a refused decision back, saying so', async () => {
     const store = new GroupPlanStore('g1', () => 'web')
     await store.refresh()
-    api.sendGroupPlanDecision.mockRejectedValue(new Error('no'))
-    expect(await store.decide('request-changes', 'Split it')).toBe(false)
+    api.sendGroupPlanDecision.mockRejectedValue({})
+    expect(await store.decide('request-changes', 'Split it', STOPS)).toBe(false)
     expect(store.getState()).toMatchObject({
       deciding: undefined,
       error: GROUP_PLAN_COPY.decideFailed,
     })
   })
+
+  it.each([
+    [
+      'a decision',
+      'sendGroupPlanDecision',
+      (store: GroupPlanStore) => store.decide('approve', undefined, STOPS),
+    ],
+    ['an action', 'replanGroupPlanLeg', (store: GroupPlanStore) => store.replan('a')],
+  ] as const)(
+    'says why the host refused %s for an earlier plan, and shows the plan as it is now',
+    async (_, route, act) => {
+      const store = new GroupPlanStore('g1', () => 'web')
+      await store.refresh()
+      const now = { ...VIEW, title: 'Dark mode, planned again' }
+      api.readGroupPlan.mockResolvedValue(now)
+      api[route].mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 409, data: { error: 'The plan changed.', code: 'stop-moved-on' } },
+      })
+      expect(await act(store)).toBe(false)
+      const { view, deciding, acting, error } = store.getState()
+      expect({ view, deciding, acting, error }).toEqual({
+        view: now,
+        deciding: undefined,
+        acting: undefined,
+        error: 'The plan changed.',
+      })
+    },
+  )
 
   it('shows a story’s answer at once and puts it back when refused', async () => {
     const store = new GroupPlanStore('g1', () => 'web')
@@ -220,8 +265,8 @@ describe('GroupPlanStore', () => {
     await store.refresh()
     const sent = deferred<unknown>()
     api.sendGroupPlanDecision.mockReturnValue(sent.promise)
-    const first = store.reject('a')
-    const again = store.reject('a')
+    const first = store.reject('a', undefined, STOPS)
+    const again = store.reject('a', undefined, STOPS)
     expect(await store.replan('a')).toBe(false)
     expect(store.getState().view).toMatchObject({ held: true })
     expect(store.getState().view?.legs[0]).toMatchObject({ standing: 'rejected' })
@@ -230,14 +275,14 @@ describe('GroupPlanStore', () => {
     expect(await first).toBe(true)
     expect(await again).toBe(true)
     expect(api.sendGroupPlanDecision).toHaveBeenCalledTimes(1)
-    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith(
-      'g1',
-      'reject',
-      undefined,
-      'desktop',
-      [],
-      'a',
-    )
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', {
+      choice: 'reject',
+      note: undefined,
+      decidedVia: 'desktop',
+      newProjects: [],
+      stops: STOPS,
+      legId: 'a',
+    })
     expect(store.getState()).toMatchObject({ view: HELD, acting: undefined })
   })
 
@@ -280,6 +325,43 @@ describe('GroupPlanStore', () => {
     })
   })
 
+  it('brings a removed story back at once as it stood, and takes it back out with why when refused', async () => {
+    api.readGroupPlan.mockResolvedValue(HELD)
+    const store = new GroupPlanStore('g1', () => 'desktop')
+    await store.refresh()
+    const out = {
+      ...HELD,
+      legs: HELD.legs.filter((l) => l.legId !== 'b'),
+      removedLegs: [
+        {
+          legId: 'b',
+          projectId: 'b',
+          storyId: 'b',
+          title: 'B',
+          planningRunId: 'rb',
+          reason: 'removed',
+          at: 1,
+          restorable: true,
+        },
+      ],
+    }
+    api.removeGroupPlanLeg.mockResolvedValueOnce(out)
+    await store.remove('b')
+    const sent = deferred<unknown>()
+    api.restoreGroupPlanLeg.mockReturnValue(sent.promise)
+    const going = store.act('restore', 'b', STOPS)
+    expect(store.getState().acting).toEqual({ action: 'restore', legId: 'b' })
+    expect(store.getState().view?.legs.find((l) => l.legId === 'b')?.standing).toBe('approved')
+    expect(store.getState().view?.removedLegs).toEqual([])
+    sent.reject({
+      isAxiosError: true,
+      response: { status: 400, data: { error: 'The story it needs is out.' } },
+    })
+    expect(await going).toBe(false)
+    expect(api.restoreGroupPlanLeg).toHaveBeenCalledWith('g1', 'b', 'desktop')
+    expect(store.getState()).toMatchObject({ view: out, error: 'The story it needs is out.' })
+  })
+
   it('runs the approved stories at once, the others leaving, and says why it was refused', async () => {
     api.readGroupPlan.mockResolvedValue(HELD)
     const store = new GroupPlanStore('g1', () => 'web')
@@ -310,21 +392,21 @@ describe('GroupPlanStore', () => {
     api.sendGroupPlanDecision.mockResolvedValue(HELD)
     const store = new GroupPlanStore('g1', () => 'web')
     await store.refresh()
-    expect(await store.act('replan')).toBe(false)
-    expect(await store.act('replan', 'a')).toBe(true)
-    expect(await store.act('remove', 'a')).toBe(true)
-    expect(await store.act('reject', 'c')).toBe(true)
-    expect(await store.act('run-approved')).toBe(true)
+    expect(await store.act('replan', undefined, STOPS)).toBe(false)
+    expect(await store.act('replan', 'a', STOPS)).toBe(true)
+    expect(await store.act('remove', 'a', STOPS)).toBe(true)
+    expect(await store.act('reject', 'c', STOPS)).toBe(true)
+    expect(await store.act('run-approved', undefined, STOPS)).toBe(true)
     expect(api.replanGroupPlanLeg).toHaveBeenCalledWith('g1', 'a')
     expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'web')
-    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith(
-      'g1',
-      'reject',
-      undefined,
-      'web',
-      [],
-      'c',
-    )
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', {
+      choice: 'reject',
+      note: undefined,
+      decidedVia: 'web',
+      newProjects: [],
+      stops: STOPS,
+      legId: 'c',
+    })
     expect(api.runApprovedGroupPlanLegs).toHaveBeenCalledWith('g1', 'web')
   })
 })

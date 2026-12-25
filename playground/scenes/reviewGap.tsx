@@ -19,6 +19,8 @@ import {
   REVIEW_GAP_FOLLOW_UPS_RUN,
   reviewGapRun,
 } from './reviewGapFixtures'
+import { ClickBeside } from './clickOnce'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -46,17 +48,34 @@ function frame(children: ReactNode): ReactNode {
   )
 }
 
-function park(run: ProcessRun): ReactNode {
-  return frame(
-    <ParkBlock
-      run={run}
-      managerLine={undefined}
-      onChoose={noop}
-      onChangeProof={noop}
-      onAnswerRequest={noop}
-      onDelegate={handedOn}
-      onDrill={noop}
-    />,
+const stop = (run: ProcessRun): ReactNode => (
+  <ParkBlock
+    run={run}
+    managerLine={undefined}
+    onChoose={noop}
+    onChangeProof={noop}
+    onAnswerRequest={noop}
+    onDelegate={handedOn}
+    onDrill={noop}
+  />
+)
+
+const park = (run: ProcessRun): ReactNode => frame(stop(run))
+
+/** The last answer's note open: accepting with the follow-ups filed. */
+function Noted() {
+  return (
+    <OnFixtures>
+      <FilesProvider>
+        <MemoryRouter>
+          <ClickBeside answer="accept-with-follow-ups">
+            <div className="max-w-[720px] bg-(--surface-base) p-4">
+              {stop(REVIEW_GAP_FOLLOW_UPS_RUN)}
+            </div>
+          </ClickBeside>
+        </MemoryRouter>
+      </FilesProvider>
+    </OnFixtures>
   )
 }
 
@@ -94,6 +113,13 @@ export const REVIEW_GAP_SCENES: Scene[] = [
         description:
           'No recapture: “Try again” leads, carrying on names the gap, and “Accept with follow-ups filed” files what the review kept.',
         render: () => park(REVIEW_GAP_FOLLOW_UPS_RUN),
+      },
+      {
+        id: 'note-beside-accepting',
+        title: 'A note added to an answer',
+        description:
+          'Add a note beside “Accept with follow-ups filed”: the note goes with that answer, sent under its own name. It is kept with the decision, not told to an agent, and the field says so.',
+        render: () => <Noted />,
       },
       {
         id: 'carried-to-sign-off',

@@ -41,7 +41,7 @@ function Block({ state }: { state: string }) {
   )
 }
 
-/** The "Test with me" block (`&state=idle|starting|just-up|running|stopping|stopped|run-ended|failed|start-refused|helper-gathering|helper-not-started|helper-stopped|no-data-environment|stop-confirm`). */
+/** The "Test with me" block (`&state=idle|starting|just-up|running|stopping|stopped|run-ended|failed|start-refused|helper-gathering|helper-not-started|helper-stopped|no-data-environment|app-idle|app-starting|app-failed|app-fixture-refused|app-fixtures|app-fixtures-state|app-fixtures-stopped|app-no-fixture|stop-confirm`). */
 export const TEST_WITH_ME_VIEWS: NativeView[] = [
   {
     id: 'test-with-me',

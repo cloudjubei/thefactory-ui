@@ -206,8 +206,8 @@ export const CAUSE_RUN_GROUP: RunCauseGroupView = {
 }
 
 /** The lead stop's answers as its card lays them out. */
-export function causeLeadAnswers(selected?: string): ParkAnswersView {
-  return processParkAnswersView(processRunParkChoices(CAUSE_LEAD_RUN), CAUSE_LEAD_MANAGER, selected)
+export function causeLeadAnswers(): ParkAnswersView {
+  return processParkAnswersView(processRunParkChoices(CAUSE_LEAD_RUN), CAUSE_LEAD_MANAGER)
 }
 
 /** The finding the lead run's card leads with. */

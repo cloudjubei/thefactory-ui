@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { testSessionDisplay } from './testSessionView'
 import { TEST_SESSION_COPY, TEST_SESSION_SHOWN_LINES } from './testSessionViewConstants'
-import type { TestSession, TestSessionState, TestSessionView } from './testSessionViewTypes'
+import type {
+  TestSession,
+  TestSessionPart,
+  TestSessionState,
+  TestSessionView,
+} from './testSessionViewTypes'
 
 const session = (over: Partial<TestSession> = {}): TestSession => ({
   key: 'run-1',
@@ -22,6 +27,17 @@ const view = (over: Partial<TestSessionView> = {}): TestSessionView => ({
   runId: 'run-1',
   key: 'run-1',
   offered: true,
+  ...over,
+})
+
+const URL_OF_APP = 'http://127.0.0.1:4100'
+const appPart = (over: Partial<TestSessionPart> = {}): TestSessionPart => ({
+  role: 'app',
+  project: 'demo-app',
+  url: URL_OF_APP,
+  ref: 'abc',
+  sha: 'abc',
+  fakeData: 'app-fixture:tests/app-fixture.json#0123456789ab',
   ...over,
 })
 
@@ -289,5 +305,140 @@ describe('testSessionDisplay', () => {
       state({ view: view({ offered: false, session: session() }) }),
     )
     expect(display?.action).toMatchObject({ kind: 'stop' })
+  })
+
+  describe('an App build on its fixtures', () => {
+    const appDisplay = (part: Partial<TestSessionPart>, over: Partial<TestSession> = {}) =>
+      testSessionDisplay(
+        state({
+          view: view({
+            session: session({ environment: undefined, parts: [appPart(part)], ...over }),
+          }),
+        }),
+      )
+
+    it('says its data is fake', () => {
+      expect(appDisplay({})?.detail).toBe('Data: fake — App fixtures')
+    })
+
+    it('names the state its fixtures are in, and never the base one', () => {
+      expect(appDisplay({ fakeDataState: 'crowded' })?.detail).toBe(
+        'Data: fake — App fixtures · crowded',
+      )
+      expect(appDisplay({ fakeDataState: 'base' })?.detail).toBe('Data: fake — App fixtures')
+    })
+
+    it('never calls the data fake when the App declares no fixture', () => {
+      const detail = appDisplay({ fakeData: 'app-fixture:none' })?.detail
+      expect(detail).toBe(TEST_SESSION_COPY.noFixture)
+      expect(detail).not.toContain('fake')
+    })
+
+    it('says so of a stopped one too, and still says why one was stopped', () => {
+      expect(appDisplay({}, { status: 'stopped' })?.detail).toBe('Data: fake — App fixtures')
+      expect(appDisplay({}, { status: 'stopped', problem: 'The run ended.' })?.detail).toBe(
+        'The run ended.',
+      )
+    })
+
+    it('reads the part a person opens, not another part of the product', () => {
+      const web = appPart({ role: 'web', fakeData: undefined })
+      const other = appPart({ url: 'http://127.0.0.1:4101' })
+      const display = testSessionDisplay(
+        state({ view: view({ session: session({ parts: [other, web] }) }) }),
+      )
+      expect(display?.detail).toBe(TEST_SESSION_COPY.data('dev'))
+    })
+
+    it.each(['app-fixture:tests/app-fixture.json#0123456789ab', 'app-fixture:none'])(
+      'shows no helper and offers no agent for one, on %s',
+      (fakeData) => {
+        const helper = {
+          chatContext: { type: 'PROJECT_TOPIC', projectId: 'p', topicId: 't' } as never,
+          chatContextId: 'c',
+          status: 'stopped' as const,
+        }
+        const display = appDisplay({ fakeData }, { status: 'stopped', helper })
+        expect(display?.helper).toBeUndefined()
+        expect(display?.picksAgent).toBe(false)
+        expect(display?.action).toMatchObject({
+          kind: 'start',
+          label: TEST_SESSION_COPY.startAgain,
+        })
+      },
+    )
+
+    it('keeps Open app and Stop as they are', () => {
+      expect(appDisplay({})).toMatchObject({
+        open: { href: URL_OF_APP, label: TEST_SESSION_COPY.open },
+        action: { kind: 'stop', label: TEST_SESSION_COPY.stop, busy: false },
+      })
+    })
+  })
+
+  describe('an App build the view names before any part is up', () => {
+    const FIXTURE = 'app-fixture:tests/app-fixture.json#0123456789ab'
+    const named = (
+      appBuild: TestSessionView['appBuild'],
+      over: Partial<TestSessionState> = {},
+      kept?: Partial<TestSession>,
+    ) =>
+      testSessionDisplay(
+        state({
+          view: view({
+            ...(appBuild ? { appBuild } : {}),
+            ...(kept
+              ? {
+                  session: session({ url: undefined, parts: [], environment: undefined, ...kept }),
+                }
+              : {}),
+          }),
+          ...over,
+        }),
+      )
+
+    it('says what its data would be before the first start, with no agent to pick', () => {
+      expect(named({ fakeData: FIXTURE, fakeDataState: 'crowded' })).toMatchObject({
+        headline: TEST_SESSION_COPY.idle,
+        detail: 'Data: fake — App fixtures · crowded',
+        picksAgent: false,
+        action: { kind: 'start', label: TEST_SESSION_COPY.start },
+      })
+      expect(named({ fakeData: 'app-fixture:none' })?.detail).toBe(TEST_SESSION_COPY.noFixture)
+    })
+
+    it('says it while starting: on the press, and as the backend builds it', () => {
+      expect(named({ fakeData: FIXTURE }, { pending: 'start' })?.detail).toBe(
+        TEST_SESSION_COPY.fakeData,
+      )
+      expect(named({ fakeData: FIXTURE }, {}, { status: 'starting' })?.detail).toBe(
+        TEST_SESSION_COPY.fakeData,
+      )
+    })
+
+    it('offers no agent and shows no helper after a failed start, and says why it failed', () => {
+      expect(
+        named({ fakeData: FIXTURE }, {}, { status: 'failed', problem: 'Could not serve it.' }),
+      ).toMatchObject({ detail: 'Could not serve it.', picksAgent: false })
+    })
+
+    it('says why the fixture it declares would refuse a start', () => {
+      expect(named({ problem: 'states.crowded is no map.' })?.detail).toBe(
+        'states.crowded is no map.',
+      )
+    })
+
+    it('says nothing of data it was not told of', () => {
+      expect(named({})?.detail).toBeUndefined()
+      expect(named({})?.picksAgent).toBe(false)
+    })
+
+    it('goes by the part that is served once one is up', () => {
+      const up = { status: 'running' as const, url: URL_OF_APP }
+      expect(
+        named({ fakeData: FIXTURE }, {}, { ...up, parts: [appPart({ fakeDataState: 'empty' })] })
+          ?.detail,
+      ).toBe('Data: fake — App fixtures · empty')
+    })
   })
 })

@@ -1,5 +1,5 @@
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import {
@@ -20,6 +20,7 @@ import {
   useProcessRunEvidence,
   type ParkAnswerHolds,
   type ParkAnswerView,
+  type ProcessAnswerInFlight,
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
   type ProcessManagerEscalationView,
@@ -34,6 +35,8 @@ import {
   type ProofKindUnavailable,
   type RunThroughReportView,
   type StopFindingView,
+  useSignOffDecision,
+  type StopRef,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -58,7 +61,12 @@ export type RunReportReviewProps = {
     note?: string,
     integration?: ProcessIntegrationDecision,
     requestedProof?: readonly ProofKind[],
+    parkedAt?: number,
   ) => Promise<boolean>
+  /** The stop being decided: what is open on it — a note, a question, how the work comes in — ends with it. */
+  stop?: StopRef
+  /** The answer on its way for the run, wherever it was sent from: shown in place of the answers. */
+  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>
   error?: string | null
   manager?: ProcessManagerEscalationView
   onAskManager?: () => void
@@ -80,8 +88,6 @@ export type RunReportReviewProps = {
   onCopy?: (text: string) => void
   onSaveFile?: SaveFileHandler
 }
-
-type DecisionStep = 'idle' | 'note' | 'integration'
 
 /** Native peer of web's `RunReportReview`: a sign-off with no story, read from the run. */
 export default function RunReportReview(props: RunReportReviewProps) {
@@ -124,7 +130,9 @@ export function RunReportDecision({
   choices,
   workBranch,
   integrationModes,
+  answering,
   onChoose,
+  stop,
   error,
   manager,
   onAskManager,
@@ -141,10 +149,11 @@ export function RunReportDecision({
   runThrough?: RunThroughReportView
 }) {
   const { theme, status } = useNativeTheme()
-  const [step, setStep] = useState<DecisionStep>('idle')
-  const [sending, setSending] = useState<ProcessResumeChoice | undefined>()
-  const busy = sending !== undefined
-  const [selected, setSelected] = useState<string | undefined>()
+  const { step, setStep, approving, setApproving, decide } = useSignOffDecision({
+    stop,
+    manager,
+    onChoose,
+  })
   const reads = workBranch && !workBranch.shadow
   const { options, error: optionsError } = useProcessIntegrationOptions(reads ? run.id : undefined)
   const accept = workBranch
@@ -162,20 +171,6 @@ export function RunReportDecision({
   const soleMode = workBranch?.shadow
     ? soleIntegrationMode(workBranch, integrationModes)
     : undefined
-  const decide = (
-    choice: ProcessResumeChoice,
-    note?: string,
-    decision?: ProcessIntegrationDecision,
-    requestedProof?: readonly ProofKind[],
-  ) => {
-    if (!onChoose) return
-    setSending(choice)
-    void onChoose(choice, note, decision, requestedProof)
-      .then((ok) => {
-        if (ok) setStep('idle')
-      })
-      .finally(() => setSending(undefined))
-  }
   const approveWords = processReportApproveWords(run, !!workBranch, accept ?? alreadyOnBase)
   const offered = (choices ?? []).filter(isResumeParkChoice).map((c) =>
     c.choice === 'approve'
@@ -188,12 +183,13 @@ export function RunReportDecision({
   )
   const read = !reads || options !== undefined || optionsError !== null
   const canDecide = offered.length > 0 && onChoose !== undefined && read
-  const answers = processParkAnswersView(offered, manager, selected, answerHolds)
+  const answers = processParkAnswersView(offered, manager, answerHolds)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'approve' && workBranch) {
       if (accept) return decide('approve', note, accept.decision)
       if (alreadyOnBase) return decide('approve', note, alreadyOnBase.decision)
       if (soleMode) return decide('approve', note, { mode: soleMode })
+      setApproving({ key: answer.key, ...(note ? { note } : {}) })
       return setStep('integration')
     }
     if (!note && choiceTakesNote(answer.choice)) return setStep('note')
@@ -233,14 +229,16 @@ export function RunReportDecision({
         />
       ) : null}
       {manager ? <ManagerLine view={manager} /> : null}
-      {sending ? (
-        <AnswerPendingLine line={processAnswerPendingLine({ choice: sending }, {})} />
+      {answering ? (
+        <AnswerPendingLine
+          line={processAnswerPendingLine(answering, workBranch ? { workBranch } : {})}
+        />
       ) : null}
-      {canDecide && !sending && step === 'idle' ? (
+      {canDecide && !answering && step === 'idle' ? (
         <ParkAnswers
+          key={stop?.key}
           view={answers}
-          busy={busy}
-          onSelect={setSelected}
+          {...(approving ? { kept: approving } : {})}
           onSend={send}
           onOwnAnswer={() => setStep('note')}
           {...(namedLanding
@@ -248,7 +246,7 @@ export function RunReportDecision({
             : {})}
         />
       ) : null}
-      {canDecide && !sending && step === 'note' ? (
+      {canDecide && !answering && step === 'note' ? (
         <ParkNoteComposer
           proofChoices={requestProofChoices(proofUnavailable)}
           onSend={(note, requestedProof) =>
@@ -257,13 +255,12 @@ export function RunReportDecision({
           onCancel={() => setStep('idle')}
         />
       ) : null}
-      {canDecide && !sending && step === 'integration' && workBranch ? (
+      {canDecide && !answering && step === 'integration' && workBranch ? (
         <IntegrationChooser
           runId={run.id}
           workBranch={workBranch}
           {...(integrationModes ? { modes: integrationModes } : {})}
-          busy={busy}
-          onChoose={(decision) => decide('approve', undefined, decision)}
+          onChoose={(decision) => decide('approve', approving?.note, decision)}
           onCancel={() => setStep('idle')}
         />
       ) : null}

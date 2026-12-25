@@ -117,7 +117,7 @@ export default function SignoffRecord({ run, state, onOpen }: SignoffRecordProps
             {earlier.map((d) => (
               <li
                 key={`${d.entryId}:${d.at}`}
-                className="flex min-w-0 items-baseline gap-2 text-[11.5px] text-(--text-secondary)"
+                className="flex min-w-0 items-baseline gap-2 text-[11.5px] max-sm:flex-wrap text-(--text-secondary)"
               >
                 <DecisionBadge decision={d} />
                 <span className="shrink-0 tabular-nums">
@@ -125,7 +125,7 @@ export default function SignoffRecord({ run, state, onOpen }: SignoffRecordProps
                   {PROCESS_SIGNOFF_RECORD_TEXT.attempt(d.attempt)} · <DecidedAt at={d.at} />
                 </span>
                 {d.note ? (
-                  <span className="min-w-0 truncate" title={d.note}>
+                  <span className="min-w-0 truncate max-sm:max-w-full" title={d.note}>
                     <RichText text={d.note.split('\n')[0]} typedReferences />
                   </span>
                 ) : null}

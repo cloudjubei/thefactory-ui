@@ -212,6 +212,7 @@ export function fakeVariantRun(state: FakeVariantRunState): ProcessRun {
   return {
     id: FAKE_VARIANT_RUN_ID,
     projectId: FAKE_PROJECT_ID,
+    scope: { kind: 'project', projectId: FAKE_PROJECT_ID },
     title: 'Sign-up trial',
     status: state === 'running' ? 'running' : 'parked',
     input: { inputValues: FAKE_VARIANT_VALUES },
@@ -312,6 +313,7 @@ export function fakeVariantChildRun(state: FakeVariantRunState, id: VariantId): 
   return {
     id: childId(id),
     projectId: FAKE_PROJECT_ID,
+    scope: { kind: 'project', projectId: FAKE_PROJECT_ID },
     parentRunId: FAKE_VARIANT_RUN_ID,
     parentStepId: stepId(id),
     title: VARIANTS[at]!.title,

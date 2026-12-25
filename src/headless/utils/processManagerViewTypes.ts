@@ -46,7 +46,7 @@ export interface ProcessManagerWaitRowView {
   key: string
   /** What it waits for, in a few words. */
   label: string
-  /** Its newest reading, or that it cannot be read now. */
+  /** Its newest reading, read on from its label, or that it cannot be read now. Commands stand in backticks. */
   reading?: string
   /** Its condition cannot be read now: it keeps waiting all the same. */
   unread: boolean

@@ -1,4 +1,10 @@
-import { PROCESS_MANAGER_WAITS_COPY, type ProcessManagerWaitRowView } from '../../../headless'
+import { Fragment } from 'react'
+
+import {
+  knowledgeTextParts,
+  PROCESS_MANAGER_WAITS_COPY,
+  type ProcessManagerWaitRowView,
+} from '../../../headless'
 
 export type RunManagerWaitsProps = {
   waits: readonly ProcessManagerWaitRowView[]
@@ -6,7 +12,7 @@ export type RunManagerWaitsProps = {
 
 /**
  * The waits the run's manager keeps on it: what each waits for, its newest
- * reading — muted, with "still waiting", while it cannot be read —, how long
+ * reading, its commands as code — muted, with "still waiting", while it cannot be read —, how long
  * it has waited, why, and how the run goes on once it ends. A wait has no
  * time limit: it ends once what it waits for holds, or when the stop is
  * answered. Native peer: `native/compound/process/RunManagerWaits`.
@@ -33,7 +39,7 @@ export default function RunManagerWaits({ waits }: RunManagerWaitsProps) {
                 aria-hidden
                 className="size-2 shrink-0 rounded-full"
                 style={{
-                  background: wait.unread ? 'var(--text-muted)' : 'var(--status-on_hold-fg)',
+                  background: wait.unread ? 'var(--text-muted)' : 'var(--status-on_hold-soft-fg)',
                 }}
               />
               <span className="text-[13px] font-semibold text-(--text-primary)">{wait.label}</span>
@@ -43,7 +49,18 @@ export default function RunManagerWaits({ waits }: RunManagerWaitsProps) {
                     wait.unread ? 'italic text-(--text-muted)' : 'text-(--text-secondary)'
                   }`}
                 >
-                  {wait.reading}
+                  {knowledgeTextParts(wait.reading).map((part, i) =>
+                    part.code ? (
+                      <code
+                        key={i}
+                        className="rounded bg-(--surface-muted) px-1 font-mono text-[0.9em] wrap-anywhere"
+                      >
+                        {part.text}
+                      </code>
+                    ) : (
+                      <Fragment key={i}>{part.text}</Fragment>
+                    ),
+                  )}
                 </span>
               ) : null}
             </div>

@@ -98,6 +98,38 @@ const helper = (over: Partial<TestSessionHelper> = {}): TestSessionHelper => ({
   ...over,
 })
 
+const APP_AT = 'http://127.0.0.1:41880/'
+
+const APP_FIXTURE = 'app-fixture:tests/app-fixture.json#0123456789ab'
+
+const NOT_UP: Partial<TestSession> = { url: undefined, parts: [] }
+
+const appBuild = (
+  part: Partial<TestSession['parts'][number]> = {},
+  over: Partial<TestSession> = {},
+): TestSession => ({
+  ...RUNNING,
+  key: 'r-shelf-app',
+  runId: 'r-shelf-app',
+  url: APP_AT,
+  parts: [
+    {
+      role: 'app',
+      project: 'demo-shelf',
+      url: APP_AT,
+      ref: '5b1e0c9d2a77',
+      sha: '5b1e0c9d2a77e4f8',
+      fakeData: APP_FIXTURE,
+      ...part,
+    },
+  ],
+  environment: undefined,
+  terms: ['shelf-view'],
+  log: { lines: [], errors: 0, warnings: 0, feature: 0, read: 6 },
+  proof: [],
+  ...over,
+})
+
 const view = (over: Partial<TestSessionView> = {}): TestSessionView => ({
   runId: 'r-reminders-be',
   key: 'g-reminders',
@@ -178,6 +210,35 @@ export const TEST_WITH_ME_STATES = {
   'no-data-environment': {
     view: view({ session: { ...RUNNING, environment: undefined, proof: [] } }),
   },
+  'app-idle': { view: view({ appBuild: { fakeData: APP_FIXTURE } }) },
+  'app-starting': {
+    view: view({
+      appBuild: { fakeData: APP_FIXTURE },
+      session: appBuild({}, { ...NOT_UP, status: 'starting' }),
+    }),
+  },
+  'app-failed': {
+    view: view({
+      appBuild: { fakeData: APP_FIXTURE },
+      session: appBuild(
+        {},
+        { ...NOT_UP, status: 'failed', problem: 'The App’s folder is missing at 5b1e0c9d2a77.' },
+      ),
+    }),
+  },
+  'app-fixture-refused': {
+    view: view({
+      appBuild: { problem: 'tests/app-fixture.json: states.crowded must be a JSON object.' },
+    }),
+  },
+  'app-fixtures': { view: view({ session: appBuild() }) },
+  'app-fixtures-state': { view: view({ session: appBuild({ fakeDataState: 'crowded' }) }) },
+  'app-fixtures-stopped': {
+    view: view({
+      session: appBuild({}, { status: 'stopped', stoppedAt: 1_763_640_300_000 }),
+    }),
+  },
+  'app-no-fixture': { view: view({ session: appBuild({ fakeData: 'app-fixture:none' }) }) },
 } satisfies Record<string, TestSessionState>
 
 export type TestWithMeState = keyof typeof TEST_WITH_ME_STATES

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +17,14 @@ vi.mock('../../../primitives/Button', async () => ({
 }))
 vi.mock('../../../primitives/Textarea', async () => ({
   Textarea: (await import('./nativeStoryPlanMocks')).nativePrimitivesMock.Textarea,
+}))
+vi.mock('../../../primitives/Alert', () => ({
+  default: ({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) => (
+    <div>
+      {children}
+      <button aria-label="Dismiss" onClick={onDismiss} />
+    </div>
+  ),
 }))
 vi.mock('../../process/ParkNoteComposer', () => ({
   default: ({
@@ -39,11 +48,13 @@ vi.mock('../../process/ParkNoteComposer', () => ({
 }))
 
 import {
+  STOP_DRAFT_COPY,
   STORY_PLAN_REJECT_CONFIRM,
   STORY_PLAN_REVIEW_COPY,
   STORY_PLAN_REVIEW_STAGES,
   storyPlanDecisions,
   storyPlanReviewButtons,
+  type StoryPlanReview,
 } from '../../../../headless'
 import {
   STORY_PLAN_REVIEW_READING,
@@ -54,6 +65,25 @@ import StoryPlanStrip from './StoryPlanStrip'
 afterEach(cleanup)
 
 describe('native StoryPlanStrip — the plan waits', () => {
+  it('keeps a note for an earlier plan in view until it is put away, and closes what was asked of it', () => {
+    const setNote = vi.fn()
+    const strip = (over: Partial<StoryPlanReview>) => (
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, { setNote, ...over })}
+        onOpenRun={vi.fn()}
+      />
+    )
+    const { rerender } = render(strip({ stop: 'first' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(screen.queryByText(STORY_PLAN_REJECT_CONFIRM.question)).not.toBeNull()
+    rerender(strip({ stop: 'second', noteUnsent: true, note: 'Smaller steps.' }))
+    expect(screen.queryByText(STORY_PLAN_REJECT_CONFIRM.question)).toBeNull()
+    expect(document.body.textContent).toContain(STOP_DRAFT_COPY.changed)
+    expect(document.body.textContent).toContain('Smaller steps.')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(setNote).toHaveBeenCalledWith('')
+  })
+
   it('reads Review the plan, the questions left, the counts and the three answers', () => {
     const jump = vi.fn()
     const onOpenRun = vi.fn()

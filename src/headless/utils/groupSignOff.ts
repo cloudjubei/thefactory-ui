@@ -1,3 +1,4 @@
+import { groupSignOffStopKey, groupSignOffStops } from './stopKey'
 import { groupSignOffWaitLine } from './processRunWait'
 import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
@@ -30,6 +31,7 @@ import type {
   GroupSignOffPullRequestState,
   GroupSignOffLayout,
   GroupSignOffMergeMyself,
+  GroupSignOffPending,
   GroupSignOffRepo,
   GroupSignOffRepoRow,
   GroupSignOffRepoRowsPlace,
@@ -48,6 +50,7 @@ import type {
 import { ticketLink, ticketRefChipView } from './groupTickets'
 import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
+import { parkPendingAnswerKey, processAnswerPendingLine } from './processRunAnswer'
 import type { ParkAnswerHolds, ParkAnswersView } from './processParkAnswersTypes'
 import { signOffApproveHolds, signOffBaseStandingRow } from './signOffBaseStanding'
 
@@ -592,6 +595,8 @@ export function groupSignOffScreen(
     nameOf,
   )
   return {
+    stop: groupSignOffStopKey(data, state.pullRequestsRead),
+    stops: groupSignOffStops(data),
     phase,
     ...head,
     ...(completing && data.complete?.held
@@ -654,21 +659,30 @@ function leftForYouOf(data: GroupSignOffData, nameOf: NameOf): GroupSignOffScree
 /** The decision's answers: the run sign-off's, with Reject asking about every repo, and Approve held as the screen holds it. Pure. */
 export function groupSignOffAnswers(
   choices: readonly ProcessParkChoice[],
-  selectedKey?: string,
   holds?: ParkAnswerHolds,
 ): ParkAnswersView {
-  const view = processParkAnswersView(choices, undefined, selectedKey, holds)
+  const view = processParkAnswersView(choices, undefined, holds)
   const { rejectConfirm, rejectConfirmLabel } = GROUP_SIGN_OFF_CHOICE_TEXT
   const confirmed = <T extends { choice: string }>(answer: T) =>
     answer.choice === 'reject'
       ? { ...answer, confirm: { text: rejectConfirm, label: rejectConfirmLabel } }
       : answer
-  return {
-    ...view,
-    ...(view.lead ? { lead: confirmed(view.lead) } : {}),
-    others: view.others.map(confirmed),
-    minor: view.minor.map(confirmed),
-  }
+  return { ...view, answers: view.answers.map(confirmed), minor: view.minor.map(confirmed) }
+}
+
+/**
+ * The decision on its way on a group's sign-off: its answer, by key, and what
+ * the card says meanwhile. Completing is its Approve. Nothing while no
+ * decision is. Pure.
+ */
+export function groupSignOffPending(
+  view: ParkAnswersView,
+  acting: string | undefined,
+): GroupSignOffPending | undefined {
+  const choice = acting === 'complete' ? 'approve' : acting
+  if (choice !== 'approve' && choice !== 'reject' && choice !== 'request-changes') return undefined
+  const key = parkPendingAnswerKey(view, { choice })
+  return { ...(key ? { key } : {}), line: processAnswerPendingLine({ choice }, {}) }
 }
 
 /** An output's text split so each `{{...}}` left unfilled can stand out. Pure. */

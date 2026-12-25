@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Text, View } from 'react-native'
 
 import {
@@ -14,6 +13,7 @@ import {
   type ProcessParkChoice,
   type ProofKind,
   type RequestProofChoice,
+  useParkNoteDraft,
 } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -50,6 +50,8 @@ export type ParkNoteComposerProps = {
   onCancel: () => void
   /** The note was sent and is not answered yet: Send shows it, and nothing more is sent. */
   busy?: boolean
+  /** What goes with the note cannot be sent as it stands: Send waits, and the owner says why. */
+  held?: boolean
 }
 
 /** The note a choice like "Request changes" carries, written in place of the choice row. */
@@ -67,17 +69,17 @@ export default function ParkNoteComposer({
   onSend,
   onCancel,
   busy = false,
+  held = false,
 }: ParkNoteComposerProps) {
   const { theme, status } = useNativeTheme()
-  const [draft, setDraft] = useState(initialDraft ?? '')
-  const [files, setFiles] = useState<string[]>(() => [...(initialFiles ?? [])])
-  const [proof, setProof] = useState<ProofKind[]>(() => [...(proofPreset ?? [])])
+  const { note: written, change } = useParkNoteDraft({ initialDraft, proofPreset, initialFiles })
+  const { draft, proof, files } = written
   const copy = givenCopy ?? PARK_NOTE_COPY
   const limit = parkNoteLimit(draft)
   const note = parkNoteToSend(draft)
   const canonicalize = useCanonicalizeReferences()
   const edit = (text: string) => {
-    setDraft(text)
+    change({ draft: text })
     onDraftChange?.(text)
   }
 
@@ -104,7 +106,7 @@ export default function ParkNoteComposer({
           source={answerFiles}
           {...(pickAnswerFiles ? { pickDeviceFiles: pickAnswerFiles } : {})}
           files={files}
-          onChange={setFiles}
+          onChange={(next) => change({ files: next })}
         />
       ) : null}
       {proofChoices && proofChoices.length > 0 ? (
@@ -127,7 +129,7 @@ export default function ParkNoteComposer({
                 checked={proof.includes(choice.kind)}
                 disabled={choice.unavailable !== undefined && !proof.includes(choice.kind)}
                 onCheckedChange={(on) =>
-                  setProof((kinds) => toggleRequestedProof(kinds, choice.kind, on))
+                  change({ proof: toggleRequestedProof(proof, choice.kind, on) })
                 }
                 label={choice.label}
               />
@@ -144,13 +146,13 @@ export default function ParkNoteComposer({
         <Button
           size="sm"
           variant="primary"
-          disabled={(required && note === undefined) || limit.over}
+          disabled={held || (required && note === undefined) || limit.over}
           loading={busy}
           onPress={() =>
             onSend(
               note === undefined ? undefined : canonicalize(note),
-              proofChoices ? proof : undefined,
-              answerFiles && files.length > 0 ? files : undefined,
+              proofChoices ? [...proof] : undefined,
+              answerFiles && files.length > 0 ? [...files] : undefined,
             )
           }
         >

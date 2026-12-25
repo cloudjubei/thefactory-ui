@@ -60,7 +60,7 @@ export default function RunManagerBar({
         paddingVertical: nativeSpace[3],
       }}
     >
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: variant.fg }} />
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: variant.softFg }} />
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
         {shown ? (
           <Text style={{ fontSize: 13.5, fontWeight: '600', color: theme.text.primary }}>

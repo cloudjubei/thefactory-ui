@@ -46,6 +46,7 @@ vi.mock('../../../../native/compound/process/signoff/SignOffOutputPanel', () => 
 }))
 vi.mock('../../../../native/primitives/Alert', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useAlertTextStyle: () => ({}),
 }))
 vi.mock('../../../../native/primitives/Button', () => ({
   Button: ({
@@ -113,6 +114,8 @@ const clean: GroupSignOffRepoRow = {
 }
 
 const deciding: GroupSignOffScreen = {
+  stop: 'now',
+  stops: {},
   phase: 'deciding',
   badge: { label: 'Sign off', tone: 'review' },
   title: 'Group sign-off',

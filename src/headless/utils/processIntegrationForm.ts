@@ -5,6 +5,7 @@ import type {
   ProcessIntegrationOptions,
   ProcessWorkBranch,
 } from 'thefactory-tools/types'
+import { processIntegrationFormStart } from 'thefactory-tools/utils'
 import {
   PROCESS_INTEGRATION_PREVIEW_HOSTS,
   PROCESS_INTEGRATION_PREVIEW_MAX_ENTRIES,
@@ -97,4 +98,19 @@ export function processIntegrationAccountLabel(option: ProcessIntegrationAccount
   return `${option.username} on ${option.host} (${option.label})${
     option.isProjectDefault ? ' · project default' : ''
   }`
+}
+
+/** The person's own words in the form — what they changed of its message, or of its title and description. Pure. */
+export function processIntegrationFormWords(
+  form: ProcessIntegrationForm,
+  options: ProcessIntegrationOptions,
+): string {
+  const start = processIntegrationFormStart(form.mode, options)
+  const fields: readonly ('message' | 'prTitle' | 'prBody')[] =
+    form.mode === 'pull-request' ? ['prTitle', 'prBody'] : ['message']
+  return fields
+    .filter((field) => form[field].trim() !== start[field].trim())
+    .map((field) => form[field].trim())
+    .filter(Boolean)
+    .join('\n\n')
 }

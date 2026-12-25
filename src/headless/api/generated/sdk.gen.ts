@@ -710,6 +710,9 @@ import type {
   GetGroupQueueData,
   GetGroupQueueErrors,
   GetGroupQueueResponses,
+  GetGroupReviewBookkeepingData,
+  GetGroupReviewBookkeepingErrors,
+  GetGroupReviewBookkeepingResponses,
   GetGroupReviewEvidenceContentData,
   GetGroupReviewEvidenceContentResponses,
   GetGroupScopeMemoryData,
@@ -894,6 +897,9 @@ import type {
   GetProjectQueueErrors,
   GetProjectQueueResponses,
   GetProjectResponses,
+  GetProjectReviewBookkeepingData,
+  GetProjectReviewBookkeepingErrors,
+  GetProjectReviewBookkeepingResponses,
   GetProjectScopeMemoryData,
   GetProjectScopeMemoryErrors,
   GetProjectScopeMemoryResponses,
@@ -1711,6 +1717,9 @@ import type {
   RestoreDiscardedStoryPlanData,
   RestoreDiscardedStoryPlanErrors,
   RestoreDiscardedStoryPlanResponses,
+  RestoreProcessGroupPlanLegData,
+  RestoreProcessGroupPlanLegErrors,
+  RestoreProcessGroupPlanLegResponses,
   ResumeActivityData,
   ResumeActivityErrors,
   ResumeActivityResponses,
@@ -1946,6 +1955,9 @@ import type {
   SetGroupMcpServerTokenData,
   SetGroupMcpServerTokenErrors,
   SetGroupMcpServerTokenResponses,
+  SetGroupReviewBookkeepingData,
+  SetGroupReviewBookkeepingErrors,
+  SetGroupReviewBookkeepingResponses,
   SetGroupScopeMemoryData,
   SetGroupScopeMemoryErrors,
   SetGroupScopeMemoryResponses,
@@ -2005,6 +2017,9 @@ import type {
   SetProjectMcpServerTokenData,
   SetProjectMcpServerTokenErrors,
   SetProjectMcpServerTokenResponses,
+  SetProjectReviewBookkeepingData,
+  SetProjectReviewBookkeepingErrors,
+  SetProjectReviewBookkeepingResponses,
   SetProjectScopeMemoryData,
   SetProjectScopeMemoryErrors,
   SetProjectScopeMemoryResponses,
@@ -4848,6 +4863,24 @@ export const removeProcessGroupPlanLeg = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const restoreProcessGroupPlanLeg = <ThrowOnError extends boolean = false>(
+  options: Options<RestoreProcessGroupPlanLegData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RestoreProcessGroupPlanLegResponses,
+    RestoreProcessGroupPlanLegErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/restore',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const runApprovedProcessGroupPlanLegs = <ThrowOnError extends boolean = false>(
   options: Options<RunApprovedProcessGroupPlanLegsData, ThrowOnError>,
 ) =>
@@ -5988,6 +6021,70 @@ export const setOverseerManagerDefaults = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getProjectReviewBookkeeping = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectReviewBookkeepingData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectReviewBookkeepingResponses,
+    GetProjectReviewBookkeepingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/review-bookkeeping',
+    ...options,
+  })
+
+export const setProjectReviewBookkeeping = <ThrowOnError extends boolean = false>(
+  options: Options<SetProjectReviewBookkeepingData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetProjectReviewBookkeepingResponses,
+    SetProjectReviewBookkeepingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/review-bookkeeping',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getGroupReviewBookkeeping = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupReviewBookkeepingData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetGroupReviewBookkeepingResponses,
+    GetGroupReviewBookkeepingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-bookkeeping',
+    ...options,
+  })
+
+export const setGroupReviewBookkeeping = <ThrowOnError extends boolean = false>(
+  options: Options<SetGroupReviewBookkeepingData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetGroupReviewBookkeepingResponses,
+    SetGroupReviewBookkeepingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-bookkeeping',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -11479,6 +11576,9 @@ export const matchDocuments = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * Delete a record of project data. The virtual app-document type is read-only and returns 400.
+ */
 export const deleteProjectData = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProjectDataData, ThrowOnError>,
 ) =>
@@ -11493,7 +11593,7 @@ export const deleteProjectData = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * List stored project data. The virtual knowledge-north-star-document type accepts only type and key (tool-friction or implementation-plan) in the enabled thefactory-knowledge App scope. Returns the current checkout document as {path,text}, or [] when unavailable. List controls on a supported lookup return 400; documents over 1 MiB return 413; infrastructure faults return 500.
+ * List stored project data. The virtual app-document type serves a checkout document an App project declares under projectApp.documents (in factory.json, or package.json under factory), asked for by type and key alone: it answers the document as it is in the project's checkout as {path,text}, or [] when the project is no enabled App, declares no such key, has no such file, or git ignores it there. List controls with it return 400; documents over 1 MiB return 413; infrastructure faults return 500.
  */
 export const listProjectData = <ThrowOnError extends boolean = false>(
   options: Options<ListProjectDataData, ThrowOnError>,
@@ -11505,6 +11605,9 @@ export const listProjectData = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Store a record of project data. The virtual app-document type is read-only and returns 400.
+ */
 export const putProjectData = <ThrowOnError extends boolean = false>(
   options: Options<PutProjectDataData, ThrowOnError>,
 ) =>
@@ -11519,6 +11622,9 @@ export const putProjectData = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * Count stored project data. The virtual app-document type counts what listing it answers, by type and key alone: 1 for a declared document there is, else 0. A where with it returns 400; documents over 1 MiB return 413.
+ */
 export const countProjectData = <ThrowOnError extends boolean = false>(
   options: Options<CountProjectDataData, ThrowOnError>,
 ) =>

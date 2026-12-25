@@ -113,6 +113,55 @@ const STATES: Array<{ id: TestWithMeState; title: string; description: string; p
     title: 'No data environment',
     description: 'The serve stack names no data environment, and the block says so.',
   },
+  {
+    id: 'app-idle',
+    title: 'App build: ready to start',
+    description:
+      'What the run serves is an App, known before the first start: its data is fake, and there is no agent to pick.',
+    phone: true,
+  },
+  {
+    id: 'app-starting',
+    title: 'App build: starting',
+    description: 'Already says its data is fake while the App is brought up.',
+  },
+  {
+    id: 'app-failed',
+    title: 'App build: could not start',
+    description: 'Says why, and starts again with no agent to pick.',
+    phone: true,
+  },
+  {
+    id: 'app-fixture-refused',
+    title: 'App build: its fixture is refused',
+    description: 'The fixture the App declares would stop a start: the block says why beforehand.',
+  },
+  {
+    id: 'app-fixtures',
+    title: 'App build on fixtures: running',
+    description:
+      'An App project’s run serves its App on the fixtures it declares: the data line says it is fake, and there is no helper.',
+    phone: true,
+  },
+  {
+    id: 'app-fixtures-state',
+    title: 'App build on fixtures: in a state',
+    description: 'The fixtures are in one of their states, named after the data.',
+    phone: true,
+  },
+  {
+    id: 'app-fixtures-stopped',
+    title: 'App build on fixtures: stopped',
+    description:
+      'Still says the data was fake. It starts again with no agent to pick, as an App build has no helper.',
+    phone: true,
+  },
+  {
+    id: 'app-no-fixture',
+    title: 'App build with no fixture',
+    description: 'The App declares no fixture: its data is none, never called fake.',
+    phone: true,
+  },
 ]
 
 const sceneStates: SceneState[] = [
@@ -155,6 +204,9 @@ const sceneStates: SceneState[] = [
   },
 ]
 
+const testWithMeState = (value: string | null | undefined): TestWithMeState =>
+  STATES.find((state) => state.id === value)?.id ?? 'running'
+
 export const TEST_WITH_ME_SCENES: Scene[] = [
   {
     id: 'test-with-me',
@@ -162,7 +214,21 @@ export const TEST_WITH_ME_SCENES: Scene[] = [
     component: 'TestWithMePanel',
     group: 'Process',
     description:
-      'On a run’s sign-off, under Try it on your phone, and once on a group run’s sign-off: the app served from the work’s branches while the person tests, a helper chat on the agent picked beside the start that gathers what the change wrote, its log’s errors, warnings and the change’s own lines, and the proof, each with its source and data environment.',
+      'On a run’s sign-off, under Try it on your phone, and once on a group run’s sign-off: the app served from the work’s branches while the person tests, a helper chat on the agent picked beside the start that gathers what the change wrote, its log’s errors, warnings and the change’s own lines, and the proof, each with its source and data environment. A run of an App project serves its App instead, and says its data is fake.',
     states: sceneStates,
+    controls: [
+      {
+        id: 'shows',
+        label: 'Shows',
+        kind: 'choice',
+        options: STATES.map(({ id, title }) => ({ id, label: title })),
+        default: 'running',
+      },
+    ],
+    play: (values) => (
+      <Column>
+        <Block state={testWithMeState(values.shows)} />
+      </Column>
+    ),
   },
 ]

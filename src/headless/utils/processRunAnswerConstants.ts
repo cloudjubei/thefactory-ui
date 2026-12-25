@@ -30,7 +30,7 @@ export const PROCESS_ANSWER_PENDING_LINES: Partial<Record<ProcessResumeChoice, s
   abandon: 'Stopping the run…',
   'close-unmerged': 'Closing the run…',
   approve: 'Approving…',
-  'accept-with-follow-ups': 'Approving…',
+  'accept-with-follow-ups': 'Filing the follow-ups…',
   reject: 'Rejecting…',
   'request-changes': 'Sending it back…',
   'send-to-developer': 'Sending it to the developer…',

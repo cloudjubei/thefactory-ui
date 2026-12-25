@@ -99,7 +99,7 @@ export const READY_ANSWER_SCENES: Scene[] = [
         id: 'stop',
         title: 'The stop',
         description:
-          'Shown and Not shown lists, then “Carry on — try the rest at sign-off” in front and “Verify just these points again” beside it. Stop asks first.',
+          'Shown and Not shown lists, then “Carry on — try the rest at sign-off” first and “Verify just these points again” under it. Stop asks first.',
         render: () => park(PARTIAL_PROOF_RUN),
       },
       {

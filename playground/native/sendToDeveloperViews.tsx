@@ -20,7 +20,6 @@ import type { NativeView } from './views'
 /** The stop's answers on mobile, as the park card draws them; choosing one that takes a note opens it. */
 function UncheckedStop({ run, noteOpen }: { run: ProcessRun; noteOpen: boolean }) {
   const offered = processRunParkChoices(run).filter(isResumeParkChoice)
-  const [selected, setSelected] = useState<string>()
   const [noteFor, setNoteFor] = useState<ProcessResumeChoice | undefined>(
     noteOpen ? 'send-to-developer' : undefined,
   )
@@ -36,8 +35,7 @@ function UncheckedStop({ run, noteOpen }: { run: ProcessRun; noteOpen: boolean }
         />
       ) : (
         <ParkAnswers
-          view={processParkAnswersView(offered, undefined, selected)}
-          onSelect={setSelected}
+          view={processParkAnswersView(offered, undefined)}
           onSend={(answer, note) => {
             if (!note && choiceTakesNote(answer.choice)) {
               setNoteFor(answer.choice as ProcessResumeChoice)

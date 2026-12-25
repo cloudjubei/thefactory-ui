@@ -17,11 +17,17 @@ import {
   View,
 } from 'react-native'
 
-import type { ProcessGroupRun, ProcessStepRecovery } from 'thefactory-tools/types'
+import type {
+  ProcessGroupRun,
+  ProcessParkAction,
+  ProcessParkChoice,
+  ProcessStepRecovery,
+} from 'thefactory-tools/types'
 import {
   accessRecordProjectNames,
   accessRecordSection,
   runThroughIssueReviewEntry,
+  parkAddedNoteCopy,
   parkAnswerOpensNote,
   parkRecoveryDraft,
   PARK_RECOVERY_DRAFT_COPY,
@@ -77,7 +83,6 @@ import {
   type ProcessNodeLook,
   processRetryAnswerPick,
   processRetryChoiceOf,
-  processRetryPickStart,
   processRetryTurnLimitShown,
   processRetrySpendPick,
   processRetrySpendReady,
@@ -154,6 +159,7 @@ import {
   parkOwnAnswerChoice,
   optimisticMirrorRun,
   parkPendingAnswerKey,
+  processAnswerNoteReach,
   processAnswerPendingLine,
   processRunAnsweredDone,
   processParkAnswersView,
@@ -191,6 +197,11 @@ import {
   processActionError,
   isStoryPlanningRun,
   useSignOffFiles,
+  processStopRef,
+  StopDrafts,
+  useStopDraft,
+  useStopDraftSent,
+  type ProcessAnswerFrom,
 } from '../../../headless'
 import { projectRefView } from '../../../headless/utils/ownerTools'
 import type { ChatContext } from '../../../headless/api'
@@ -223,6 +234,7 @@ import ParkAnswers from './ParkAnswers'
 import PartialProofLists from './PartialProofLists'
 import PreExistingBreakNotice from './PreExistingBreakNotice'
 import RunDetails from './RunDetails'
+import UnsentStopWords from './UnsentStopWords'
 import RunManagerBar from './RunManagerBar'
 import RunFullAutoAnswers from './RunFullAutoAnswers'
 import { processManagerBudgetView } from '../../../headless/utils/processManagerBudgetView'
@@ -736,7 +748,8 @@ function ProcessPipelineAt({
     retry?: ProcessRetryPick,
     files?: readonly string[],
     recovery?: string,
-  ) => resume(choice, note, integration, requestedProof, retry, files, recovery)
+    from?: ProcessAnswerFrom,
+  ) => resume(choice, note, integration, requestedProof, retry, files, recovery, from)
   const alreadyMerged: ProcessAlreadyMergedAction | undefined = parkAlreadyLanded.offer
     ? {
         offer: parkAlreadyLanded.offer,
@@ -750,7 +763,11 @@ function ProcessPipelineAt({
   const answering = stopActions.answering
   const stopRun = answering?.stopped ?? nested.run ?? run
   const handFinish = processHandFinishView(stopRun)
-  const escalation = managerView?.escalation
+  const escalation = (
+    answering && stack.length === 0
+      ? processRunManagerView(own.answering?.stopped ?? ownRun ?? run, Math.max(now, parkedNow))
+      : managerView
+  )?.escalation
   const stopManager =
     escalation && (escalation.runId === stopRun.id || escalation.runId === run.id)
       ? escalation
@@ -776,6 +793,9 @@ function ProcessPipelineAt({
     stack.length === 0
       ? processRunWaitView(run, waitPending ? { pending: waitPending } : {})
       : undefined
+  const stop = processStopRef(run)
+  const shownStop =
+    run.status === 'parked' || answering !== undefined ? processStopRef(stopRun)?.key : undefined
   const showStopCard =
     (run.status === 'parked' || answering !== undefined) &&
     !processRunAnsweredDone(run, answering) &&
@@ -885,180 +905,181 @@ function ProcessPipelineAt({
   )
 
   return (
-    <RunChatDraftScope open={openDraft}>
-      <ScrollRevealProvider value={scrollReveal.value}>
-        <ScrollView
-          ref={scrollRef}
-          onScrollBeginDrag={scrollReveal.onScrollBeginDrag}
-          contentContainerStyle={{ paddingBottom: nativeSpace[5] }}
-        >
-          <RunHead
-            {...(group ? { group } : {})}
-            run={run}
-            {...(runTitle ? { title: runTitle } : {})}
-            stopHolder={stopHolder}
-            {...(projectName ? { projectName } : {})}
-            projectTools={projectTools}
-            depth={stack.length}
-            now={now}
-            onCrumb={popTo}
-            onCancel={() => setConfirmStop(true)}
-            onDelete={openDelete}
-            onSetTurnLimit={setTurnLimit}
-            {...(modelChip
-              ? {
-                  model: {
-                    view: modelChip.view,
-                    ...(renderModelChip && modelChip.view.editable
-                      ? {
-                          chip: renderModelChip({
-                            ...modelChip.slot,
-                            chatContext: processRunChatContext(run),
-                            note: modelChip.view.note,
-                          }),
-                        }
-                      : {}),
-                  },
-                }
-              : {})}
-            {...(managerView
-              ? {
-                  manager: {
-                    view: managerView,
-                    budget: processManagerBudgetView(run, managerLimits.raised),
-                    ...processManagerRaiseOffer(
-                      managerLimits.raise,
-                      processRunManagerRaisable(run),
-                    ),
-                  },
-                }
-              : {})}
-            {...(signoff && reportText && onSaveFile
-              ? {
-                  onDownloadReport: () =>
-                    void onSaveFile({
-                      name: `${fileNameSlug(run.title, 'report')}.md`,
-                      dataUri: `data:text/markdown;charset=utf-8,${encodeURIComponent(reportText)}`,
-                    }),
-                }
-              : {})}
-            {...(run.groupRunId && onOpenGroupRun
-              ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
-              : {})}
-            {...(chatButton ? { chat: chatButton } : {})}
-          />
-          <>
-            {isStoryPlanningRun(run) && run.projectId && run.storyId ? (
-              <PlanningRunBuild
-                run={{
-                  id: run.id,
-                  ledger: run.ledger,
-                  projectId: run.projectId,
-                  storyId: run.storyId,
-                }}
-                {...(onOpenRun ? { onOpenRun } : {})}
-              />
-            ) : null}
-            {actionError && !signoff ? (
+    <StopDrafts
+      stop={shownStop}
+      place={{ id: stopRun.id, label: featureStep?.name }}
+      owner={run.id}
+    >
+      <RunChatDraftScope open={openDraft}>
+        <ScrollRevealProvider value={scrollReveal.value}>
+          <ScrollView
+            ref={scrollRef}
+            onScrollBeginDrag={scrollReveal.onScrollBeginDrag}
+            contentContainerStyle={{ paddingBottom: nativeSpace[5] }}
+          >
+            <RunHead
+              {...(group ? { group } : {})}
+              run={run}
+              {...(runTitle ? { title: runTitle } : {})}
+              stopHolder={stopHolder}
+              {...(projectName ? { projectName } : {})}
+              projectTools={projectTools}
+              depth={stack.length}
+              now={now}
+              onCrumb={popTo}
+              onCancel={() => setConfirmStop(true)}
+              onDelete={openDelete}
+              onSetTurnLimit={setTurnLimit}
+              {...(modelChip
+                ? {
+                    model: {
+                      view: modelChip.view,
+                      ...(renderModelChip && modelChip.view.editable
+                        ? {
+                            chip: renderModelChip({
+                              ...modelChip.slot,
+                              chatContext: processRunChatContext(run),
+                              note: modelChip.view.note,
+                            }),
+                          }
+                        : {}),
+                    },
+                  }
+                : {})}
+              {...(managerView
+                ? {
+                    manager: {
+                      view: managerView,
+                      budget: processManagerBudgetView(run, managerLimits.raised),
+                      ...processManagerRaiseOffer(
+                        managerLimits.raise,
+                        processRunManagerRaisable(run),
+                      ),
+                    },
+                  }
+                : {})}
+              {...(signoff && reportText && onSaveFile
+                ? {
+                    onDownloadReport: () =>
+                      void onSaveFile({
+                        name: `${fileNameSlug(run.title, 'report')}.md`,
+                        dataUri: `data:text/markdown;charset=utf-8,${encodeURIComponent(reportText)}`,
+                      }),
+                  }
+                : {})}
+              {...(run.groupRunId && onOpenGroupRun
+                ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
+                : {})}
+              {...(chatButton ? { chat: chatButton } : {})}
+            />
+            <>
+              {isStoryPlanningRun(run) && run.projectId && run.storyId ? (
+                <PlanningRunBuild
+                  run={{
+                    id: run.id,
+                    ledger: run.ledger,
+                    projectId: run.projectId,
+                    storyId: run.storyId,
+                  }}
+                  {...(onOpenRun ? { onOpenRun } : {})}
+                />
+              ) : null}
+              {actionError && !signoff ? (
+                <View
+                  accessibilityRole="alert"
+                  style={{
+                    marginHorizontal: nativeSpace[3],
+                    marginTop: nativeSpace[3],
+                    paddingHorizontal: nativeSpace[2],
+                    paddingVertical: nativeSpace[2],
+                    borderRadius: nativeRadii[2],
+                    borderWidth: 1,
+                    backgroundColor: status.stuck.softBg,
+                    borderColor: status.stuck.softBorder,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
+                </View>
+              ) : null}
+              {conversation?.due ? (
+                <RunConversationCard
+                  view={conversation}
+                  {...(canChat ? { onOpen: openConversation } : {})}
+                />
+              ) : null}
+              <WorkBranchChangesNote run={run} />
+              <RunGroupStoryAttach run={run} onAttach={attachGroupStory} />
+              {waitView ? (
+                <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+                  <RunWaitCard
+                    view={waitView}
+                    confirmOf={(action) => processWaitConfirmView(action, run)}
+                    onDecide={decideWait}
+                  />
+                </View>
+              ) : null}
               <View
-                accessibilityRole="alert"
-                style={{
-                  marginHorizontal: nativeSpace[3],
-                  marginTop: nativeSpace[3],
-                  paddingHorizontal: nativeSpace[2],
-                  paddingVertical: nativeSpace[2],
-                  borderRadius: nativeRadii[2],
-                  borderWidth: 1,
-                  backgroundColor: status.stuck.softBg,
-                  borderColor: status.stuck.softBorder,
+                onLayout={(e) => {
+                  needsYouY.current = e.nativeEvent.layout.y
                 }}
               >
-                <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
-              </View>
-            ) : null}
-            {conversation?.due ? (
-              <RunConversationCard
-                view={conversation}
-                {...(canChat ? { onOpen: openConversation } : {})}
-              />
-            ) : null}
-            <WorkBranchChangesNote run={run} />
-            <RunGroupStoryAttach run={run} onAttach={attachGroupStory} />
-            {waitView ? (
-              <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-                <RunWaitCard
-                  view={waitView}
-                  confirmOf={(action) => processWaitConfirmView(action, run)}
-                  onDecide={decideWait}
+                <UnsentStopWords
+                  style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}
                 />
-              </View>
-            ) : null}
-            <View
-              onLayout={(e) => {
-                needsYouY.current = e.nativeEvent.layout.y
-              }}
-            >
-              {stopCauseHeld ? (
-                <RunStopCauseCard view={stopCauseHeld} {...(onOpenChat ? { onOpenChat } : {})} />
-              ) : showStopCard && stopRun.park ? (
-                <RunNeedsYouCard
-                  where={
-                    <>
-                      {stopFeatureRef ? (
-                        <DependencyRef
-                          dependency={stopFeatureRef}
-                          projectId={evidenceHomeOf(run)}
-                          interactive
-                        />
-                      ) : null}
-                      {stopVariant ? <ToneBadge tone={stopTone} label={stopVariant.label} /> : null}
-                      {stopStepName ? <ToneBadge tone={stopTone} label={stopStepName} /> : null}
-                    </>
-                  }
-                  tone={stopTone}
-                  {...(stopFinding ? { finding: stopFinding } : {})}
-                  {...(answering
-                    ? { label: PARK_ANSWERS_COPY.answerSent }
-                    : isOutsideWaitPending(stopRun.park)
-                      ? { label: PROCESS_OUTSIDE_WAIT_COPY.onHold }
-                      : {})}
-                  {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
-                >
-                  {causeGroup.view ? (
-                    <RunCauseGroupLine
-                      view={causeGroup.view}
-                      answerScope={causeGroup.answerScope}
-                      onAnswerScope={causeGroup.setAnswerScope}
-                    />
-                  ) : null}
-                  {stopCause.view?.state === 'offer' ? (
-                    <RunStopCauseCard
-                      view={stopCause.view}
+                {stopCauseHeld ? (
+                  <RunStopCauseCard view={stopCauseHeld} {...(onOpenChat ? { onOpenChat } : {})} />
+                ) : showStopCard && stopRun.park ? (
+                  <RunNeedsYouCard
+                    where={
+                      <>
+                        {stopFeatureRef ? (
+                          <DependencyRef
+                            dependency={stopFeatureRef}
+                            projectId={evidenceHomeOf(run)}
+                            interactive
+                          />
+                        ) : null}
+                        {stopVariant ? (
+                          <ToneBadge tone={stopTone} label={stopVariant.label} />
+                        ) : null}
+                        {stopStepName ? <ToneBadge tone={stopTone} label={stopStepName} /> : null}
+                      </>
+                    }
+                    tone={stopTone}
+                    {...(stopFinding ? { finding: stopFinding } : {})}
+                    {...(answering
+                      ? { label: PARK_ANSWERS_COPY.answerSent }
+                      : isOutsideWaitPending(stopRun.park)
+                        ? { label: PROCESS_OUTSIDE_WAIT_COPY.onHold }
+                        : {})}
+                    {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+                  >
+                    {causeGroup.view ? (
+                      <RunCauseGroupLine
+                        view={causeGroup.view}
+                        answerScope={causeGroup.answerScope}
+                        onAnswerScope={causeGroup.setAnswerScope}
+                      />
+                    ) : null}
+                    {stopCause.view?.state === 'offer' ? (
+                      <RunStopCauseCard
+                        view={stopCause.view}
+                        embedded
+                        busy={stopCause.busy}
+                        error={stopCause.error}
+                        onTake={stopCause.take}
+                      />
+                    ) : null}
+                    <ParkBlock
+                      run={stopRun}
+                      root={run}
+                      managerLine={undefined}
+                      {...(stopManager ? { manager: stopManager } : {})}
                       embedded
-                      busy={stopCause.busy}
-                      error={stopCause.error}
-                      onTake={stopCause.take}
-                    />
-                  ) : null}
-                  <ParkBlock
-                    run={stopRun}
-                    root={run}
-                    managerLine={undefined}
-                    {...(stopManager ? { manager: stopManager } : {})}
-                    embedded
-                    {...(answering ? { answering } : {})}
-                    answerFiles={nested.run ? nestedAnswerFiles : answerFiles}
-                    {...(alreadyMerged && !nested.run ? { alreadyMerged } : {})}
-                    onChoose={(
-                      choice,
-                      note,
-                      integration,
-                      requestedProof,
-                      retry,
-                      files,
-                      recovery,
-                    ) => {
-                      void stopActions.resume(
+                      {...(answering ? { answering } : {})}
+                      answerFiles={nested.run ? nestedAnswerFiles : answerFiles}
+                      {...(alreadyMerged && !nested.run ? { alreadyMerged } : {})}
+                      onChoose={(
                         choice,
                         note,
                         integration,
@@ -1066,206 +1087,192 @@ function ProcessPipelineAt({
                         retry,
                         files,
                         recovery,
-                      )
-                      if (!recovery) causeGroup.answerOthers(choice, note)
-                    }}
-                    onAnswer={(choice) => stopActions.resume(choice)}
-                    onAnswerGate={stopActions.answerGate}
-                    onStopRun={() => setConfirmStop(true)}
-                    onChangeProof={(draft) => void stopActions.changeProof(draft)}
-                    onSplitFollowUp={(draft) => void stopActions.splitFollowUp(draft)}
-                    onAnswerRequest={(actionId, choice) =>
-                      void stopActions.answerWaitingRequest(actionId, choice)
-                    }
-                    onDelegate={(note) => stopActions.delegate(note).then((d) => d !== undefined)}
-                    {...(canChat && atTop && !nested.run ? { onAskAgent: askAgentAboutStep } : {})}
-                    {...(onOpenChat ? { onOpenChat } : {})}
-                    onDrill={drillTo}
-                    {...((renderAgentRun || onOpenAgentRun) && stopState
+                        from,
+                      ) => {
+                        const sending = stopActions.resume(
+                          choice,
+                          note,
+                          integration,
+                          requestedProof,
+                          retry,
+                          files,
+                          recovery,
+                          from,
+                        )
+                        if (!recovery) causeGroup.answerOthers(choice, note)
+                        return sending
+                      }}
+                      onAnswer={(choice, parkedAt) =>
+                        stopActions.resume(
+                          choice,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          { parkedAt },
+                        )
+                      }
+                      onAnswerGate={stopActions.answerGate}
+                      onStopRun={() => setConfirmStop(true)}
+                      onChangeProof={(draft, parkedAt) => stopActions.changeProof(draft, parkedAt)}
+                      onSplitFollowUp={(draft, parkedAt) =>
+                        stopActions.splitFollowUp(draft, parkedAt)
+                      }
+                      onAnswerRequest={(actionId, choice) =>
+                        void stopActions.answerWaitingRequest(actionId, choice)
+                      }
+                      onDelegate={(note, parkedAt) =>
+                        stopActions.delegate(note, parkedAt).then((d) => d !== undefined)
+                      }
+                      {...(canChat && atTop && !nested.run
+                        ? { onAskAgent: askAgentAboutStep }
+                        : {})}
+                      {...(onOpenChat ? { onOpenChat } : {})}
+                      onDrill={drillTo}
+                      {...((renderAgentRun || onOpenAgentRun) && stopState
+                        ? {
+                            onOpenTranscript: (ref: ProcessNodeRunRef) => {
+                              if (!renderAgentRun) return onOpenAgentRun?.(ref)
+                              const entryId = stopState.entries.find(
+                                (e) => e.runRef?.runId === ref.runId,
+                              )?.id
+                              openPanel({
+                                runId: stopRun.id,
+                                stepId: stopState.step.id,
+                                ...(entryId ? { entryId } : {}),
+                              })
+                            },
+                          }
+                        : {})}
+                    />
+                    {handFinish ? (
+                      <HandFinishOffer
+                        key={processStopRef(stopRun)?.key}
+                        parkedAt={stopPark?.parkedAt}
+                        view={handFinish}
+                        busy={answering !== undefined}
+                        onSend={stopActions.finishByHand}
+                      />
+                    ) : null}
+                  </RunNeedsYouCard>
+                ) : managerStatus ? (
+                  <RunManagerBar
+                    status={managerStatus}
+                    {...(managerView?.waits ? { waits: managerView.waits } : {})}
+                    {...(stopRun.park
+                      ? { headline: stripRunSlotWaitParenthetical(stopRun.park.message) }
+                      : {})}
+                    {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
+                  />
+                ) : null}
+              </View>
+              {fullAuto && stack.length === 0 ? <RunFullAutoAnswers fullAuto={fullAuto} /> : null}
+              <ReviewRunClose run={run} />
+              {signoff ? null : (
+                <RunMergeProgress run={run} onResolve={resolveIntegrationConflict} />
+              )}
+              {stack.length === 0 ? <RunReviewMergeProgress run={run} /> : null}
+              {signoff ? null : (
+                <IntegrationResult
+                  key={stop?.key}
+                  run={run}
+                  {...(integrationModes ? { modes: integrationModes } : {})}
+                  onRetry={retryIntegration}
+                  onResolve={resolveIntegrationConflict}
+                  error={actionError}
+                />
+              )}
+              {stack.length === 0 ? (
+                <RunPendingChanges run={run} onStart={startChanges} onRemove={withdrawChange} />
+              ) : null}
+              {stack.length === 0 && signoff ? <RunCarriedOutChanges run={run} /> : null}
+              {stack.length === 0 && !signoff && run.issueReview ? (
+                <View
+                  style={{
+                    marginHorizontal: 12,
+                    marginTop: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: status.done.softBorder,
+                    backgroundColor: status.done.softBg,
+                  }}
+                >
+                  <RunThroughIssueReviewEntry
+                    entry={runThroughIssueReviewEntry(run, 0)}
+                    {...(projectName ? { projectName } : {})}
+                  />
+                </View>
+              ) : null}
+              {variantLanes && shownView === 'lanes' ? (
+                <>
+                  {signoff && variantReport ? (
+                    <RunNeedsYouCard
+                      tone="review"
+                      where={
+                        <VerdictBadge
+                          verdict={variantReport.verdict}
+                          {...(variantReport.tally ? { tally: variantReport.tally } : {})}
+                        />
+                      }
+                    >
+                      <Text style={{ fontSize: 17, fontWeight: '600', color: theme.text.primary }}>
+                        {PROCESS_VARIANT_COPY.reportReady}
+                      </Text>
+                      <Button size="sm" onPress={() => setVariantView('report')}>
+                        {PROCESS_VARIANT_COPY.readReport}
+                      </Button>
+                    </RunNeedsYouCard>
+                  ) : null}
+                  <ProcessVariantLanes
+                    view={variantLanes}
+                    onOpen={openVariant}
+                    onOpenReport={() => setVariantView('report')}
+                  />
+                  {stepsCard()}
+                  {runDetails()}
+                </>
+              ) : variantLanes && !signoff && variantReport ? (
+                <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+                  <ProcessVariantReport
+                    view={variantReport}
+                    projectId={evidenceHomeOf(run)}
+                    onOpenVariant={openVariant}
+                    onOpenSteps={() => setVariantView('lanes')}
+                    {...(isProcessReportAccepted(run)
                       ? {
-                          onOpenTranscript: (ref: ProcessNodeRunRef) => {
-                            if (!renderAgentRun) return onOpenAgentRun?.(ref)
-                            const entryId = stopState.entries.find(
-                              (e) => e.runRef?.runId === ref.runId,
-                            )?.id
-                            openPanel({
-                              runId: stopRun.id,
-                              stepId: stopState.step.id,
-                              ...(entryId ? { entryId } : {}),
-                            })
-                          },
+                          top: (
+                            <Text style={{ fontSize: 13, color: theme.text.primary }}>
+                              {PROCESS_ACCEPT_REPORT_COPY.accepted}
+                            </Text>
+                          ),
                         }
                       : {})}
+                    {...(onCopy ? { onCopy } : {})}
+                    {...(onSaveFile ? { onSaveFile } : {})}
                   />
-                  {handFinish ? (
-                    <HandFinishOffer
-                      key={stopPark?.parkedAt}
-                      view={handFinish}
-                      busy={answering !== undefined}
-                      onSend={stopActions.finishByHand}
-                    />
-                  ) : null}
-                </RunNeedsYouCard>
-              ) : managerStatus ? (
-                <RunManagerBar
-                  status={managerStatus}
-                  {...(managerView?.waits ? { waits: managerView.waits } : {})}
-                  {...(stopRun.park
-                    ? { headline: stripRunSlotWaitParenthetical(stopRun.park.message) }
-                    : {})}
-                  {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
-                />
-              ) : null}
-            </View>
-            {fullAuto && stack.length === 0 ? <RunFullAutoAnswers fullAuto={fullAuto} /> : null}
-            <ReviewRunClose run={run} />
-            {signoff ? null : <RunMergeProgress run={run} onResolve={resolveIntegrationConflict} />}
-            {stack.length === 0 ? <RunReviewMergeProgress run={run} /> : null}
-            {signoff ? null : (
-              <IntegrationResult
-                run={run}
-                {...(integrationModes ? { modes: integrationModes } : {})}
-                onRetry={retryIntegration}
-                onResolve={resolveIntegrationConflict}
-                error={actionError}
-              />
-            )}
-            {stack.length === 0 ? (
-              <RunPendingChanges run={run} onStart={startChanges} onRemove={withdrawChange} />
-            ) : null}
-            {stack.length === 0 && signoff ? <RunCarriedOutChanges run={run} /> : null}
-            {stack.length === 0 && !signoff && run.issueReview ? (
-              <View
-                style={{
-                  marginHorizontal: 12,
-                  marginTop: 12,
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: status.done.softBorder,
-                  backgroundColor: status.done.softBg,
-                }}
-              >
-                <RunThroughIssueReviewEntry
-                  entry={runThroughIssueReviewEntry(run, 0)}
-                  {...(projectName ? { projectName } : {})}
-                />
-              </View>
-            ) : null}
-            {variantLanes && shownView === 'lanes' ? (
-              <>
-                {signoff && variantReport ? (
-                  <RunNeedsYouCard
-                    tone="review"
-                    where={
-                      <VerdictBadge
-                        verdict={variantReport.verdict}
-                        {...(variantReport.tally ? { tally: variantReport.tally } : {})}
-                      />
-                    }
-                  >
-                    <Text style={{ fontSize: 17, fontWeight: '600', color: theme.text.primary }}>
-                      {PROCESS_VARIANT_COPY.reportReady}
-                    </Text>
-                    <Button size="sm" onPress={() => setVariantView('report')}>
-                      {PROCESS_VARIANT_COPY.readReport}
-                    </Button>
-                  </RunNeedsYouCard>
-                ) : null}
-                <ProcessVariantLanes
-                  view={variantLanes}
-                  onOpen={openVariant}
-                  onOpenReport={() => setVariantView('report')}
-                />
-                {stepsCard()}
-                {runDetails()}
-              </>
-            ) : variantLanes && !signoff && variantReport ? (
-              <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-                <ProcessVariantReport
-                  view={variantReport}
-                  projectId={evidenceHomeOf(run)}
-                  onOpenVariant={openVariant}
-                  onOpenSteps={() => setVariantView('lanes')}
-                  {...(isProcessReportAccepted(run)
-                    ? {
-                        top: (
-                          <Text style={{ fontSize: 13, color: theme.text.primary }}>
-                            {PROCESS_ACCEPT_REPORT_COPY.accepted}
-                          </Text>
-                        ),
-                      }
-                    : {})}
-                  {...(onCopy ? { onCopy } : {})}
-                  {...(onSaveFile ? { onSaveFile } : {})}
-                />
-                {runDetails(flush)}
-              </View>
-            ) : signoff && !run.storyId ? (
-              <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-                <RunReportReview
-                  answerHolds={signOffHolds}
-                  run={run}
-                  {...(stopFinding ? { finding: stopFinding } : {})}
-                  now={now}
-                  choices={processRunParkChoices(run)}
-                  {...(stopManager ? { manager: stopManager } : {})}
-                  {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
-                  {...(run.workBranch && isIntegratingApproval(run, 'approve')
-                    ? { workBranch: run.workBranch }
-                    : {})}
-                  {...(integrationModes ? { integrationModes } : {})}
-                  {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
-                  integration={
-                    <>
-                      <SignoffPublication run={run} />
-                      <RunSignoffBase
-                        delivery={signOffDelivery}
-                        choices={processRunParkChoices(run)}
-                        holds={signOffHolds}
-                      />
-                      <IntegrationResult
-                        run={run}
-                        embedded
-                        {...(integrationModes ? { modes: integrationModes } : {})}
-                        onRetry={retryIntegration}
-                        onResolve={resolveIntegrationConflict}
-                      />
-                    </>
-                  }
-                  steps={stepsCard(flush)}
-                  details={signoffDetails(flush, signoffCarriedView([run]))}
-                  {...(namedAtSignOff ? { namedLanding: namedAtSignOff } : {})}
-                  onChoose={choose}
-                  error={actionError}
-                  onOpenVariant={openVariant}
-                  {...(variantLanes ? { onOpenSteps: () => setVariantView('lanes') } : {})}
-                  onReportText={setReportText}
-                  {...(onCopy ? { onCopy } : {})}
-                  {...(onSaveFile ? { onSaveFile } : {})}
-                />
-              </View>
-            ) : signoff && run.storyId ? (
-              <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-                <NeedsYouScope value={needsYouActions}>
-                  <StorySignoffReview
+                  {runDetails(flush)}
+                </View>
+              ) : signoff && !run.storyId ? (
+                <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+                  <RunReportReview
                     answerHolds={signOffHolds}
-                    projectId={evidenceHomeOf(run)}
-                    storyId={run.storyId}
-                    storyRunId={run.id}
+                    run={run}
                     {...(stopFinding ? { finding: stopFinding } : {})}
-                    {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
+                    now={now}
                     choices={processRunParkChoices(run)}
                     {...(stopManager ? { manager: stopManager } : {})}
                     {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+                    {...(run.workBranch && isIntegratingApproval(run, 'approve')
+                      ? { workBranch: run.workBranch }
+                      : {})}
+                    {...(integrationModes ? { integrationModes } : {})}
+                    {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
                     integration={
                       <>
-                        <RunSignoffEvidence
-                          evidence={signOffEvidence}
-                          projectId={evidenceHomeOf(run)}
-                          onCapture={(note) => void choose('request-changes', note)}
-                        />
                         <SignoffPublication run={run} />
                         <RunSignoffBase
                           delivery={signOffDelivery}
@@ -1273,6 +1280,7 @@ function ProcessPipelineAt({
                           holds={signOffHolds}
                         />
                         <IntegrationResult
+                          key={stop?.key}
                           run={run}
                           embedded
                           {...(integrationModes ? { modes: integrationModes } : {})}
@@ -1282,167 +1290,256 @@ function ProcessPipelineAt({
                       </>
                     }
                     steps={stepsCard(flush)}
-                    details={signoffDetails(flush)}
-                    droppedAccepted={processDroppedChangeGroups(run)}
+                    details={signoffDetails(flush, signoffCarriedView([run]))}
                     {...(namedAtSignOff ? { namedLanding: namedAtSignOff } : {})}
-                    {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
-                    {...(run.changeUiPaths ? { changeUiPaths: run.changeUiPaths } : {})}
-                    {...(run.changeScreensDecision
-                      ? { changeScreensDecision: run.changeScreensDecision }
-                      : {})}
-                    {...(run.workBranch && isIntegratingApproval(run, 'approve')
-                      ? { workBranch: run.workBranch, wayless: processSignOffWayless(run) }
-                      : {})}
-                    {...(integrationModes ? { integrationModes } : {})}
-                    onChoose={choose}
+                    {...(own.answering ? { answering: own.answering } : {})}
+                    {...(stop ? { stop } : {})}
+                    onChoose={(choice, note, integration, requestedProof, parkedAt) =>
+                      choose(
+                        choice,
+                        note,
+                        integration,
+                        requestedProof,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { parkedAt },
+                      )
+                    }
                     error={actionError}
-                    {...(mergeHold
-                      ? {
-                          mergeHold: {
-                            ...mergeHold,
-                            ...(onOpenGroupRun
-                              ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
-                              : {}),
-                          },
-                        }
-                      : {})}
+                    onOpenVariant={openVariant}
+                    {...(variantLanes ? { onOpenSteps: () => setVariantView('lanes') } : {})}
                     onReportText={setReportText}
-                    onOpenStep={openPanel}
-                    {...(onSaveFile ? { onSaveFile } : {})}
-                    {...(pickAnswerFiles
-                      ? { pickLoomVideo: pickAnswerFiles, pickFiles: pickAnswerFiles }
-                      : {})}
-                    extraChips={signOffOutputs.outputs.map((chip) => ({
-                      key: chip.key,
-                      row: chip.row,
-                      content: (
-                        <SignOffOutputPanel
-                          view={chip.panel}
-                          actions={signOffOutputs.outputActions}
-                          {...(onCopy ? { onCopy } : {})}
-                        />
-                      ),
-                    }))}
-                  />
-                </NeedsYouScope>
-              </View>
-            ) : (
-              <>
-                {variantSection ? (
-                  <ProcessVariantPage
-                    section={variantSection}
-                    projectId={evidenceHomeOf(run)}
+                    {...(onCopy ? { onCopy } : {})}
                     {...(onSaveFile ? { onSaveFile } : {})}
                   />
-                ) : null}
-                {stepsCard()}
-                {runDetails()}
-              </>
-            )}
-
-            {stack.length === 0 && namedLanding && !namedAtSignOff ? (
-              <RunNamedLandingPanel action={namedLanding} />
-            ) : null}
-
-            <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
-
-            <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
-            {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
-          </>
-
-          {confirmStop ? (
-            <Modal
-              isOpen
-              onClose={() => setConfirmStop(false)}
-              title={PROCESS_STOP_CONFIRM_COPY.title}
-            >
-              <View style={{ gap: nativeSpace[3] }}>
-                <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-                  {PROCESS_STOP_CONFIRM_COPY.body}
-                </Text>
-                <View
-                  style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
-                >
-                  <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
-                    {PROCESS_STOP_CONFIRM_COPY.cancel}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onPress={() => {
-                      setConfirmStop(false)
-                      void cancel()
-                    }}
-                  >
-                    {PROCESS_STOP_CONFIRM_COPY.confirm}
-                  </Button>
                 </View>
-              </View>
-            </Modal>
-          ) : null}
+              ) : signoff && run.storyId ? (
+                <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+                  <NeedsYouScope value={needsYouActions}>
+                    <StorySignoffReview
+                      answerHolds={signOffHolds}
+                      projectId={evidenceHomeOf(run)}
+                      storyId={run.storyId}
+                      storyRunId={run.id}
+                      {...(stopFinding ? { finding: stopFinding } : {})}
+                      {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
+                      choices={processRunParkChoices(run)}
+                      {...(stopManager ? { manager: stopManager } : {})}
+                      {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+                      integration={
+                        <>
+                          <RunSignoffEvidence
+                            evidence={signOffEvidence}
+                            projectId={evidenceHomeOf(run)}
+                            onCapture={(note) => void choose('request-changes', note)}
+                          />
+                          <SignoffPublication run={run} />
+                          <RunSignoffBase
+                            delivery={signOffDelivery}
+                            choices={processRunParkChoices(run)}
+                            holds={signOffHolds}
+                          />
+                          <IntegrationResult
+                            key={stop?.key}
+                            run={run}
+                            embedded
+                            {...(integrationModes ? { modes: integrationModes } : {})}
+                            onRetry={retryIntegration}
+                            onResolve={resolveIntegrationConflict}
+                          />
+                        </>
+                      }
+                      steps={stepsCard(flush)}
+                      details={signoffDetails(flush)}
+                      droppedAccepted={processDroppedChangeGroups(run)}
+                      {...(namedAtSignOff ? { namedLanding: namedAtSignOff } : {})}
+                      {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
+                      {...(run.changeUiPaths ? { changeUiPaths: run.changeUiPaths } : {})}
+                      {...(run.changeScreensDecision
+                        ? { changeScreensDecision: run.changeScreensDecision }
+                        : {})}
+                      {...(run.workBranch && isIntegratingApproval(run, 'approve')
+                        ? { workBranch: run.workBranch, wayless: processSignOffWayless(run) }
+                        : {})}
+                      {...(integrationModes ? { integrationModes } : {})}
+                      {...(own.answering ? { answering: own.answering } : {})}
+                      {...(stop ? { stop } : {})}
+                      onChoose={(choice, note, integration, requestedProof, parkedAt) =>
+                        choose(
+                          choice,
+                          note,
+                          integration,
+                          requestedProof,
+                          undefined,
+                          undefined,
+                          undefined,
+                          { parkedAt },
+                        )
+                      }
+                      error={actionError}
+                      {...(mergeHold
+                        ? {
+                            mergeHold: {
+                              ...mergeHold,
+                              ...(onOpenGroupRun
+                                ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
+                                : {}),
+                            },
+                          }
+                        : {})}
+                      onReportText={setReportText}
+                      onOpenStep={openPanel}
+                      {...(onSaveFile ? { onSaveFile } : {})}
+                      {...(pickAnswerFiles
+                        ? { pickLoomVideo: pickAnswerFiles, pickFiles: pickAnswerFiles }
+                        : {})}
+                      extraChips={signOffOutputs.outputs.map((chip) => ({
+                        key: chip.key,
+                        row: chip.row,
+                        content: (
+                          <SignOffOutputPanel
+                            view={chip.panel}
+                            actions={signOffOutputs.outputActions}
+                            {...(onCopy ? { onCopy } : {})}
+                          />
+                        ),
+                      }))}
+                    />
+                  </NeedsYouScope>
+                </View>
+              ) : (
+                <>
+                  {variantSection ? (
+                    <ProcessVariantPage
+                      section={variantSection}
+                      projectId={evidenceHomeOf(run)}
+                      {...(onSaveFile ? { onSaveFile } : {})}
+                    />
+                  ) : null}
+                  {stepsCard()}
+                  {runDetails()}
+                </>
+              )}
 
-          {confirmDelete ? (
-            <Modal isOpen onClose={() => setConfirmDelete(false)} title="Delete this process run?">
-              <View style={{ gap: nativeSpace[3] }}>
-                <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-                  This removes the run and everything it produced — every step’s agent-run chat and
-                  its record. This cannot be undone.
-                </Text>
-                {shadowWork ? null : branches.length > 0 ? (
+              {stack.length === 0 && namedLanding && !namedAtSignOff ? (
+                <RunNamedLandingPanel action={namedLanding} />
+              ) : null}
+
+              <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
+
+              <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
+              {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
+            </>
+
+            {confirmStop ? (
+              <Modal
+                isOpen
+                onClose={() => setConfirmStop(false)}
+                title={PROCESS_STOP_CONFIRM_COPY.title}
+              >
+                <View style={{ gap: nativeSpace[3] }}>
+                  <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                    {PROCESS_STOP_CONFIRM_COPY.body}
+                  </Text>
                   <View
                     style={{
                       flexDirection: 'row',
-                      alignItems: 'flex-start',
+                      justifyContent: 'flex-end',
                       gap: nativeSpace[2],
-                      borderRadius: nativeRadii[2],
-                      borderWidth: 1,
-                      borderColor: theme.border.subtle,
-                      backgroundColor: theme.surface.muted,
-                      padding: nativeSpace[3],
                     }}
                   >
-                    <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
-                        {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
-                      </Text>
-                      {branches.map((b) => (
-                        <Text
-                          key={`${b.projectId}:${b.branch}`}
-                          numberOfLines={1}
-                          style={{ fontSize: 11, color: theme.text.muted }}
-                        >
-                          {b.branch}
-                        </Text>
-                      ))}
-                    </View>
+                    <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
+                      {PROCESS_STOP_CONFIRM_COPY.cancel}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onPress={() => {
+                        setConfirmStop(false)
+                        void cancel()
+                      }}
+                    >
+                      {PROCESS_STOP_CONFIRM_COPY.confirm}
+                    </Button>
                   </View>
-                ) : (
-                  <Text style={{ fontSize: 12, color: theme.text.muted }}>
-                    No review branches were found for this run.
-                  </Text>
-                )}
-                <View
-                  style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
-                >
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => setConfirmDelete(false)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </Button>
-                  <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
-                    {deleting ? 'Deleting…' : 'Delete run'}
-                  </Button>
                 </View>
-              </View>
-            </Modal>
-          ) : null}
-        </ScrollView>
-      </ScrollRevealProvider>
-    </RunChatDraftScope>
+              </Modal>
+            ) : null}
+
+            {confirmDelete ? (
+              <Modal
+                isOpen
+                onClose={() => setConfirmDelete(false)}
+                title="Delete this process run?"
+              >
+                <View style={{ gap: nativeSpace[3] }}>
+                  <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                    This removes the run and everything it produced — every step’s agent-run chat
+                    and its record. This cannot be undone.
+                  </Text>
+                  {shadowWork ? null : branches.length > 0 ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        gap: nativeSpace[2],
+                        borderRadius: nativeRadii[2],
+                        borderWidth: 1,
+                        borderColor: theme.border.subtle,
+                        backgroundColor: theme.surface.muted,
+                        padding: nativeSpace[3],
+                      }}
+                    >
+                      <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}
+                        >
+                          {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
+                        </Text>
+                        {branches.map((b) => (
+                          <Text
+                            key={`${b.projectId}:${b.branch}`}
+                            numberOfLines={1}
+                            style={{ fontSize: 11, color: theme.text.muted }}
+                          >
+                            {b.branch}
+                          </Text>
+                        ))}
+                      </View>
+                    </View>
+                  ) : (
+                    <Text style={{ fontSize: 12, color: theme.text.muted }}>
+                      No review branches were found for this run.
+                    </Text>
+                  )}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'flex-end',
+                      gap: nativeSpace[2],
+                    }}
+                  >
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => setConfirmDelete(false)}
+                      disabled={deleting}
+                    >
+                      Cancel
+                    </Button>
+                    <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
+                      {deleting ? 'Deleting…' : 'Delete run'}
+                    </Button>
+                  </View>
+                </View>
+              </Modal>
+            ) : null}
+          </ScrollView>
+        </ScrollRevealProvider>
+      </RunChatDraftScope>
+    </StopDrafts>
   )
 }
 
@@ -2074,34 +2171,7 @@ function PipelineNode({
   )
 }
 
-/**
- * The decision a parked node carries — named choices, never a spinner and a
- * hope. A reflected park is a statement, not a question: its decision belongs
- * to the nested run, so it offers the way there instead. An agent waiting on
- * the person gets its own card: what it needs, in its words.
- */
-function ParkBlock({
-  run,
-  root,
-  managerLine,
-  manager,
-  embedded = false,
-  answering,
-  alreadyMerged,
-  answerFiles,
-  onChoose,
-  onChangeProof,
-  onSplitFollowUp,
-  onAnswerRequest,
-  onDelegate,
-  onAskAgent,
-  onOpenChat,
-  onOpenTranscript,
-  onDrill,
-  onAnswer,
-  onAnswerGate,
-  onStopRun,
-}: {
+export type ParkBlockProps = {
   run: ProcessRun
   /** The manager's card when it handed this stop over: its word on it and the answers it prepared. */
   manager?: ProcessManagerEscalationView
@@ -2111,7 +2181,7 @@ function ParkBlock({
    * The answer to this stop that is sent and not answered yet: the headline
    * says what it is doing, its control shows it, and nothing else can be sent.
    */
-  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>
+  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'pressed'>
   /** The top-level run that keeps the agent manager's record — `run` itself when omitted. */
   root?: ProcessRun | undefined
   /** What the agent manager is doing on the stop, while it has it — said in place of what waits on the person. */
@@ -2128,42 +2198,118 @@ function ParkBlock({
     retry?: ProcessRetryPick,
     files?: readonly string[],
     recovery?: string,
-  ) => void
-  onChangeProof: (draft: ProofChangeDraft) => void
+    from?: ProcessAnswerFrom,
+  ) => Promise<boolean> | void
+  onChangeProof: (draft: ProofChangeDraft, parkedAt?: number) => Promise<boolean> | void
   /** Move picked acceptance points into a follow-up; without it the stop does not offer it. */
-  onSplitFollowUp?: (draft: FeatureSplitDraft) => void
+  onSplitFollowUp?: (draft: FeatureSplitDraft, parkedAt?: number) => Promise<boolean> | void
   onAnswerRequest: (actionId: string, choice: ProcessWaitingItemChoice) => void
   /** Hand a waiting agent's ask to another agent, with the brief it starts from. */
   /** Hand the ask to another agent: whether it went. */
-  onDelegate: (note?: string) => Promise<boolean>
+  onDelegate: (note?: string, parkedAt?: number) => Promise<boolean>
   onAskAgent?: () => Promise<void>
   onOpenChat?: (context: ChatContext) => void
   /** Open the agent run that is waiting, to read its transcript. */
   onOpenTranscript?: (ref: ProcessNodeRunRef) => void
   onDrill: (childRunId: string) => void
   /** Answer the stop with one choice, resolving `false` when refused — the publish card's Publish and Stop. */
-  onAnswer?: (choice: ProcessResumeChoice) => Promise<boolean>
+  onAnswer?: (choice: ProcessResumeChoice, parkedAt?: number) => Promise<boolean>
   /** Answer a colleague review run's actions gate from its decision card; only a person decides there. */
-  onAnswerGate?: (answer: ReviewGateAnswer) => Promise<boolean>
+  onAnswerGate?: (answer: ReviewGateAnswer, parkedAt?: number) => Promise<boolean>
   /** Open the run's own Stop confirm — what a run waiting on someone outside it offers. */
   onStopRun?: () => void
-}) {
+}
+
+/**
+ * A run's stop and its answers. What is open on it — a note, a form, a
+ * question, what was picked for a new try — belongs to that stop alone: at
+ * another one the card starts over ({@link StopDrafts} keeps the words).
+ */
+export function ParkBlock(props: ParkBlockProps) {
+  return <ParkBlockAt key={processStopRef(props.run)?.key} {...props} />
+}
+
+/**
+ * The decision a parked node carries — named choices, never a spinner and a
+ * hope. A reflected park is a statement, not a question: its decision belongs
+ * to the nested run, so it offers the way there instead. An agent waiting on
+ * the person gets its own card: what it needs, in its words.
+ */
+function ParkBlockAt({
+  run,
+  root,
+  managerLine,
+  manager,
+  embedded = false,
+  answering,
+  alreadyMerged,
+  answerFiles,
+  onChoose: sendChoice,
+  onChangeProof: sendProof,
+  onSplitFollowUp: sendSplit,
+  onAnswerRequest,
+  onDelegate: sendDelegate,
+  onAskAgent,
+  onOpenChat,
+  onOpenTranscript,
+  onDrill,
+  onAnswer: sendAnswer,
+  onAnswerGate: sendGateAnswer,
+  onStopRun,
+}: ParkBlockProps) {
   const { theme, status } = useNativeTheme()
-  const [noteFor, setNoteFor] = useState<ProcessResumeChoice | undefined>()
+  const [noteFor, setNoteFor] = useState<ProcessParkAction | undefined>()
   const [drafting, setDrafting] = useState<ProcessStepRecovery | undefined>()
   const [changingProof, setChangingProof] = useState(false)
   const [splitting, setSplitting] = useState(false)
   const [asking, setAsking] = useState(false)
   const retryChoice = processRetryChoiceOf(run.park ? processRunParkChoices(run) : [])
-  const [retryPick, setRetryPick] = useState<ProcessRetryPick | undefined>()
-  const [selected, setSelected] = useState<string | undefined>()
+  const [retryPicks, setRetryPicks] = useState<Readonly<Record<string, ProcessRetryPick>>>({})
+  const [noteOn, setNoteOn] = useState<ParkAnswerView | undefined>()
   const [confirmingClose, setConfirmingClose] = useState(false)
-  const parkedAt = run.park?.parkedAt
-  useEffect(() => {
-    setRetryPick(undefined)
-    setSelected(undefined)
-    setDrafting(undefined)
-  }, [parkedAt])
+  const [openedAt] = useState(run.park?.parkedAt)
+  const markSent = useStopDraftSent()
+  useStopDraft({ open: Object.keys(retryPicks).length > 0 || confirmingClose })
+  const onChoose: ParkBlockProps['onChoose'] = (
+    choice,
+    note,
+    integration,
+    requestedProof,
+    retry,
+    files,
+    recovery,
+    from,
+  ) => {
+    markSent(
+      sendChoice(choice, note, integration, requestedProof, retry, files, recovery, {
+        ...from,
+        ...(openedAt !== undefined ? { parkedAt: openedAt } : {}),
+      }),
+    )
+  }
+  const onChangeProof = (draft: ProofChangeDraft) => {
+    markSent(sendProof(draft, openedAt))
+  }
+  const onSplitFollowUp = sendSplit
+    ? (draft: FeatureSplitDraft) => {
+        markSent(sendSplit(draft, openedAt))
+      }
+    : undefined
+  const sentUntilSettled = (sending: Promise<boolean>) => {
+    markSent(sending)
+    return sending
+  }
+  const onDelegate = (note?: string) => sentUntilSettled(sendDelegate(note, openedAt))
+  const onAnswer = sendAnswer
+    ? (choice: ProcessResumeChoice) => sentUntilSettled(sendAnswer(choice, openedAt))
+    : undefined
+  const onAnswerGate = sendGateAnswer
+    ? (answer: ReviewGateAnswer) => sentUntilSettled(sendGateAnswer(answer, openedAt))
+    : undefined
+  const retryPickOf = (retry: ProcessParkChoice, answer: ParkAnswerView | undefined) =>
+    retryPicks[answer?.key ?? retry.choice] ?? parkAnswerRetryPickStart(retry, answer)
+  const pickRetry = (answer: ParkAnswerView | undefined, pick: ProcessRetryPick) =>
+    setRetryPicks((picks) => ({ ...picks, [answer?.key ?? 'retry']: pick }))
   const park = run.park
   if (!park) return null
   const choose: typeof onChoose = (choice, ...rest) =>
@@ -2223,8 +2369,8 @@ function ParkBlock({
                 retry: {
                   ...(retryChoice.retry ? { offer: retryChoice.retry } : {}),
                   ...(definitions ? { definitions } : {}),
-                  pick: retryPick ?? processRetryPickStart(retryChoice),
-                  onPick: setRetryPick,
+                  pickOf: (answer) => retryPickOf(retryChoice, answer),
+                  onPick: pickRetry,
                 },
               }
             : {})}
@@ -2233,6 +2379,7 @@ function ParkBlock({
           {...(onSplitFollowUp ? { onSplitFollowUp } : {})}
           onAnswerRequest={onAnswerRequest}
           onDelegate={onDelegate}
+          noteReach={processAnswerNoteReach(run)}
           {...(onOpenChat ? { onOpenChat } : {})}
           {...(onOpenTranscript ? { onOpenTranscript } : {})}
         />
@@ -2257,33 +2404,34 @@ function ParkBlock({
       ? status.review
       : status.on_hold
   const offered = choices.filter(isResumeParkChoice)
-  const answers = processParkAnswersView(offered, manager, selected)
+  const answers = processParkAnswersView(offered, manager, {}, processAnswerNoteReach(run))
   const pendingLine = answering ? processAnswerPendingLine(answering, run) : undefined
   const pendingKey = parkPendingAnswerKey(answers, answering)
-  const ownChoice = parkOwnAnswerChoice(
-    offered,
-    selected !== undefined ? answers.lead?.choice : undefined,
-  )
+  const ownChoice = parkOwnAnswerChoice(offered)
   const noteOffer = offered.find((c) => c.choice === noteFor)
+  const noteAdded = noteOn?.addsNote ? noteOn : undefined
   const definitions = retryChoice ? processRetryDefinitionsOf(retryChoice) : undefined
-  const pick =
-    retryPick ?? (retryChoice ? parkAnswerRetryPickStart(retryChoice, answers.lead) : undefined)
+  const noteRetry =
+    noteFor === 'retry' && retryChoice
+      ? processRetryAnswerPick(noteOn?.offer ?? retryChoice, retryPickOf(retryChoice, noteOn))
+      : undefined
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'change-proof') return setChangingProof(true)
     if (answer.choice === 'split-follow-up') return setSplitting(true)
     if (answer.choice === 'close-unmerged') return setConfirmingClose(true)
     if (parkAnswerOpensNote(answer.offer, note)) {
-      return setNoteFor(answer.choice as ProcessResumeChoice)
+      setNoteOn(answer)
+      return setNoteFor(answer.choice)
     }
     if (answer.choice === 'retry' && retryChoice) {
-      const sent = processRetryAnswerPick(
-        answer.offer,
-        retryPick ?? parkAnswerRetryPickStart(retryChoice, answer),
-      )
+      const sent = processRetryAnswerPick(answer.offer, retryPickOf(retryChoice, answer))
       if (!processRetrySpendReady(answer.offer, sent)) return
-      return onChoose('retry', note, undefined, undefined, sent)
+      return onChoose('retry', note, undefined, undefined, sent, undefined, undefined, {
+        pressed: answer.key,
+      })
     }
     if (answer.offer.recovery && parkRecoveryDraft(answer.offer) !== undefined && !note) {
+      setNoteOn(answer)
       return setDrafting(answer.offer.recovery)
     }
     if (answer.choice === 'recover' && answer.offer.recovery) {
@@ -2295,9 +2443,50 @@ function ParkBlock({
         undefined,
         undefined,
         answer.offer.recovery.id,
+        { pressed: answer.key },
       )
     }
-    onChoose(answer.choice as ProcessResumeChoice, note)
+    onChoose(
+      answer.choice as ProcessResumeChoice,
+      note,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { pressed: answer.key },
+    )
+  }
+
+  const retryOptions = (answer: ParkAnswerView | undefined) => {
+    if (!retryChoice) return null
+    const pick = retryPickOf(retryChoice, answer)
+    const offer = answer?.offer ?? retryChoice
+    const { turnLimit } = offer
+    const { spendCap } = retryChoice
+    return (
+      <RetryChoiceOptions
+        {...(definitions ? { definitions } : {})}
+        {...(retryChoice.retry ? { retry: retryChoice.retry } : {})}
+        {...(turnLimit
+          ? {
+              turnLimitView: processRetryTurnLimitView(
+                run,
+                processRetryTurnLimitShown(offer, pick) ?? turnLimit.suggested,
+              ),
+            }
+          : {})}
+        {...(spendCap
+          ? {
+              spendView: processRetrySpendView(run, spendCap, pick.spendText ?? ''),
+              onSpendChange: (text: string) =>
+                pickRetry(answer, processRetrySpendPick(pick, run, spendCap, text)),
+            }
+          : {})}
+        pick={pick}
+        onPick={(next) => pickRetry(answer, next)}
+      />
+    )
   }
 
   return (
@@ -2347,34 +2536,47 @@ function ParkBlock({
       ) : null}
       {manager && !reflected ? <ManagerLine view={manager} /> : null}
       {noteFor ? (
-        <ParkNoteComposer
-          copy={parkNoteCopy(noteFor, noteOffer, watch !== undefined)}
-          required={parkNoteRequired(noteFor, noteOffer)}
-          {...(noteFor === 'retry' && noteOffer?.detailWithNote ? { detail: noteOffer } : {})}
-          {...(noteFor === 'request-changes'
-            ? { proofChoices: requestProofChoices(run.proofUnavailable) }
-            : {})}
-          onSend={(note, requestedProof) =>
-            noteFor === 'retry' && pick
-              ? onChoose(
-                  'retry',
-                  note,
-                  undefined,
-                  undefined,
-                  noteOffer ? processRetryAnswerPick(noteOffer, pick) : pick,
-                )
-              : onChoose(noteFor, note, undefined, requestedProof)
-          }
-          onCancel={() => setNoteFor(undefined)}
-          busy={answering !== undefined}
-        />
+        <View style={{ gap: 10 }}>
+          {noteFor === 'retry' ? retryOptions(noteOn) : null}
+          <ParkNoteComposer
+            copy={
+              noteAdded
+                ? parkAddedNoteCopy(noteAdded)
+                : parkNoteCopy(noteFor, noteOffer, watch !== undefined)
+            }
+            required={!noteAdded && parkNoteRequired(noteFor, noteOffer)}
+            {...(noteFor === 'retry' && noteOffer?.detailWithNote ? { detail: noteOffer } : {})}
+            {...(noteFor === 'request-changes'
+              ? { proofChoices: requestProofChoices(run.proofUnavailable) }
+              : {})}
+            onSend={(note, requestedProof) =>
+              noteAdded
+                ? send(noteAdded, note)
+                : onChoose(
+                    noteFor as ProcessResumeChoice,
+                    note,
+                    undefined,
+                    noteRetry ? undefined : requestedProof,
+                    noteRetry,
+                    undefined,
+                    undefined,
+                    { pressed: noteOn?.key },
+                  )
+            }
+            held={!!noteRetry && !processRetrySpendReady(noteOn?.offer ?? retryChoice!, noteRetry)}
+            onCancel={() => setNoteFor(undefined)}
+            busy={answering !== undefined}
+          />
+        </View>
       ) : drafting ? (
         <ParkNoteComposer
           copy={PARK_RECOVERY_DRAFT_COPY}
           required
           initialDraft={parkRecoveryDraft({ recovery: drafting }) ?? ''}
           onSend={(note) =>
-            onChoose('retry', note, undefined, undefined, undefined, undefined, drafting.id)
+            onChoose('retry', note, undefined, undefined, undefined, undefined, drafting.id, {
+              pressed: noteOn?.key,
+            })
           }
           onCancel={() => setDrafting(undefined)}
           busy={answering !== undefined}
@@ -2401,48 +2603,24 @@ function ParkBlock({
         <>
           {reflected ? null : (
             <ParkAnswers
+              key={park.parkedAt}
               view={answers}
               busy={answering !== undefined}
               {...(pendingKey ? { pendingKey } : {})}
-              onSelect={setSelected}
               onSend={send}
+              onAddNote={(answer) => {
+                setNoteOn(answer)
+                setNoteFor(answer.choice)
+              }}
               {...(ownChoice
-                ? { onOwnAnswer: () => setNoteFor(ownChoice as ProcessResumeChoice) }
-                : {})}
-              {...(retryChoice && pick && answers.lead?.choice === 'retry'
                 ? {
-                    leadExtra: (
-                      <RetryChoiceOptions
-                        {...(definitions ? { definitions } : {})}
-                        {...(retryChoice.retry ? { retry: retryChoice.retry } : {})}
-                        {...(answers.lead.offer.turnLimit
-                          ? {
-                              turnLimitView: processRetryTurnLimitView(
-                                run,
-                                processRetryTurnLimitShown(answers.lead.offer, pick) ??
-                                  answers.lead.offer.turnLimit.suggested,
-                              ),
-                            }
-                          : {})}
-                        {...(retryChoice.spendCap
-                          ? {
-                              spendView: processRetrySpendView(
-                                run,
-                                retryChoice.spendCap,
-                                pick.spendText ?? '',
-                              ),
-                              onSpendChange: (text: string) =>
-                                setRetryPick(
-                                  processRetrySpendPick(pick, run, retryChoice.spendCap!, text),
-                                ),
-                            }
-                          : {})}
-                        pick={pick}
-                        onPick={setRetryPick}
-                      />
-                    ),
+                    onOwnAnswer: () => {
+                      setNoteOn(undefined)
+                      setNoteFor(ownChoice)
+                    },
                   }
                 : {})}
+              extra={(answer) => (answer.choice === 'retry' ? retryOptions(answer) : null)}
             />
           )}
           {onAskAgent && processParkAskableStepId(run) ? (
@@ -2569,6 +2747,7 @@ export function WaitingCard({
   onDelegate,
   onOpenChat,
   onOpenTranscript,
+  noteReach,
   noteForStart,
 }: {
   view: ProcessWaitingView
@@ -2579,7 +2758,7 @@ export function WaitingCard({
   /** Inside the "Needs you" card, which draws the frame. */
   embedded?: boolean
   /** The answer to the ask that is sent and not answered yet: its control shows it, and nothing else can be sent. */
-  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>
+  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'pressed'>
   /** What that answer is doing, said in place of the ask's heading. */
   pendingLine?: string
   /** Where files handed over with an answer come from. */
@@ -2588,8 +2767,9 @@ export function WaitingCard({
   retry?: {
     offer?: ProcessRetryOffer
     definitions?: ProcessRetryDefinitionsOffer
-    pick: ProcessRetryPick
-    onPick: (pick: ProcessRetryPick) => void
+    /** The pick an answer goes with; the stop's own start when none is named. */
+    pickOf: (answer: ParkAnswerView | undefined) => ProcessRetryPick
+    onPick: (answer: ParkAnswerView | undefined, pick: ProcessRetryPick) => void
   }
   onChoose: (
     choice: ProcessResumeChoice,
@@ -2599,6 +2779,7 @@ export function WaitingCard({
     retry?: ProcessRetryPick,
     files?: readonly string[],
     recovery?: string,
+    from?: ProcessAnswerFrom,
   ) => void
   /** Change what proves the work, where the agent's block is proof the run cannot give. */
   onChangeProof: (draft: ProofChangeDraft) => void
@@ -2614,50 +2795,57 @@ export function WaitingCard({
    * answers; a settled scene uses this so the composer is open on first paint.
    */
   noteForStart?: ProcessResumeChoice
+  /** Where the host takes a note added to each answer; without it no answer offers one. */
+  noteReach?: ReturnType<typeof processAnswerNoteReach>
 }) {
   const { theme, status } = useNativeTheme()
-  const [noteFor, setNoteFor] = useState<ProcessResumeChoice | undefined>(noteForStart)
+  const [noteFor, setNoteFor] = useState<ProcessParkAction | undefined>(noteForStart)
+  const [noteOn, setNoteOn] = useState<ParkAnswerView | undefined>()
   const [changingProof, setChangingProof] = useState(false)
   const [splitting, setSplitting] = useState(false)
-  const [selected, setSelected] = useState<string | undefined>()
   const choices = parkChoicesWithSplit(view.choices, !!onSplitFollowUp)
   const proofChange = choices.find((c) => c.choice === 'change-proof')?.proofChange
   const featureSplit = choices.find((c) => c.choice === 'split-follow-up')?.featureSplit
+  const noteAdded = noteOn?.addsNote ? noteOn : undefined
   const [handingOn, setHandingOn] = useState(false)
+  const [delegating, setDelegating] = useState(false)
   const variant = managerLine ? status[PROCESS_LIVE_TONE] : status.on_hold
   const titleLine = processWaitingTitleLine(view.title, managerLine ?? view.heading)
   const transcript = view.transcript
   const delegated =
     view.delegated ?? (handingOn ? processWaitingDelegatedView(undefined) : undefined)
-  const answers = processParkAnswersView(choices, manager, selected)
+  const answers = processParkAnswersView(choices, manager, {}, noteReach)
   const pendingKey = parkPendingAnswerKey(answers, answering)
-  const ownChoice = parkOwnAnswerChoice(
-    choices,
-    selected !== undefined ? answers.lead?.choice : undefined,
-  )
-  // The pick a retry note sends. It stays above the composer: that note goes
-  // with the versions that are selected, and the card shows them together.
-  const retryOptions =
+  const shownPending = pendingKey ?? (delegating ? noteOn?.key : undefined)
+  const ownChoice = parkOwnAnswerChoice(choices)
+  const retryOptions = (answer: ParkAnswerView | undefined) =>
     retry && (retry.definitions || retry.offer) ? (
       <RetryChoiceOptions
         {...(retry.offer ? { retry: retry.offer } : {})}
         {...(retry.definitions ? { definitions: retry.definitions } : {})}
-        pick={retry.pick}
-        onPick={retry.onPick}
+        pick={retry.pickOf(answer)}
+        onPick={(pick) => retry.onPick(answer, pick)}
       />
     ) : null
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'delegate') {
+      if (delegating) return
+      setNoteOn(answer)
+      setNoteFor(undefined)
+      setDelegating(true)
       setHandingOn(true)
-      void onDelegate(note).then((went) => {
-        if (!went) setHandingOn(false)
-      })
+      void onDelegate(note)
+        .then((went) => {
+          if (!went) setHandingOn(false)
+        })
+        .finally(() => setDelegating(false))
       return
     }
     if (answer.choice === 'change-proof') return setChangingProof(true)
     if (answer.choice === 'split-follow-up') return setSplitting(true)
     if (parkAnswerOpensNote(answer.offer, note)) {
-      return setNoteFor(answer.choice as ProcessResumeChoice)
+      setNoteOn(answer)
+      return setNoteFor(answer.choice)
     }
     if (answer.choice === 'retry' && retry) {
       return onChoose(
@@ -2665,7 +2853,10 @@ export function WaitingCard({
         note,
         undefined,
         undefined,
-        processRetryAnswerPick(answer.offer, retry.pick),
+        processRetryAnswerPick(answer.offer, retry.pickOf(answer)),
+        undefined,
+        undefined,
+        { pressed: answer.key },
       )
     }
     if (answer.choice === 'recover' && answer.offer.recovery) {
@@ -2677,9 +2868,19 @@ export function WaitingCard({
         undefined,
         undefined,
         answer.offer.recovery.id,
+        { pressed: answer.key },
       )
     }
-    onChoose(answer.choice as ProcessResumeChoice, note)
+    onChoose(
+      answer.choice as ProcessResumeChoice,
+      note,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { pressed: answer.key },
+    )
   }
 
   return (
@@ -2771,10 +2972,10 @@ export function WaitingCard({
       {manager ? <ManagerLine view={manager} /> : null}
       {noteFor ? (
         <View style={{ gap: 10 }}>
-          {noteFor === 'retry' ? retryOptions : null}
+          {noteFor === 'retry' ? retryOptions(noteOn) : null}
           <ParkNoteComposer
-            copy={waitingNoteCopy(view.kind, noteFor)}
-            required={parkNoteRequired(noteFor)}
+            copy={noteAdded ? parkAddedNoteCopy(noteAdded) : waitingNoteCopy(view.kind, noteFor)}
+            required={!noteAdded && parkNoteRequired(noteFor)}
             {...(answerFiles && answerTakesFiles(noteFor)
               ? {
                   answerFiles,
@@ -2784,9 +2985,18 @@ export function WaitingCard({
                 }
               : {})}
             onSend={(note, _proof, files) =>
-              noteFor === 'retry' && retry
-                ? onChoose('retry', note, undefined, undefined, retry.pick, files)
-                : onChoose(noteFor, note, undefined, undefined, undefined, files)
+              noteAdded
+                ? send(noteAdded, note)
+                : onChoose(
+                    noteFor as ProcessResumeChoice,
+                    note,
+                    undefined,
+                    undefined,
+                    noteFor === 'retry' ? retry?.pickOf(noteOn) : undefined,
+                    files,
+                    undefined,
+                    { pressed: noteOn?.key },
+                  )
             }
             onCancel={() => setNoteFor(undefined)}
             busy={answering !== undefined}
@@ -2813,16 +3023,22 @@ export function WaitingCard({
       ) : (
         <ParkAnswers
           view={answers}
-          busy={answering !== undefined}
-          {...(pendingKey ? { pendingKey } : {})}
-          onSelect={setSelected}
+          busy={answering !== undefined || delegating}
+          {...(shownPending ? { pendingKey: shownPending } : {})}
           onSend={send}
+          onAddNote={(answer) => {
+            setNoteOn(answer)
+            setNoteFor(answer.choice)
+          }}
           {...(ownChoice
-            ? { onOwnAnswer: () => setNoteFor(ownChoice as ProcessResumeChoice) }
+            ? {
+                onOwnAnswer: () => {
+                  setNoteOn(undefined)
+                  setNoteFor(ownChoice)
+                },
+              }
             : {})}
-          {...(retry && answers.lead?.choice === 'retry' && retryOptions
-            ? { leadExtra: retryOptions }
-            : {})}
+          extra={(answer) => (answer.choice === 'retry' ? retryOptions(answer) : null)}
         />
       )}
     </View>

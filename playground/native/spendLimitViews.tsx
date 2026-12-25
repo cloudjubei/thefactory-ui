@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { processRunParkChoices } from 'thefactory-tools/utils'
 import {
+  FilesProvider,
+  PARK_ANSWERS_COPY,
   processRetryChoiceOf,
   processRetryPickStart,
   processRetrySpendPick,
@@ -15,6 +17,7 @@ import {
   fakeSpendLimitRun,
   type FakeSpendLimitState,
 } from '../../src/fakeBackend/fixtures/spendLimitRun'
+import { Click } from '../scenes/clickOnce'
 import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
@@ -24,7 +27,9 @@ function SpendLimitRun({ state }: { state: FakeSpendLimitState }) {
   return (
     <OnFixtures routes={{ '/api/v1/process-runs/{runId}': () => fakeSpendLimitRun(state) }}>
       <View style={{ flex: 1, width: 390, maxWidth: '100%' }}>
-        <ProcessPipeline runId={FAKE_SPEND_LIMIT_RUN_ID} />
+        <FilesProvider>
+          <ProcessPipeline runId={FAKE_SPEND_LIMIT_RUN_ID} />
+        </FilesProvider>
       </View>
     </OnFixtures>
   )
@@ -63,7 +68,8 @@ const RAISES: Record<string, { state: FakeSpendLimitState; typed: string }> = {
  * (`?state=step`) or the run's whole budget (`?state=run`) — the stop's words and
  * choices with the offered amount, and the run head's step limit beside its turn
  * limit — and the raise with an amount typed (`?state=own-amount`,
- * `amount-too-low` or `run-own-amount`).
+ * `amount-too-low` or `run-own-amount`), or the note with the amount above it
+ * (`note-with-amount`).
  */
 export const SPEND_LIMIT_VIEWS: NativeView[] = [
   {
@@ -71,6 +77,13 @@ export const SPEND_LIMIT_VIEWS: NativeView[] = [
     title: 'A step stopped at its spend limit',
     render: (address) => {
       const raise = RAISES[address.get('state') ?? '']
+      if (address.get('state') === 'note-with-amount') {
+        return (
+          <Click label={PARK_ANSWERS_COPY.addNote}>
+            <SpendLimitRun state="step" />
+          </Click>
+        )
+      }
       return raise ? (
         <Raise {...raise} />
       ) : (

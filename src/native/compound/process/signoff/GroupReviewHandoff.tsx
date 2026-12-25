@@ -11,6 +11,8 @@ import {
   type GroupReviewHandoffView,
   type SignOffAttachmentEditTarget,
   type SignOffFiledItem,
+  useStopDraft,
+  useStopDraftSent,
 } from '../../../../headless'
 import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -53,6 +55,8 @@ export default function GroupReviewHandoff({
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [copied, setCopied] = useState<{ text: string; message: string }>()
   const [link, setLink] = useState('')
+  useStopDraft({ open: link !== '', words: link })
+  const markSent = useStopDraftSent()
   const manual = view.delivery === 'manual-only'
   const recorded = view.delivery === 'posted' || view.delivery === 'manual-confirmed'
   const reviewUpdate = view.tracking || recorded
@@ -237,7 +241,9 @@ export default function GroupReviewHandoff({
         onClose={confirmation.close}
         onConfirm={async () => {
           if (confirmation.isCurrent && !disabled) {
-            if (await onDeliver?.('confirm-manual', link)) setLink('')
+            const recording = onDeliver?.('confirm-manual', link)
+            markSent(recording)
+            if (await recording) setLink('')
           }
         }}
         title={copy.confirmTitle}
