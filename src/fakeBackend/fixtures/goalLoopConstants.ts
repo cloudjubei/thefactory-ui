@@ -105,7 +105,7 @@ export const FAKE_GOAL_LOOP_TEXT = {
     `Nothing was brought in: your uncommitted work is in the same files: ${paths.join(', ')}. Commit or move it, then approve again.`,
   waitHostFault: (why: string) => `It could not go on, twice in a row: ${why}`,
   waitPartlyBroughtIn: (why: string) =>
-    `The work is in the base branch, but your checkout could not be brought along whole. Put its files right before you commit there, then go on. ${why}`,
+    `The work is in the base branch, but your checkout could not be brought along whole. Put its files right before you commit there, then go on. The reason: ${why}`,
   waitNotConfirmed: (why: string) =>
     `The kept changes do not hold on the project as it is now: ${why}`,
   endedTarget: 'Target reached',
