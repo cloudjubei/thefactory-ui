@@ -119,6 +119,14 @@ describe('goalLoopChartLayout', () => {
       if (i > 0) expect(day.x - phone[i - 1]!.x).toBeGreaterThanOrEqual(33)
   })
 
+  it('keeps the first day’s name, with its month, clear of the next one at any width', () => {
+    const chart = chartOf({}, goalAt(250))
+    for (let width = 240; width <= 1200; width += 40) {
+      const [first, second] = goalLoopChartLayout(chart, { width, height: 262 }).days
+      expect(second!.x - first!.x, `${width} wide`).toBeGreaterThanOrEqual(44)
+    }
+  })
+
   it('names hours for a loop that began today', () => {
     const chart = chartOf({ rounds: [], look: undefined }, goalAt(3))
     const { days } = goalLoopChartLayout(chart, SIZE)

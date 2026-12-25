@@ -53,7 +53,6 @@ import {
   processNodeBadge,
   processNodeLook,
   processNodeState,
-  type ProcessNodeLook,
   processRetryAnswerPick,
   processRetryChoiceOf,
   processRetryPickStart,
@@ -199,6 +198,7 @@ import ChatKindTile from '../chat/ChatKindTile'
 import { ReviewRunClose } from '../groupStories/ReviewCloseControl'
 import { HandFinishOffer } from './HandFinishOffer'
 import { useRunSlotsChrome } from './RunSlotsChip'
+import StatusMarker from './StatusMarker'
 import StepsStrip from './StepsStrip'
 import DurationChip from '../chips/DurationChip'
 import { downloadDataUri } from '../chat/signoff/download'
@@ -1610,50 +1610,6 @@ export function RunHead({
 }
 
 /**
- * A node's marker, drawn from its look: a filled mark for a verdict, a dashed
- * outline for what has not run or was skipped, and — only for running work — a
- * ring that spins.
- */
-function Marker({ look }: { look: ProcessNodeLook }) {
-  return (
-    <span
-      className="relative grid size-[22px] shrink-0 place-items-center rounded-full text-[10px] font-bold tabular-nums"
-      style={
-        look.shape === 'dashed'
-          ? {
-              background: 'var(--surface-base)',
-              color: 'var(--text-muted)',
-              border: '1.5px dashed var(--border-strong)',
-            }
-          : look.shape === 'ring'
-            ? {
-                background: 'var(--surface-base)',
-                color: `var(--status-${look.tone}-bg)`,
-                border: `1.5px solid var(--status-${look.tone}-soft-border)`,
-              }
-            : {
-                background: `var(--status-${look.tone}-bg)`,
-                color: `var(--status-${look.tone}-fg)`,
-                border: `1.5px solid var(--status-${look.tone}-bg)`,
-              }
-      }
-    >
-      {look.spin ? (
-        <span
-          aria-hidden
-          className="absolute -inset-[1.5px] rounded-full motion-safe:animate-spin"
-          style={{
-            border: `1.5px solid var(--status-${look.tone}-bg)`,
-            borderTopColor: 'transparent',
-          }}
-        />
-      ) : null}
-      {look.shape === 'dashed' ? '' : look.glyph}
-    </span>
-  )
-}
-
-/**
  * One step: its status, its name (a feature by its chip alone), what it came
  * to in a line, its time and cost, and a chevron when it produced something to
  * preview. A skipped or not-needed step is grey with no chips and no chevron.
@@ -1736,7 +1692,13 @@ export function PipelineNode({
       <div
         className={`grid grid-cols-[22px_minmax(0,auto)_minmax(0,1fr)_auto_28px] items-center gap-x-3 gap-y-0.5 px-4 py-2.5 sm:px-5 ${row.inert ? 'text-(--text-muted)' : ''}`}
       >
-        {paused ? <AgentPauseMarker /> : <Marker look={look} />}
+        {paused ? (
+          <AgentPauseMarker />
+        ) : (
+          <StatusMarker shape={look.shape} tone={look.tone} spin={look.spin}>
+            {look.glyph}
+          </StatusMarker>
+        )}
         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {featureRef && resolves ? (
             <DependencyBullet dependency={featureRef} interactive />

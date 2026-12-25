@@ -66,6 +66,7 @@ import { COST_CHIP_SCENES } from '../scenes/costChip'
 import { CHAT_PAUSED_RUN_SCENES } from '../scenes/chatPausedRun'
 import { CROSS_PROJECT_RESUME_SCENES } from '../scenes/crossProjectResume'
 import { DEPLOYMENT_SCENES } from '../scenes/deployment'
+import { GOAL_LOOP_SCENES } from '../scenes/goalLoop'
 import { DESIGN_SCENES } from '../scenes/design'
 import { DOCUMENT_REPORT_SCENES } from '../scenes/documentReport'
 import { DROPPED_CHANGE_SCENES } from '../scenes/droppedChange'
@@ -412,6 +413,7 @@ export const SCENES: readonly Scene[] = [
   ...KNOWLEDGE_SCENES,
   ...GROUP_HOME_SCENES,
   ...DEPLOYMENT_SCENES,
+  ...GOAL_LOOP_SCENES,
   ...GROUP_SEARCH_SCENES,
   ...PROJECT_RUNS_SCENES,
   ...OWNER_TOOLS_SECTION_SCENES,

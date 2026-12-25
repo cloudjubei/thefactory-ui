@@ -1,0 +1,103 @@
+import type { ReactNode } from 'react'
+import {
+  GOAL_LOOP_BUDGET_PLACEHOLDER,
+  GOAL_LOOP_COPY,
+  type LaunchModelChipSlot,
+  type UseGoalLoop,
+} from '../../../headless'
+import { Button } from '../../primitives/Button'
+import { Input } from '../../primitives/Input'
+import GoalLoopCard from './GoalLoopCard'
+import GoalLoopTile from './GoalLoopTile'
+
+export type GoalLoopStartCardProps = {
+  start: UseGoalLoop['start']
+  /** The app's launch chooser: the agent every round works on. */
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
+}
+
+const WORDS = GOAL_LOOP_COPY.start
+const LABEL_CLASS = 'mb-1.5 block text-[12px] text-(--text-secondary)'
+
+function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
+  return (
+    <form
+      className="flex flex-col gap-4 px-4 pt-1 pb-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (start.canStart) void start.go()
+      }}
+    >
+      <div>
+        <span className={LABEL_CLASS}>{WORDS.goal}</span>
+        {start.goals.map((goal) => (
+          <button
+            key={goal.id}
+            type="button"
+            aria-pressed={goal.chosen}
+            disabled={start.busy}
+            onClick={() => start.choose(goal.id)}
+            className={`mb-1.5 flex w-full flex-col rounded-lg border px-3 py-[9px] text-left ${
+              goal.chosen
+                ? 'border-(--accent-primary) bg-(--accent-soft-bg)'
+                : 'border-(--border-default) hover:bg-(--surface-hover)'
+            }`}
+          >
+            <b className="font-bold">{goal.name}</b>
+            <span className="text-[12px] text-(--text-secondary)">{goal.line}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-8 gap-y-4">
+        {renderModelChip ? (
+          <div>
+            <span className={LABEL_CLASS}>{WORDS.agent}</span>
+            {renderModelChip(start.modelChip)}
+          </div>
+        ) : null}
+        <label>
+          <span className={LABEL_CLASS}>{WORDS.budget}</span>
+          <span className="flex items-center gap-1.5">
+            $
+            <Input
+              className="w-[110px]"
+              inputMode="numeric"
+              required
+              aria-label={WORDS.budget}
+              value={start.budget}
+              placeholder={GOAL_LOOP_BUDGET_PLACEHOLDER}
+              disabled={start.busy}
+              onChange={(e) => start.setBudget(e.target.value)}
+            />
+          </span>
+        </label>
+      </div>
+      <div>
+        <Button type="submit" size="sm" disabled={!start.canStart}>
+          {start.busy ? WORDS.starting : WORDS.button}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * The page of a project without a loop: what a loop is, and its start — one of
+ * the approved goals, the agent, and the budget, without which it does not start.
+ */
+export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {
+  return (
+    <div className="mx-auto flex w-full max-w-[520px] flex-col items-center gap-2.5 text-center">
+      <GoalLoopTile size="lg" />
+      <h1 className="m-0 text-[20px] font-semibold text-(--text-primary)!">{WORDS.none}</h1>
+      <p className="m-0 max-w-[44ch] text-(--text-secondary)">{WORDS.about}</p>
+      <GoalLoopCard title={WORDS.title} className="mt-3 w-full text-left">
+        {start.goals.length > 0 ? (
+          <StartForm start={start} {...(renderModelChip ? { renderModelChip } : {})} />
+        ) : (
+          <p className="m-0 px-4 pt-1 pb-4 text-(--text-secondary)">{WORDS.noGoal}</p>
+        )}
+      </GoalLoopCard>
+    </div>
+  )
+}

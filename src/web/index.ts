@@ -1258,6 +1258,8 @@ export { default as DiagnosticsOverlay } from './compound/shell/DiagnosticsOverl
 export { default as WelcomeView } from './screens/WelcomeView'
 export { default as ProjectTimelineView } from './screens/ProjectTimelineView'
 export { default as ProcessesView } from './screens/ProcessesView'
+export { default as LoopView, type LoopViewProps } from './screens/LoopView'
+export { default as GoalLoopPage, type GoalLoopPageProps } from './compound/goalLoop/GoalLoopPage'
 export {
   default as ProcessRunsView,
   ProcessRunList,

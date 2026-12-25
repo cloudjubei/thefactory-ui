@@ -63,9 +63,13 @@ export const GOAL_LOOP_CHART_MARGINS = {
   compact: { left: 36, top: 24, bottom: 26, right: 62 },
 } as const
 
+/** The chart's height in pixels, wide and on a phone, and the width it is drawn as on a phone below. */
+export const GOAL_LOOP_CHART_HEIGHTS = { wide: 262, compact: 210 } as const
+export const GOAL_LOOP_CHART_COMPACT_BELOW = 440
+
 /** The narrowest the chart's own plot gets, and the least room between two of its words. */
 export const GOAL_LOOP_CHART_MIN_PLOT = 60
-export const GOAL_LOOP_CHART_DAY_GAP = 34
+export const GOAL_LOOP_CHART_DAY_GAP = 48
 export const GOAL_LOOP_CHART_HOUR_GAP = 48
 export const GOAL_LOOP_CHART_END_GAP = 14
 

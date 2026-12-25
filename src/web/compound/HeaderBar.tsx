@@ -28,6 +28,8 @@ export type HeaderBarProps = {
   narrow?: boolean
   /** Narrow only: what follows the meta line on the second row — a model chip. */
   secondary?: ReactNode
+  /** The header of a tab's own page, in a `@container`: larger, with the page's margins. */
+  page?: boolean
 }
 
 /**
@@ -45,6 +47,7 @@ export default function HeaderBar({
   sticky = false,
   narrow = false,
   secondary,
+  page = false,
 }: HeaderBarProps) {
   const position = sticky ? 'sticky top-0 z-10' : 'relative'
   if (narrow) {
@@ -84,14 +87,14 @@ export default function HeaderBar({
   }
   return (
     <header
-      className={`${position} flex shrink-0 flex-wrap items-center gap-2.5 border-b border-(--border-subtle) bg-(--surface-raised) px-3.5 py-2.5`}
+      className={`${position} flex shrink-0 flex-wrap items-center gap-2.5 border-b border-(--border-subtle) bg-(--surface-raised) ${page ? 'px-3 py-2.5 @min-[520px]:px-5 @min-[520px]:py-3' : 'px-3.5 py-2.5'}`}
     >
       {leading}
       <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
         {title ? (
           <div className="flex min-w-0 items-center gap-2">
             <h1
-              className="m-0 min-w-0 truncate text-[15px] font-semibold leading-snug text-(--text-primary)"
+              className={`m-0 min-w-0 truncate font-semibold leading-snug text-(--text-primary) ${page ? 'text-[17px]' : 'text-[15px]'}`}
               title={title}
             >
               {title}
