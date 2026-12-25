@@ -202,6 +202,13 @@ export const SIGN_IN_SESSION_SCENES: Scene[] = [
         render: () => <PromptScene view={SIGN_IN_PROMPTS['code-asked']!} />,
       },
       {
+        id: 'prompt-choice',
+        title: 'A question after the code',
+        description:
+          'A command-line tool can ask one more thing once its code is taken, such as which plan to use. Its question shows with its numbered options as the tool prints them, and the field takes the number. When the tool turns a number down, its words come above the question.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.choice!} />,
+      },
+      {
         id: 'prompt-finishing',
         title: 'Finishing',
         description: 'No page, nothing to give: it waits for the provider.',
