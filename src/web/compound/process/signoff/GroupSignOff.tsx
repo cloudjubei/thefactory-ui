@@ -11,6 +11,7 @@ import {
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
+  groupSignOffPending,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
   signoffDetailsView,
@@ -26,6 +27,9 @@ import {
   handoffOutputSection,
   type SignOffFilePlace,
   type UseSignOffFiles,
+  StopDrafts,
+  useStopDraftSent,
+  useStopState,
 } from '../../../../headless'
 import { IconChevronRight } from '../../../icons'
 import Alert from '../../../primitives/Alert'
@@ -34,7 +38,9 @@ import SegmentedControl from '../../../primitives/SegmentedControl'
 import Spinner from '../../../primitives/Spinner'
 import TicketChip from '../../chips/TicketChip'
 import ToneBadge from '../../chips/ToneBadge'
+import AnswerPendingLine from '../AnswerPendingLine'
 import ParkAnswers from '../ParkAnswers'
+import UnsentStopWords from '../UnsentStopWords'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
@@ -249,6 +255,7 @@ function GoingLive({ words }: { words: string }) {
 function RequestChanges({
   repos,
   busy,
+  sending,
   requestedLeg,
   onPick,
   onSend,
@@ -256,6 +263,8 @@ function RequestChanges({
 }: {
   repos: readonly GroupSignOffRepoRow[]
   busy: boolean
+  /** This request is the one on its way. */
+  sending: boolean
   requestedLeg: string | undefined
   onPick: (legId: string) => void
   onSend: Parameters<typeof ParkNoteComposer>[0]['onSend']
@@ -275,6 +284,8 @@ function RequestChanges({
       <fieldset disabled={busy || !requestedLeg} className="m-0 min-w-0 border-0 p-0">
         <ParkNoteComposer
           proofChoices={requestProofChoices()}
+          busy={sending}
+          held={busy || !requestedLeg}
           onSend={onSend}
           onCancel={onCancel}
         />
@@ -312,11 +323,12 @@ function Decision({
 > & {
   repoRows: ReactNode
 }) {
-  const [selected, setSelected] = useState<string | undefined>(undefined)
-  const [noting, setNoting] = useState(requesting === true)
-  const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
+  const [noting, setNoting] = useStopState(screen.stop, requesting === true)
+  const [legId, setLegId] = useStopState(screen.stop, screen.sendBack[0]?.legId)
+  const markSent = useStopDraftSent()
   const busy = acting !== undefined || screen.unsaved.length > 0
-  const answers = groupSignOffAnswers(screen.choices, selected, screen.answerHolds)
+  const answers = groupSignOffAnswers(screen.choices, screen.answerHolds)
+  const pending = groupSignOffPending(answers, acting)
   const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
   const details = signoffDetailsView({
     outsideScope: [],
@@ -325,10 +337,17 @@ function Decision({
     filesAndProof: false,
     ticket: screen.ticketPost?.line,
   })
+  const sendBack = (request: GroupSignOffDecision) => {
+    const sending = onDecide(request)
+    markSent(sending)
+    void sending.then((ok) => {
+      if (ok) setNoting(false)
+    })
+  }
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
     if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
-    void onDecide({ choice: answer.choice as 'approve' | 'reject' })
+    void onDecide({ choice: answer.choice as 'approve' | 'reject', stops: screen.stops })
   }
   return (
     <RunNeedsYouCard
@@ -340,6 +359,7 @@ function Decision({
       <Head screen={screen} />
       {screen.reviewHandoff ? (
         <GroupReviewHandoff
+          key={screen.stop}
           view={screen.reviewHandoff}
           busy={busy || noting}
           acting={acting}
@@ -364,7 +384,12 @@ function Decision({
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
       {screen.mergeMyself && onComplete ? (
-        <GroupMergeMyself view={screen.mergeMyself} busy={busy} onMerge={onComplete} />
+        <GroupMergeMyself
+          key={screen.stop}
+          view={screen.mergeMyself}
+          busy={busy}
+          onMerge={onComplete}
+        />
       ) : null}
       {screen.completeBlocked && !noting ? (
         <div className="flex flex-col gap-2">
@@ -374,30 +399,32 @@ function Decision({
           </Button>
         </div>
       ) : null}
+      {pending && screen.choices.length > 0 ? <AnswerPendingLine line={pending.line} /> : null}
       {noting && screen.choices.length > 0 ? (
         <RequestChanges
           repos={screen.sendBack}
           busy={busy}
+          sending={acting === 'request-changes'}
           requestedLeg={legId}
           onPick={setLegId}
           onCancel={() => setNoting(false)}
           onSend={(note, requestedProof) =>
-            void onDecide({
+            sendBack({
               choice: 'request-changes',
+              stops: screen.stops,
               ...(legId ? { legId } : {}),
               ...(note ? { note } : {}),
               ...(requestedProof?.length ? { requestedProof } : {}),
-            }).then((ok) => {
-              if (ok) setNoting(false)
             })
           }
         />
       ) : screen.choices.length > 0 ? (
         <ParkAnswers
+          key={screen.stop}
           view={answers}
           busy={busy || Boolean(screen.reviewHandoff?.pending)}
-          onSelect={setSelected}
           onSend={send}
+          {...(pending?.key ? { pendingKey: pending.key } : {})}
         />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
@@ -729,6 +756,18 @@ function Evidence({
  * recording sits above the Slack output; an edit then updates the report only.
  */
 export default function GroupSignOff(props: GroupSignOffProps) {
+  const { screen } = props
+  return (
+    <StopDrafts stop={screen.choices.length > 0 ? screen.stop : undefined}>
+      <div className="flex min-w-0 flex-col gap-3">
+        <UnsentStopWords />
+        <GroupSignOffAt {...props} />
+      </div>
+    </StopDrafts>
+  )
+}
+
+function GroupSignOffAt(props: GroupSignOffProps) {
   const {
     screen,
     outputs,

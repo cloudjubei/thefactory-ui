@@ -3,6 +3,7 @@ import { useState } from 'react'
 import {
   GROUP_HANDOFF_MERGE_TEXT as copy,
   type GroupSignOffMergeMyself,
+  useStopDraft,
 } from '../../../../headless'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
@@ -19,6 +20,7 @@ export default function GroupMergeMyself({
   onMerge: () => Promise<boolean>
 }) {
   const [confirming, setConfirming] = useState(false)
+  useStopDraft({ open: confirming })
   const disabled = busy || Boolean(view.blocked)
   return (
     <div className="flex flex-col gap-2 border-t border-(--border-subtle) pt-2.5">

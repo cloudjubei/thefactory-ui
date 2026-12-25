@@ -4,6 +4,7 @@ import {
   groupSignOffScreen,
   signOffSectionKey,
 } from '../utils/groupSignOff'
+import { groupSignOffStopKey } from '../utils/stopKey'
 import type { GroupSignOffData, SignOffOutputDocument } from '../utils/groupSignOffTypes'
 
 const api = vi.hoisted(() => ({
@@ -31,6 +32,8 @@ vi.mock('../api/signOffOutputApi', () => api)
 
 import { GroupSignOffStore } from './groupSignOffStore'
 
+/** The sign-offs the person saw as they pressed. */
+const STOPS = { be: 7 }
 const KEY = signOffSectionKey('PR Text', 'be')
 const GROUP = { kind: 'group', groupRunId: 'g1' }
 
@@ -101,6 +104,24 @@ describe('reading the sign-off', () => {
     const s = await opened()
     expect(s.getState().data?.title).toBe('Work')
     expect(s.getState().documents.a?.text).toBe('text of a')
+  })
+
+  it('stands at the same decision while one repo’s pull request cannot be read', async () => {
+    const read = (pullRequest: object) =>
+      view('a', { repos: [{ legId: 'be', runId: 'r1', pullRequest, evidence: [] }] as never })
+    api.readGroupSignOff
+      .mockResolvedValueOnce(read({ state: 'to-open', files: ['a.ts'] }))
+      .mockResolvedValueOnce(read({ state: 'unread', error: 'git' }))
+    const s = store()
+    await s.refresh()
+    const stop = () => {
+      const { data, pullRequestsRead } = s.getState()
+      return groupSignOffStopKey(data!, pullRequestsRead)
+    }
+    const before = stop()
+    await s.refresh()
+    expect(s.getState().data?.repos[0]?.pullRequest.state).toBe('unread')
+    expect(stop()).toBe(before)
   })
 
   it('reads a document once across reads of the view', async () => {
@@ -454,9 +475,10 @@ describe('the decision', () => {
     api.decideGroupSignOff.mockResolvedValueOnce(
       view('a', { canDecide: false, canEditOutputs: false }),
     )
-    expect(await s.decide({ choice: 'approve' })).toBe(true)
+    expect(await s.decide({ choice: 'approve', stops: STOPS })).toBe(true)
     expect(api.decideGroupSignOff).toHaveBeenCalledWith('g1', {
       choice: 'approve',
+      stops: STOPS,
       decidedVia: 'web',
     })
     expect(s.getState().data?.canDecide).toBe(false)
@@ -468,9 +490,10 @@ describe('the decision', () => {
     const s = new GroupSignOffStore('g1', () => 'mobile')
     await s.refresh()
     api.decideGroupSignOff.mockResolvedValueOnce(view('a'))
-    await s.decide({ choice: 'reject' })
+    await s.decide({ choice: 'reject', stops: STOPS })
     expect(api.decideGroupSignOff).toHaveBeenCalledWith('g1', {
       choice: 'reject',
+      stops: STOPS,
       decidedVia: 'mobile',
     })
   })
@@ -479,7 +502,7 @@ describe('the decision', () => {
     const s = await opened()
     const deciding = deferred<GroupSignOffData>()
     api.decideGroupSignOff.mockReturnValueOnce(deciding.promise)
-    const sent = s.decide({ choice: 'reject' })
+    const sent = s.decide({ choice: 'reject', stops: STOPS })
     expect(s.getState().acting).toBe('reject')
     deciding.resolve(view('a'))
     await sent
@@ -489,8 +512,8 @@ describe('the decision', () => {
     const s = await opened()
     const deciding = deferred<GroupSignOffData>()
     api.decideGroupSignOff.mockReturnValueOnce(deciding.promise)
-    const sent = s.decide({ choice: 'approve' })
-    expect(await s.decide({ choice: 'reject' })).toBe(false)
+    const sent = s.decide({ choice: 'approve', stops: STOPS })
+    expect(await s.decide({ choice: 'reject', stops: STOPS })).toBe(false)
     deciding.resolve(view('a'))
     await sent
     expect(api.decideGroupSignOff).toHaveBeenCalledTimes(1)
@@ -500,7 +523,7 @@ describe('the decision', () => {
     const s = await opened()
     api.decideGroupSignOff.mockRejectedValueOnce(refused(400, 'Not ready.'))
     api.readGroupSignOff.mockResolvedValueOnce(view('a', { canDecide: false }))
-    expect(await s.decide({ choice: 'approve' })).toBe(false)
+    expect(await s.decide({ choice: 'approve', stops: STOPS })).toBe(false)
     expect(s.getState().actionError).toBe('Not ready.')
     expect(s.getState().data?.canDecide).toBe(false)
   })
@@ -509,9 +532,9 @@ describe('the decision', () => {
     const s = await opened()
     api.decideGroupSignOff.mockRejectedValueOnce(refused(400, 'Not ready.'))
     api.readGroupSignOff.mockResolvedValueOnce(view('a'))
-    await s.decide({ choice: 'approve' })
+    await s.decide({ choice: 'approve', stops: STOPS })
     api.decideGroupSignOff.mockResolvedValueOnce(view('a'))
-    await s.decide({ choice: 'approve' })
+    await s.decide({ choice: 'approve', stops: STOPS })
     expect(s.getState().actionError).toBeNull()
   })
 
@@ -523,7 +546,7 @@ describe('the decision', () => {
       .mockResolvedValue(view('a', { canDecide: false }))
     const reading = s.refresh()
     api.decideGroupSignOff.mockResolvedValueOnce(view('a', { canDecide: false }))
-    await s.decide({ choice: 'approve' })
+    await s.decide({ choice: 'approve', stops: STOPS })
     const seen: boolean[] = []
     s.subscribe(() => seen.push(s.getState().data?.canDecide === true))
     stale.resolve(view('a', { canDecide: true }))
@@ -539,7 +562,7 @@ describe('the decision', () => {
     api.decideGroupSignOff.mockResolvedValueOnce(
       view('a', { canDecide: false, canEditOutputs: false }),
     )
-    await s.decide({ choice: 'request-changes', legId: 'be' })
+    await s.decide({ choice: 'request-changes', stops: STOPS, legId: 'be' })
     expect(s.getState().drafts[KEY]).toMatchObject({ text: 'mine', notice: 'closed' })
   })
 

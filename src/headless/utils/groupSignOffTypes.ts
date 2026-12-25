@@ -1,3 +1,4 @@
+import type { GroupStops } from './stopKeyTypes'
 import type { TicketUpdateCardFile, TicketUpdateInReviewView } from './ticketUpdateTypes'
 import type { GetProcessGroupSignOffResponse, TicketRecording } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
@@ -45,12 +46,19 @@ export interface GroupSignOffPullRequest {
   moved?: true
 }
 
+/** Each repo's pull request as it was last read, by leg id. */
+export type GroupPullRequestsRead = Readonly<
+  Record<string, { runId: string | undefined; pullRequest: Partial<GroupSignOffPullRequest> }>
+>
+
 export interface GroupSignOffRepo extends SignOffBaseStandingSource {
   legId: string
   projectId: string
   title: string
   status: ProcessGroupLegStatus
   runId?: string
+  /** When its run stopped at the sign-off it is held at; none while it is not. */
+  parkedAt?: number
   branch?: string
   baseRef?: string
   evidence: ReviewEvidenceRef[]
@@ -173,6 +181,8 @@ export interface GroupSignOffDecision {
   legId?: string
   note?: string
   requestedProof?: readonly ProofKind[]
+  /** The sign-offs the person saw, held repo by held repo. */
+  stops: GroupStops
 }
 
 export type GroupSignOffDecisionBody = GroupSignOffDecision & {
@@ -240,6 +250,8 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
     | 'resolve-base'
     | GroupReviewHandoffAction
     | undefined
+  /** Each repo's pull request as last read: one read that fails moves no decision. */
+  pullRequestsRead?: GroupPullRequestsRead
   /** The leg whose base is being brought in, from the press until the host answers. */
   resolvingBase?: string
   actionError: string | null
@@ -253,6 +265,12 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   recordingBusy: 'link' | 'file' | 'extra' | undefined
   /** Why the last recording save failed. The typed link stays. */
   recordingError: string | null
+}
+
+/** A sign-off decision on its way: its answer's key, and what the card says meanwhile. */
+export interface GroupSignOffPending {
+  key?: string
+  line: string
 }
 
 /** Where a group run's one sign-off stands. */
@@ -360,6 +378,10 @@ export interface GroupSignOffRecordingView {
 
 /** The sign-off as its screens show it. */
 export interface GroupSignOffScreen {
+  /** Which decision it stands at ({@link groupSignOffStopKey}): what is open on it ends with it. */
+  stop: string
+  /** Each held repo's sign-off as shown: sent with the decision. */
+  stops: GroupStops
   phase: GroupSignOffPhase
   badge: { label: string; tone: ProcessStatusTone }
   title: string

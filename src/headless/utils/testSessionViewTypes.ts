@@ -42,6 +42,21 @@ export type TestSessionPart = {
   url: string
   ref: string
   sha: string
+  /** The fake data it is served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` for an App with no fixture. */
+  fakeData?: string
+  /** The state that fake data is in; absent on its base data. */
+  fakeDataState?: string
+  /** What its serve warns of. */
+  warnings?: string[]
+}
+
+/** The Overseer App a session serves, or would: its fixture, the state it is in, or why it would refuse a start. */
+export type TestSessionAppBuild = {
+  /** `app-fixture:<path>#<hash>`, or `app-fixture:none` when its project declares none. */
+  fakeData?: string
+  /** The state that fixture is in; absent on its base data. */
+  fakeDataState?: string
+  problem?: string
 }
 
 /** A run's test session, as the backend keeps it. */
@@ -83,6 +98,8 @@ export type TestSessionView = {
   key: string
   offered: boolean
   reason?: string
+  /** Set when what a person opens is an Overseer App: before a start, while it starts and after a failed one too. */
+  appBuild?: TestSessionAppBuild
   session?: TestSession
 }
 
@@ -168,7 +185,7 @@ export type TestSessionDisplay = {
   proofEmpty: string
   /** The helper gathering proof, once one was started. */
   helper?: TestSessionHelperRow
-  /** Whether the start offers its agent's model chip: before a start, never while one runs. */
+  /** Whether the start offers its agent's model chip: before a start, never while one runs or for an App's build, which has no helper. */
   picksAgent: boolean
   /** Whether a session ever ran, so the log and proof are worth showing. */
   showsFindings: boolean

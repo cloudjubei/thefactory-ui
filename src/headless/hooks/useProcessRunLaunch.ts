@@ -34,6 +34,7 @@ import type {
   ProcessLaunchProblem,
   ProcessLaunchRepos,
 } from '../utils/processLaunchFormTypes'
+import { processLaunchStack } from '../utils/processLaunchStack'
 import { processRunPreviewBody, processRunStartBody } from '../utils/processRunLaunchGrant'
 import type { ProcessLaunchStart } from '../utils/processRunLaunchGrantTypes'
 import { processLaunchDrafts } from './processLaunchDrafts'
@@ -59,18 +60,21 @@ export type UseProcessRunLaunch = {
   gaps: readonly ProcessLaunchGap[]
 }
 
-/** The serve stack a project answers to: its own, else its main group's; none for a group. */
+/** The serve stack a project's run is served from ({@link processLaunchStack}); none for a group. */
 function useProjectStack(scope: WorkScope | undefined): UiStackSetting | undefined {
   const { allProjects: projects } = useProjects()
   const groups = useOptionalProjectsGroups()?.groups
   const projectId = scope?.kind === 'project' ? scope.projectId : undefined
-  return useMemo(() => {
-    if (!projectId) return undefined
-    const project = projects.find((p) => p.id === projectId)
-    const own = project?.metadata?.serveStack as UiStackSetting | undefined
-    if (own) return own
-    return groups?.find((g) => g.id === project?.mainGroupId)?.serveStack
-  }, [projects, groups, projectId])
+  return useMemo(
+    () =>
+      projectId
+        ? processLaunchStack(
+            projects.find((project) => project.id === projectId),
+            groups,
+          )
+        : undefined,
+    [projects, groups, projectId],
+  )
 }
 
 /**

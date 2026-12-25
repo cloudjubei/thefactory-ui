@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import {
   processParkAnswersView,
@@ -25,12 +25,11 @@ const isSetting = (id: string): id is SignOffEvidenceSettingStateId =>
 
 function EvidenceSignOff({ which }: { which: SignOffEvidenceStateId }) {
   const view = signOffEvidenceSectionView(SIGN_OFF_EVIDENCE_LISTINGS[which])!
-  const [selected, setSelected] = useState<string | undefined>()
-  const answers = processParkAnswersView(SIGN_OFF_EVIDENCE_CHOICES, undefined, selected, view.holds)
+  const answers = processParkAnswersView(SIGN_OFF_EVIDENCE_CHOICES, undefined, view.holds)
   return (
     <View style={{ gap: 16 }}>
       <SignOffEvidenceSection view={view} onReveal={noop} onOpen={noop} onCapture={noop} />
-      <ParkAnswers view={answers} onSelect={setSelected} onSend={noop} />
+      <ParkAnswers view={answers} onSend={noop} />
     </View>
   )
 }

@@ -3,8 +3,14 @@ import type { GroupPlanView } from 'thefactory-ui/headless'
 
 import { PLAN_DRAFTING, PLAN_READY, PLAN_REVISING } from './planGateFixtures'
 
-const AT_GATE = { reason: 'gate', stepId: 'plan-gate', message: 'Approve the plan to start.' }
+const AT_GATE = {
+  parkedAt: 7,
+  reason: 'gate',
+  stepId: 'plan-gate',
+  message: 'Approve the plan to start.',
+}
 const APPLY_FAILED = {
+  parkedAt: 7,
   reason: 'step-failed',
   stepId: 'apply-plan',
   message: 'The plan could not be applied: the story changed while it was planned.',

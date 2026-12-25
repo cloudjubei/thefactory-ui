@@ -156,7 +156,12 @@ describe('useStoryPlanReview — while the plan waits', () => {
     act(() => result.current.setNote('Keep the rework'))
     expect(result.current.note).toBe('Keep the rework')
     await act(async () => result.current.decide('request-changes', 'Keep the rework'))
-    expect(mocks.run.resume).toHaveBeenCalledWith('request-changes', 'Keep the rework')
+    expect(mocks.run.resume).toHaveBeenCalledWith(
+      'request-changes',
+      'Keep the rework',
+      ...Array.from({ length: 5 }, () => undefined),
+      { parkedAt: 1 },
+    )
     expect(result.current.noteOpen).toBe(false)
     expect(result.current.note).toBe('')
   })
@@ -293,5 +298,59 @@ describe('useStoryPlanReview — no planning run', () => {
     expect(result.current.title).toBe('')
     expect(result.current.buttons).toEqual([])
     expect(result.current.view).toBeUndefined()
+  })
+
+  it('says nothing of a note the person closed themselves once it is another plan', () => {
+    mocks.run.run = RUN
+    const { result, rerender } = review()
+    act(() => result.current.setNoteOpen(true))
+    act(() => result.current.setNote('Smaller steps.'))
+    act(() => result.current.setNoteOpen(false))
+    mocks.run.run = { ...RUN, park: { ...RUN.park!, parkedAt: 2 } }
+    rerender()
+    expect(result.current.noteUnsent).toBeUndefined()
+    expect(result.current.note).toBe('Smaller steps.')
+  })
+
+  it('never shows one story’s note on another', () => {
+    const { result, rerender } = renderHook(({ run }) => useStoryPlanReview(run), {
+      initialProps: { run: RUN },
+    })
+    act(() => result.current.setNoteOpen(true))
+    act(() => result.current.setNote('Smaller steps.'))
+    rerender({ run: { ...RUN, id: 'other-run', storyId: 's2' } })
+    expect(result.current.note).toBe('')
+    expect(result.current.noteUnsent).toBeUndefined()
+    rerender({ run: { ...RUN, id: 'plan-run-2' } })
+    expect(result.current.note).toBe('Smaller steps.')
+    expect(result.current.noteUnsent).toBe(true)
+  })
+
+  it('closes the note once it is another plan, says it was not sent, and starts the next with it', () => {
+    const { result, rerender } = renderHook(({ run }) => useStoryPlanReview(run), {
+      initialProps: { run: RUN },
+    })
+    act(() => {
+      result.current.setNoteOpen(true)
+      result.current.setNote('Smaller steps.')
+    })
+    expect(result.current.noteUnsent).toBeUndefined()
+    const before = result.current.stop
+    const again = { ...RUN, park: { ...RUN.park!, parkedAt: 2 } } as StoryPlanReviewRun
+    rerender({ run: again })
+    expect(result.current).toMatchObject({
+      noteOpen: false,
+      noteUnsent: true,
+      note: 'Smaller steps.',
+    })
+    expect(result.current.stop).not.toBe(before)
+    act(() => result.current.decide('approve'))
+    expect(mocks.run.resume.mock.calls.at(-1)).toEqual([
+      'approve',
+      ...Array.from({ length: 6 }, () => undefined),
+      { parkedAt: 2 },
+    ])
+    act(() => result.current.setNoteOpen(true))
+    expect(result.current.noteUnsent).toBeUndefined()
   })
 })

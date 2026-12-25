@@ -129,6 +129,7 @@ describe('the group sign-off calls', () => {
     note: 'Fix it',
     requestedProof: ['ui-before-after'],
     decidedVia: 'web',
+    stops: { be: 7 },
   } as const satisfies GroupSignOffDecisionBody
 
   it.each([

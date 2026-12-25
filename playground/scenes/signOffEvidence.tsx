@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   processParkAnswersView,
   signOffEvidenceSectionView,
@@ -21,8 +20,7 @@ const noop = () => {}
 
 function EvidenceSignOff({ which }: { which: SignOffEvidenceStateId }) {
   const view = signOffEvidenceSectionView(SIGN_OFF_EVIDENCE_LISTINGS[which])!
-  const [selected, setSelected] = useState<string | undefined>()
-  const answers = processParkAnswersView(SIGN_OFF_EVIDENCE_CHOICES, undefined, selected, view.holds)
+  const answers = processParkAnswersView(SIGN_OFF_EVIDENCE_CHOICES, undefined, view.holds)
   return (
     <div className="flex max-w-[860px] flex-col pb-4">
       <RunNeedsYouCard tone="review" where={<ToneBadge tone="done">Proven · 3/3</ToneBadge>}>
@@ -30,7 +28,7 @@ function EvidenceSignOff({ which }: { which: SignOffEvidenceStateId }) {
           Actions Widget V1 for Android
         </div>
         <SignOffEvidenceSection view={view} onReveal={noop} onOpen={noop} onCapture={noop} />
-        <ParkAnswers view={answers} onSelect={setSelected} onSend={noop} />
+        <ParkAnswers view={answers} onSend={noop} />
       </RunNeedsYouCard>
     </div>
   )
@@ -66,7 +64,7 @@ export const SIGN_OFF_EVIDENCE_SCENES: Scene[] = [
       {
         id: 'all-filed',
         title: 'All filed',
-        description: 'Every promised item filed: no line under the list, Approve in front.',
+        description: 'Every promised item filed: no line under the list, Approve first.',
         render: () => <EvidenceSignOff which="all-filed" />,
       },
       {

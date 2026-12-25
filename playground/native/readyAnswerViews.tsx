@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import type { ProcessRun } from 'thefactory-tools/types'
 import { processRunParkChoices } from 'thefactory-tools/utils'
@@ -10,6 +10,7 @@ import {
   preExistingBreakOfChoices,
   preExistingBreakView,
   processAnswerPendingLine,
+  processAnswerNoteReach,
   processParkAnswersView,
   processTryBuildDisplay,
   signoffCarriedView,
@@ -53,13 +54,12 @@ function Phone({ children }: { children: ReactNode }) {
  */
 function Stop({ run, answering }: { run: ProcessRun; answering?: ProcessAnswerInFlight }) {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string>()
   const choices = processRunParkChoices(run).filter(isResumeParkChoice)
   const partial = partialProofOfChoices(choices)
   const partialList = partial ? partialProofView(partial) : undefined
   const broken = preExistingBreakOfChoices(choices)
   const brokenView = broken ? preExistingBreakView(broken) : undefined
-  const answers = processParkAnswersView(choices, undefined, selected)
+  const answers = processParkAnswersView(choices, undefined, {}, processAnswerNoteReach(run))
   const pendingKey = parkPendingAnswerKey(answers, answering)
   return (
     <Phone>
@@ -74,8 +74,8 @@ function Stop({ run, answering }: { run: ProcessRun; answering?: ProcessAnswerIn
         view={answers}
         busy={answering !== undefined}
         {...(pendingKey ? { pendingKey } : {})}
-        onSelect={setSelected}
         onSend={noop}
+        onAddNote={noop}
       />
     </Phone>
   )
@@ -87,7 +87,6 @@ function Stop({ run, answering }: { run: ProcessRun; answering?: ProcessAnswerIn
  */
 function ManagerStop({ withContinue }: { withContinue: boolean }) {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string>()
   const choices = processRunParkChoices(CANNOT_PRODUCE_RUN).filter(isResumeParkChoice)
   const manager = withContinue
     ? CANNOT_PRODUCE_MANAGER
@@ -95,7 +94,12 @@ function ManagerStop({ withContinue }: { withContinue: boolean }) {
         answers: CANNOT_PRODUCE_MANAGER.answers.filter((a) => a.choice !== 'continue'),
         recommendedChoice: 'retry' as const,
       }
-  const answers = processParkAnswersView(choices, manager, selected)
+  const answers = processParkAnswersView(
+    choices,
+    manager,
+    {},
+    processAnswerNoteReach(CANNOT_PRODUCE_RUN),
+  )
   return (
     <Phone>
       <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
@@ -104,7 +108,7 @@ function ManagerStop({ withContinue }: { withContinue: boolean }) {
       <Text style={{ fontSize: 13, color: theme.text.secondary }}>
         {CANNOT_PRODUCE_MANAGER.found}
       </Text>
-      <ParkAnswers view={answers} busy={false} onSelect={setSelected} onSend={noop} />
+      <ParkAnswers view={answers} busy={false} onSend={noop} onAddNote={noop} />
     </Phone>
   )
 }

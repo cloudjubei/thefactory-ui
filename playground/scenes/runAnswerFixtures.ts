@@ -14,7 +14,7 @@ export const ANSWER_PARENT_RUN_ID = 'run-answer-parent'
 /** That feature's run, answered from the story run's page. */
 export const ANSWER_NESTED_RUN_ID = 'run-answer-nested'
 
-/** The answer the states press: once to put it in front, once to send it. */
+/** The answer the states press, once: it sends itself. */
 export const ANSWER_BRING_IN = 'Bring in main (1 new commit) and re-check'
 
 /** How the host takes the answer in a state. */

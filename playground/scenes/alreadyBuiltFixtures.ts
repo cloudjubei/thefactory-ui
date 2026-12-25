@@ -6,6 +6,7 @@ import type {
 } from 'thefactory-tools/types'
 import { processRunParkChoices } from 'thefactory-tools/utils'
 import {
+  processAnswerNoteReach,
   processParkAnswersView,
   stopFindingOfManager,
   type ParkAnswersView,
@@ -121,11 +122,12 @@ export const FEATURE_START_MANAGER: ProcessManagerEscalationView = {
 export const featureStartFinding = () => stopFindingOfManager(FEATURE_START_FOUND)
 
 /** The stop's answers as the card lays them out. */
-export function featureStartAnswers(selected?: string): ParkAnswersView {
+export function featureStartAnswers(): ParkAnswersView {
   return processParkAnswersView(
     processRunParkChoices(FEATURE_START_RUN),
     FEATURE_START_MANAGER,
-    selected,
+    {},
+    processAnswerNoteReach(FEATURE_START_RUN),
   )
 }
 

@@ -81,6 +81,8 @@ import { PLANNING_RUN_BUILD_SCENES } from '../scenes/planningRunBuild'
 import { ACCEPT_REQUEST_STOP_SCENES } from '../scenes/acceptRequestStop'
 import { STOP_CAUSE_SCENES } from '../scenes/stopCause'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
+import { STOP_CHANGED_SCENES } from '../scenes/stopChanged'
+import { SIGN_OFF_DECISIONS_SCENES } from '../scenes/signOffDecisions'
 import { RUN_WAITS_FOR_SCENES } from '../scenes/runWaitsFor'
 import { FEATURE_POOL_SCENES } from '../scenes/featurePool'
 import { FEATURE_REQUEST_CARD_SCENES } from '../scenes/featureRequestCard'
@@ -352,6 +354,8 @@ export const SCENES: readonly Scene[] = [
   ...ACCEPT_REQUEST_STOP_SCENES,
   ...STOP_CAUSE_SCENES,
   ...REVIEW_GAP_SCENES,
+  ...STOP_CHANGED_SCENES,
+  ...SIGN_OFF_DECISIONS_SCENES,
   ...CIRCLING_SCENES,
   ...MERGE_RECOVERY_SCENES,
   ...INTEGRATION_STOP_SCENES,

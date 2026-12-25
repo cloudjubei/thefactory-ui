@@ -15,13 +15,22 @@ import {
   STORY_PLAN_REVIEW_STAGES,
 } from '../utils/storyPlanReviewConstants'
 import type {
+  StoryPlanNote,
   StoryPlanReview,
   StoryPlanReviewFlash,
   StoryPlanReviewRun,
   StoryPlanReviewTarget,
 } from '../utils/storyPlanReviewTypes'
+import { processStopRef } from '../utils/stopKey'
 import { useProcessRun } from './useProcessRun'
+import { useStopState } from './useStopState'
 import { useStoryPlan } from './useStoryPlan'
+
+const NO_NOTE: StoryPlanNote = { words: '' }
+
+function storyKey(run: StoryPlanReviewRun | undefined): string | undefined {
+  return run && JSON.stringify([run.projectId, run.storyId ?? run.id])
+}
 
 function toggled(set: ReadonlySet<string>, id: string, on: boolean): Set<string> {
   const next = new Set(set)
@@ -52,8 +61,23 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
     () => (waiting && reading ? storyPlanReviewView(reading, plan.answering) : undefined),
     [waiting, reading, plan.answering],
   )
-  const [noteOpen, setNoteOpen] = useState(false)
-  const [note, setNote] = useState('')
+  const stop = current ? processStopRef(current) : undefined
+  const stopKey = stop?.key
+  const story = storyKey(current)
+  const [noteOpen, setNoteShown] = useStopState(stopKey, false)
+  const [held, setHeld] = useState<StoryPlanNote>(NO_NOTE)
+  const note = held.story === story ? held : NO_NOTE
+  const setNote = useCallback(
+    (words: string) => setHeld({ words, story, stop: stopKey }),
+    [story, stopKey],
+  )
+  const setNoteOpen = useCallback(
+    (open: boolean) => {
+      setNoteShown(open)
+      setHeld((now) => ({ ...now, putAway: !open }))
+    },
+    [setNoteShown],
+  )
   const [only, setOnly] = useState(true)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const [overviewOpen, setOverviewOpen] = useState(false)
@@ -68,15 +92,19 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
   }, [flash])
 
   const resume = live.resume
+  const openedAt = stop?.parkedAt
   const decide = useCallback(
     (choice: Parameters<StoryPlanReview['decide']>[0], sent?: string) => {
-      void resume(choice, sent).then((ok) => {
-        if (!ok) return
-        setNoteOpen(false)
-        setNote('')
-      })
+      const from = openedAt === undefined ? {} : { parkedAt: openedAt }
+      void resume(choice, sent, undefined, undefined, undefined, undefined, undefined, from).then(
+        (ok) => {
+          if (!ok) return
+          setNoteOpen(false)
+          setNote('')
+        },
+      )
     },
-    [resume],
+    [resume, openedAt, setNoteOpen, setNote],
   )
 
   const jump = useCallback(
@@ -107,8 +135,12 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
     decide,
     noteOpen: waiting && noteOpen,
     setNoteOpen,
-    note,
+    note: note.words,
     setNote,
+    ...(stopKey ? { stop: stopKey } : {}),
+    ...(waiting && !noteOpen && note.words.trim() && !note.putAway && note.stop !== stopKey
+      ? { noteUnsent: true as const }
+      : {}),
     only,
     setOnly,
     isOpen: (featureId) => opened.has(featureId),

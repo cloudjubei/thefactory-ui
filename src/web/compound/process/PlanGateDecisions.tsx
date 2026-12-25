@@ -5,12 +5,14 @@ import {
   parkNoteCopy,
   parkNoteRequired,
   type StoryPlanDecision,
+  useStopDraft,
+  useStopDraftSent,
 } from '../../../headless'
 import ParkNoteComposer from './ParkNoteComposer'
 
 export type PlanGateDecisionsProps = {
   decisions: StoryPlanDecision[]
-  onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
+  onDecide: (choice: StoryPlanDecision['choice'], note?: string) => Promise<boolean> | void
 }
 
 /**
@@ -21,6 +23,9 @@ export type PlanGateDecisionsProps = {
  */
 export default function PlanGateDecisions({ decisions, onDecide }: PlanGateDecisionsProps) {
   const [opened, setOpened] = useState<'note' | 'confirm' | undefined>(undefined)
+  useStopDraft({ open: opened === 'confirm' })
+  const markSent = useStopDraftSent()
+  const send = (...answer: Parameters<typeof onDecide>) => markSent(onDecide(...answer))
   if (decisions.length === 0) return null
   if (opened === 'note') {
     return (
@@ -28,8 +33,8 @@ export default function PlanGateDecisions({ decisions, onDecide }: PlanGateDecis
         copy={parkNoteCopy('request-changes')}
         required={parkNoteRequired('request-changes')}
         onSend={(note) => {
+          send('request-changes', note)
           setOpened(undefined)
-          onDecide('request-changes', note)
         }}
         onCancel={() => setOpened(undefined)}
       />
@@ -49,7 +54,7 @@ export default function PlanGateDecisions({ decisions, onDecide }: PlanGateDecis
           }}
           onClick={() => {
             setOpened(undefined)
-            onDecide('reject')
+            send('reject')
           }}
         >
           {STORY_PLAN_REJECT_CONFIRM.confirm}
@@ -84,7 +89,7 @@ export default function PlanGateDecisions({ decisions, onDecide }: PlanGateDecis
           onClick={() => {
             if (d.takesNote) return setOpened('note')
             if (d.confirms) return setOpened('confirm')
-            onDecide(d.choice)
+            send(d.choice)
           }}
         >
           {d.label}

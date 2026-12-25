@@ -774,6 +774,7 @@ export type Feature = {
     runId?: string
     at: string
   }
+  reopenedAt?: string
   findings?: Array<FeatureFinding>
   movedTo?: {
     projectId: string
@@ -1729,6 +1730,13 @@ export type ProcessResumeChoice =
   | 'defer'
   | 'decline'
 
+export type ProcessManagerStoryWait = {
+  projectId: string
+  storyId: string
+  featureId?: string
+  title?: string
+}
+
 export type ProcessManagerCondition =
   | {
       kind: 'machine-load'
@@ -1773,6 +1781,10 @@ export type ProcessManagerDependency =
       key: string
       runId: string
       detail: string
+    }
+  | {
+      kind: 'story'
+      stories: Array<ProcessManagerStoryWait>
     }
   | ProcessManagerCondition
 
@@ -3782,6 +3794,21 @@ export type VerificationApproachId =
 
 export type ProjectPlatform = 'android' | 'ios' | 'web' | 'unknown'
 
+export type ProjectAppFixtureStateSummary = {
+  name: string
+  description?: string
+}
+
+export type ProjectAppFixtureSummary =
+  | {
+      path: string
+      states: Array<ProjectAppFixtureStateSummary>
+    }
+  | {
+      path?: string
+      problem: string
+    }
+
 export type ProofData = 'fake-data' | 'live'
 
 export type ProjectPlatformInput = {
@@ -3789,6 +3816,15 @@ export type ProjectPlatformInput = {
   framework?: string
   webRecipe?: string
   projectApp?: string
+  projectAppFixture?:
+    | {
+        path: string
+        states: Array<ProjectAppFixtureStateSummary>
+      }
+    | {
+        path?: string
+        problem: string
+      }
   serveProblem?: string
   designPlayground?: string
   fakeBackend?: string
@@ -5843,7 +5879,7 @@ export type UiStackEnvFile = {
   to?: string
 }
 
-export type UiStackPart = {
+export type UiStackCommandPart = {
   role: string
   project?: string
   package?: string
@@ -5857,6 +5893,14 @@ export type UiStackPart = {
   readyPath?: string
   trailFile?: string
 }
+
+export type UiStackAppPart = {
+  role: string
+  project?: string
+  projectApp: string
+}
+
+export type UiStackPart = UiStackCommandPart | UiStackAppPart
 
 export type UiStackStartCommand = {
   command: Array<string>
@@ -6612,6 +6656,7 @@ export type ChatContextArguments = {
       runId?: string
       at: string
     }
+    reopenedAt?: string
     findings?: Array<FeatureFinding>
     movedTo?: {
       projectId: string
@@ -6972,6 +7017,7 @@ export type ChatContextArgumentsFeature = {
       runId?: string
       at: string
     }
+    reopenedAt?: string
     findings?: Array<FeatureFinding>
     movedTo?: {
       projectId: string
@@ -7121,6 +7167,7 @@ export type ChatContextArgumentsAgentRunFeature = {
       runId?: string
       at: string
     }
+    reopenedAt?: string
     findings?: Array<FeatureFinding>
     movedTo?: {
       projectId: string
@@ -16895,6 +16942,23 @@ export type GitStatusPorcelain = {
   }
 }
 
+export type GitReflogEntry = {
+  sha: string
+  at: number
+}
+
+export type GitHeldSince =
+  | {
+      kind: 'held'
+      since: number
+    }
+  | {
+      kind: 'not-held'
+    }
+  | {
+      kind: 'no-reflog'
+    }
+
 export type GitStatusEntry = {
   xy: string
   path: string
@@ -19330,6 +19394,15 @@ export type LiveCheckProjectFacts = {
     framework?: string
     webRecipe?: string
     projectApp?: string
+    projectAppFixture?:
+      | {
+          path: string
+          states: Array<ProjectAppFixtureStateSummary>
+        }
+      | {
+          path?: string
+          problem: string
+        }
     serveProblem?: string
     designPlayground?: string
     fakeBackend?: string
@@ -22433,6 +22506,8 @@ export type UiServedPatch = {
 
 export type UiServedStackPart = {
   role: string
+  fakeData?: string
+  fakeDataState?: string
   project: string
   appId: string
   url: string
@@ -23912,6 +23987,8 @@ export type ProcessWaitingDelegation = {
   chatContextId: string
   topicId: string
   at: number
+  parkedAt?: number
+  note?: string
 }
 
 export type ProcessAgentPauseCause = 'asleep' | 'cli-stopped' | 'host-lost'
@@ -23977,6 +24054,8 @@ export type ProcessWaitingAsk = {
     chatContextId: string
     topicId: string
     at: number
+    parkedAt?: number
+    note?: string
   }
   agentFailed?: true
   failureKind?:
@@ -24234,6 +24313,8 @@ export type ProcessPark = {
       chatContextId: string
       topicId: string
       at: number
+      parkedAt?: number
+      note?: string
     }
     agentFailed?: true
     failureKind?:
@@ -24344,6 +24425,7 @@ export type ProcessPark = {
     message: string
     at: number
   }
+  awaitedWorkOnBase?: true
   waitsOnCheckout?: {
     worktreePath: string
     branch: string
@@ -24927,6 +25009,8 @@ export type ProcessLedgerEntry = {
       chatContextId: string
       topicId: string
       at: number
+      parkedAt?: number
+      note?: string
     }
     agentFailed?: true
     failureKind?:
@@ -25758,6 +25842,45 @@ export type ProcessPendingAnswer = {
   at: number
 }
 
+export type ProcessStopAnswer = {
+  reason: ProcessParkReason
+  stepId?: string
+  entryId?: string
+  choice: ProcessResumeChoice
+  note: string
+  at: number
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+}
+
+export type ProcessSettledStop = {
+  parkedAt: number
+  choice: ProcessResumeChoice | 'finish-by-hand'
+  answer: string
+  at: number
+  takenBack?: true
+}
+
 export type ProcessSlotHeldAnswer = {
   choice: ProcessResumeChoice
   note?: string
@@ -25848,11 +25971,16 @@ export type ProcessManagerHold = {
         runId: string
         detail: string
       }
+    | {
+        kind: 'story'
+        stories: Array<ProcessManagerStoryWait>
+      }
     | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
   why: string
   at: number
   byPerson?: boolean
+  linked?: true
   checked?: {
     state: 'waiting' | 'unknown'
     seen?: string
@@ -25897,6 +26025,10 @@ export type ProcessManagerReleasedHold = {
         key: string
         runId: string
         detail: string
+      }
+    | {
+        kind: 'story'
+        stories: Array<ProcessManagerStoryWait>
       }
     | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
@@ -26093,11 +26225,16 @@ export type ProcessRunManager = {
           runId: string
           detail: string
         }
+      | {
+          kind: 'story'
+          stories: Array<ProcessManagerStoryWait>
+        }
       | ProcessManagerCondition
     resume: 'retry' | 'update-base' | 'resolved'
     why: string
     at: number
     byPerson?: boolean
+    linked?: true
     checked?: {
       state: 'waiting' | 'unknown'
       seen?: string
@@ -26138,6 +26275,10 @@ export type ProcessRunManager = {
           key: string
           runId: string
           detail: string
+        }
+      | {
+          kind: 'story'
+          stories: Array<ProcessManagerStoryWait>
         }
       | ProcessManagerCondition
     resume: 'retry' | 'update-base' | 'resolved'
@@ -26721,6 +26862,8 @@ export type ProcessRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -26831,6 +26974,7 @@ export type ProcessRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -26974,6 +27118,8 @@ export type ProcessRun = {
     park: ProcessPark
     at: number
   }
+  stopAnswers?: Array<ProcessStopAnswer>
+  settledStops?: Array<ProcessSettledStop>
   slotHeldAnswer?: {
     choice: ProcessResumeChoice
     note?: string
@@ -27169,11 +27315,16 @@ export type ProcessRun = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -27214,6 +27365,10 @@ export type ProcessRun = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -27468,6 +27623,8 @@ export type ProcessStopCauseRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -27578,6 +27735,7 @@ export type ProcessStopCauseRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -27782,6 +27940,8 @@ export type ProcessManagerBriefingSources = {
           chatContextId: string
           topicId: string
           at: number
+          parkedAt?: number
+          note?: string
         }
         agentFailed?: true
         failureKind?:
@@ -27892,6 +28052,7 @@ export type ProcessManagerBriefingSources = {
         message: string
         at: number
       }
+      awaitedWorkOnBase?: true
       waitsOnCheckout?: {
         worktreePath: string
         branch: string
@@ -28591,34 +28752,13 @@ export type ProcessGroupPlanHoldLeg = {
   legId: string
   runId: string
   previousRunIds?: Array<string>
+  followed?: true
 }
 
 export type ProcessGroupPlanRejection = {
   legId: string
   runId: string
   at: number
-}
-
-export type ProcessGroupPlanMode = 'plan' | 'check'
-
-export type ProcessGroupPlanCheck = {
-  legId: string
-  runId: string
-  parkedAt: number
-  material: boolean
-  reasons: Array<string>
-  error?: string
-  at: number
-}
-
-export type ProcessGroupPlanHold = {
-  legs: Array<ProcessGroupPlanHoldLeg>
-  rejections?: Array<ProcessGroupPlanRejection>
-  mode?: 'plan' | 'check'
-  approved?: {
-    stories: Array<PlanChangeStory>
-  }
-  checks?: Array<ProcessGroupPlanCheck>
 }
 
 export type ProcessGroupLegStatus =
@@ -28861,6 +29001,8 @@ export type ProcessGroupLegRemovalReason = 'removed' | 'not-approved' | 'depende
 export type ProcessGroupRemovedLeg = {
   leg: ProcessGroupLeg
   planningRunId?: string
+  previousPlanningRunIds?: Array<string>
+  followed?: true
   reason: ProcessGroupLegRemovalReason
   because?: string
   at: number
@@ -28886,6 +29028,66 @@ export type ProcessGroupRemovedLeg = {
         decidedBy: 'process'
         decidedVia: 'process'
       }
+}
+
+export type ProcessGroupPlanRestoral = {
+  removed: ProcessGroupRemovedLeg
+  at: number
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+}
+
+export type ProcessGroupPlanKeptOutReason = 'open-run' | 'planned'
+
+export type ProcessGroupPlanKeptOutLeg = {
+  legId: string
+  reason: ProcessGroupPlanKeptOutReason
+  openRunId?: string
+  planningRunIds?: Array<string>
+}
+
+export type ProcessGroupPlanMode = 'plan' | 'check'
+
+export type ProcessGroupPlanCheck = {
+  legId: string
+  runId: string
+  parkedAt: number
+  material: boolean
+  reasons: Array<string>
+  error?: string
+  at: number
+}
+
+export type ProcessGroupPlanHold = {
+  legs: Array<ProcessGroupPlanHoldLeg>
+  rejections?: Array<ProcessGroupPlanRejection>
+  restorals?: Array<ProcessGroupPlanRestoral>
+  keptOut?: Array<ProcessGroupPlanKeptOutLeg>
+  mode?: 'plan' | 'check'
+  approved?: {
+    stories: Array<PlanChangeStory>
+  }
+  checks?: Array<ProcessGroupPlanCheck>
 }
 
 export type ProcessGroupNewProject = {
@@ -28926,6 +29128,9 @@ export type ProcessGroupSignOffInput = {
   requestedProof?: Array<ProofKind>
   legs?: {
     [key: string]: ProcessGroupLegApproval
+  }
+  stops?: {
+    [key: string]: number
   }
   decision?:
     | {
@@ -29319,6 +29524,8 @@ export type ProcessGroupRun = {
   planHold?: {
     legs: Array<ProcessGroupPlanHoldLeg>
     rejections?: Array<ProcessGroupPlanRejection>
+    restorals?: Array<ProcessGroupPlanRestoral>
+    keptOut?: Array<ProcessGroupPlanKeptOutLeg>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
@@ -29328,6 +29535,8 @@ export type ProcessGroupRun = {
   plannedBy?: {
     legs: Array<ProcessGroupPlanHoldLeg>
     rejections?: Array<ProcessGroupPlanRejection>
+    restorals?: Array<ProcessGroupPlanRestoral>
+    keptOut?: Array<ProcessGroupPlanKeptOutLeg>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
@@ -29739,11 +29948,16 @@ export type ProcessManagerBudgetInput = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -29784,6 +29998,10 @@ export type ProcessManagerBudgetInput = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -29956,6 +30174,106 @@ export type ProcessManagerSignature = {
   tip?: string
 }
 
+export type AwaitedWorkDeliveryCommit = {
+  sha: string
+  inWaitingBranch?: boolean
+  onWaitingBase?: boolean
+  onUpstreamBase?: boolean
+  committedAt?: number
+  onCheckout?: boolean
+  heldSince?: number
+}
+
+export type AwaitedWorkRunning = {
+  running: boolean
+  detail?: string
+}
+
+export type AwaitedWorkObservation = {
+  story?: {
+    status: Status
+    features: Array<{
+      id: string
+      status: Status
+      followUp?: 'code-review'
+      movedTo?: {
+        projectId: string
+        storyId: string
+        featureId: string
+      }
+    }>
+  }
+  featureRequest?: {
+    status:
+      | 'pending'
+      | 'rejected'
+      | 'accepted'
+      | 'in_progress'
+      | 'in_review'
+      | 'blocked'
+      | 'completed'
+      | 'failed'
+      | 'handed_over'
+    result?: {
+      summary: string
+      storyId?: string
+      featureIds?: Array<string>
+      reviewBranch?: string
+      mergeCommit?: string
+    }
+    deliveredBy?: {
+      ref: string
+      note?: string
+      at: string
+    }
+  }
+  run?: {
+    status: ProcessRunStatus
+    landed?: boolean
+  }
+  commit?: {
+    sha: string
+    inWaitingBranch?: boolean
+    onWaitingBase?: boolean
+    onUpstreamBase?: boolean
+    committedAt?: number
+    onCheckout?: boolean
+    heldSince?: number
+  }
+  build?: {
+    requiredByWaitingProject: boolean
+    builtAt?: number
+    stamp?: {
+      commit: string
+      holdsCommit: boolean
+    }
+  }
+  running?: {
+    running: boolean
+    detail?: string
+  }
+}
+
+export type ProcessManagerStoryRead = {
+  wait: ProcessManagerStoryWait
+  observed: AwaitedWorkObservation
+}
+
+export type ProcessManagerStoryHoldState =
+  | {
+      state: 'landed'
+    }
+  | {
+      state: 'failed' | 'waiting'
+      seen: string
+    }
+
+export type ProcessStopPrerequisites = {
+  waits: Array<ProcessManagerStoryWait>
+  now: Array<ProcessManagerStoryWait>
+  seen: Array<string>
+}
+
 export type ProcessManagerCauseFacts = {
   failed: Array<string>
   allAtBase: boolean
@@ -30047,6 +30365,10 @@ export type ProcessManagerHoldAsk = {
         runId: string
         detail: string
       }
+    | {
+        kind: 'story'
+        stories: Array<ProcessManagerStoryWait>
+      }
     | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
 }
@@ -30102,11 +30424,16 @@ export type ProcessManagerReleasedHoldInput = {
               runId: string
               detail: string
             }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
+            }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        linked?: true
         checked?: {
           state: 'waiting' | 'unknown'
           seen?: string
@@ -30147,6 +30474,10 @@ export type ProcessManagerReleasedHoldInput = {
               key: string
               runId: string
               detail: string
+            }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
             }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
@@ -30396,6 +30727,8 @@ export type ProcessManagerReleasedHoldInput = {
           chatContextId: string
           topicId: string
           at: number
+          parkedAt?: number
+          note?: string
         }
         agentFailed?: true
         failureKind?:
@@ -30506,6 +30839,7 @@ export type ProcessManagerReleasedHoldInput = {
         message: string
         at: number
       }
+      awaitedWorkOnBase?: true
       waitsOnCheckout?: {
         worktreePath: string
         branch: string
@@ -30596,11 +30930,16 @@ export type ProcessManagerHoldRun = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -30641,6 +30980,10 @@ export type ProcessManagerHoldRun = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -30886,6 +31229,8 @@ export type ProcessManagerHoldRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -30996,6 +31341,7 @@ export type ProcessManagerHoldRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -31218,11 +31564,16 @@ export type ProcessManagerRun = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -31263,6 +31614,10 @@ export type ProcessManagerRun = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -31616,6 +31971,8 @@ export type ProcessManagerCardStandingRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -31726,6 +32083,7 @@ export type ProcessManagerCardStandingRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -31779,11 +32137,16 @@ export type ProcessManagerCardStandingRun = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -31824,6 +32187,10 @@ export type ProcessManagerCardStandingRun = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -32039,11 +32406,16 @@ export type ProcessManagerBriefInput = {
               runId: string
               detail: string
             }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
+            }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        linked?: true
         checked?: {
           state: 'waiting' | 'unknown'
           seen?: string
@@ -32084,6 +32456,10 @@ export type ProcessManagerBriefInput = {
               key: string
               runId: string
               detail: string
+            }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
             }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
@@ -33040,11 +33416,644 @@ export type ProjectAppSettingsLayers = {
     | unknown
 }
 
+export type ProjectAppHostReadMessage = unknown
+
+export type ProjectAppKeyedReadMessage = unknown
+
+export type ProjectAppFixtureReadMessage = ProjectAppHostReadMessage | ProjectAppKeyedReadMessage
+
+export type ProjectAppFixtureRecord = {
+  type: string
+  key?: string | unknown
+  content:
+    | {
+        [key: string]: unknown
+      }
+    | Array<unknown>
+  metadata?: {
+    [key: string]: unknown
+  }
+}
+
+export type ProjectAppFixtureReadRule = {
+  message: ProjectAppFixtureReadMessage
+  type?: string
+  key?: string
+  error?: string
+  delayMs?: number
+}
+
+export type ProjectAppFixtureData = {
+  records?: Array<ProjectAppFixtureRecord>
+  answers?: {
+    [key: string]: unknown
+  }
+  settings?: {
+    [key: string]: {
+      [key: string]: unknown
+    }
+  }
+  reads?: Array<ProjectAppFixtureReadRule>
+}
+
+export type ProjectAppFixtureState = {
+  records?: Array<ProjectAppFixtureRecord>
+  answers?: {
+    [key: string]: unknown
+  }
+  settings?: {
+    [key: string]: {
+      [key: string]: unknown
+    }
+  }
+  reads?: Array<ProjectAppFixtureReadRule>
+  description?: string
+}
+
+export type ProjectAppFixture = {
+  records?: Array<ProjectAppFixtureRecord>
+  answers?: {
+    [key: string]: unknown
+  }
+  settings?: {
+    [key: string]: {
+      [key: string]: unknown
+    }
+  }
+  reads?: Array<ProjectAppFixtureReadRule>
+  states?: {
+    [key: string]: ProjectAppFixtureState
+  }
+  defaultState?: string
+}
+
+export type ProjectAppFixtureMissReason = 'no-records' | 'no-answer' | 'refused'
+
+export type ProjectAppFixtureMiss = {
+  message: string
+  type?: string
+  key?: string
+  reason: ProjectAppFixtureMissReason
+}
+
+export type ProjectAppFixtureUnmatched = {
+  message: string
+  type?: string
+  key?: string
+  reason: 'no-records' | 'no-answer' | 'refused'
+  count: number
+  state?: string
+}
+
+export type ProjectAppFixtureSource =
+  | {
+      dir: string
+    }
+  | {
+      root: string
+      tree: string
+    }
+
+export type ProjectAppFixtureRead =
+  | {
+      status: 'none'
+    }
+  | {
+      status: 'refused'
+      path?: string
+      problem: string
+    }
+  | {
+      status: 'read'
+      path: string
+      sha256: string
+      fixture: ProjectAppFixture
+    }
+
+export type ProjectAppDeclaredFixture =
+  | {
+      path: string
+    }
+  | {
+      problem: string
+    }
+
 export type ProjectAppNavLink = {
   view: string
   params?: {
     [key: string]: string
   }
+}
+
+export type ProjectAppDeclarationFile = 'factory.json' | 'package.json'
+
+export type ProjectAppDeclarationTexts = {
+  'factory.json'?: string
+  'package.json'?: string
+}
+
+export type ProjectAppDocuments = {
+  [key: string]: string
+}
+
+export type ProjectAppRepoDeclaration = {
+  documents: ProjectAppDocuments
+  fixture?:
+    | {
+        path: string
+      }
+    | {
+        problem: string
+      }
+  problems: Array<string>
+}
+
+export type ProjectAppDocumentContent = {
+  path: string
+  text: string
+}
+
+export type ProjectAppStorySource = {
+  id: string
+  title: string
+  status: Status
+} & {
+  features: Array<{
+    id: string
+    title: string
+    status: Status
+  }>
+}
+
+export type ProjectAppRunSource = {
+  id: string
+  title: string
+  status: 'pending' | 'running' | 'parked' | 'succeeded' | 'failed' | 'cancelled'
+  storyId?: string
+  park?: {
+    reason: ProcessParkReason
+    stepId?: string
+    loopId?: string
+    message: string
+    parkedAt: number
+    pending?: {
+      cursor: ProcessRunCursor
+      viaLoopId?: string
+      continuesEntryId?: string
+      retryMode?: 'continue' | 'fresh'
+      resumesEntryId?: string
+      rechecksEntryId?: string
+      checksScope?: 'full'
+      gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+            fullAuto?: true
+          }
+          bringInPushed?: true
+        }
+      }
+      readinessOnly?: true
+      answersEntryId?: string
+    }
+    ask?: {
+      kind: ProcessWaitingKind
+      agent: string
+      title: string
+      detail: string
+      request?: {
+        actionId: string
+        actionKind: string
+        toolName?: string
+        host?: string
+        packageName?: string
+        ecosystem?: string
+        url?: string
+        args?: {
+          [key: string]: unknown
+        }
+      }
+      items?: Array<ProcessWaitingItem>
+      featureQuestionId?: string
+      options?: Array<ProcessWaitingAskOption>
+      runRef?: {
+        runId: string
+        agentRunId?: string
+        chatContextId?: string
+        runner?: 'api' | 'cli'
+        liveRunId?: string
+      }
+      delegatedTo?: {
+        chatContextId: string
+        topicId: string
+        at: number
+        parkedAt?: number
+        note?: string
+      }
+      agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
+      agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+      preExistingBreak?: {
+        source: ProcessPreExistingBreakSource
+        checks: Array<string>
+        files: Array<string>
+        baseRef: string
+        baseSha?: string
+        headline: string
+        tests?: Array<string>
+        failedAgainAlone?: Array<string>
+      }
+      outside?: {
+        awaits: string
+        arrived?: {
+          title: string
+          detail: string
+          carryOnLabel: string
+          at: number
+        }
+      }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
+    questionGrantId?: string
+    stepInFlight?: boolean
+    childRunId?: string
+    childStepKind?:
+      | 'agent'
+      | 'check'
+      | 'capture'
+      | 'judge'
+      | 'report'
+      | 'gate'
+      | 'process'
+      | 'cleanup'
+      | 'script'
+      | 'action'
+    baseConflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    waitingOn?: Array<string>
+    circling?: {
+      summary: string
+      signals: Array<ProcessCirclingSignal>
+      ranOut: boolean
+      turnsUsed?: number
+      maxTurns?: number
+      changed?: boolean
+      repeatedActions?: Array<ProcessCirclingRepeat>
+      flipFlopFiles?: Array<string>
+      sameFailures?: Array<string>
+      streak: number
+      afterRaise?: true
+      afterRetry?: true
+      afterManager?: true
+      tip?: string
+      at: number
+    }
+    waitsOnQuestions?: Array<string>
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+    answerFailed?: {
+      choice: ProcessResumeChoice
+      error: string
+      message: string
+      at: number
+    }
+    awaitedWorkOnBase?: true
+    waitsOnCheckout?: {
+      worktreePath: string
+      branch: string
+      paths: Array<string>
+    }
+  }
+  updatedAt: number
+} & {
+  projectId?: string
+  plan: {
+    definitionId: string
+  }
+  cursor?: {
+    stepId: string
+  }
+  startedAt?: number | unknown
+}
+
+export type ProjectAppRunSummary = {
+  id: string
+  title: string
+  status: 'pending' | 'running' | 'parked' | 'succeeded' | 'failed' | 'cancelled'
+  processId: string
+  storyId?: string
+  currentStepId?: string
+  park?: {
+    reason: ProcessParkReason
+    stepId?: string
+    loopId?: string
+    message: string
+    parkedAt: number
+    pending?: {
+      cursor: ProcessRunCursor
+      viaLoopId?: string
+      continuesEntryId?: string
+      retryMode?: 'continue' | 'fresh'
+      resumesEntryId?: string
+      rechecksEntryId?: string
+      checksScope?: 'full'
+      gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+            fullAuto?: true
+          }
+          bringInPushed?: true
+        }
+      }
+      readinessOnly?: true
+      answersEntryId?: string
+    }
+    ask?: {
+      kind: ProcessWaitingKind
+      agent: string
+      title: string
+      detail: string
+      request?: {
+        actionId: string
+        actionKind: string
+        toolName?: string
+        host?: string
+        packageName?: string
+        ecosystem?: string
+        url?: string
+        args?: {
+          [key: string]: unknown
+        }
+      }
+      items?: Array<ProcessWaitingItem>
+      featureQuestionId?: string
+      options?: Array<ProcessWaitingAskOption>
+      runRef?: {
+        runId: string
+        agentRunId?: string
+        chatContextId?: string
+        runner?: 'api' | 'cli'
+        liveRunId?: string
+      }
+      delegatedTo?: {
+        chatContextId: string
+        topicId: string
+        at: number
+        parkedAt?: number
+        note?: string
+      }
+      agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
+      agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+      preExistingBreak?: {
+        source: ProcessPreExistingBreakSource
+        checks: Array<string>
+        files: Array<string>
+        baseRef: string
+        baseSha?: string
+        headline: string
+        tests?: Array<string>
+        failedAgainAlone?: Array<string>
+      }
+      outside?: {
+        awaits: string
+        arrived?: {
+          title: string
+          detail: string
+          carryOnLabel: string
+          at: number
+        }
+      }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
+    questionGrantId?: string
+    stepInFlight?: boolean
+    childRunId?: string
+    childStepKind?:
+      | 'agent'
+      | 'check'
+      | 'capture'
+      | 'judge'
+      | 'report'
+      | 'gate'
+      | 'process'
+      | 'cleanup'
+      | 'script'
+      | 'action'
+    baseConflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    waitingOn?: Array<string>
+    circling?: {
+      summary: string
+      signals: Array<ProcessCirclingSignal>
+      ranOut: boolean
+      turnsUsed?: number
+      maxTurns?: number
+      changed?: boolean
+      repeatedActions?: Array<ProcessCirclingRepeat>
+      flipFlopFiles?: Array<string>
+      sameFailures?: Array<string>
+      streak: number
+      afterRaise?: true
+      afterRetry?: true
+      afterManager?: true
+      tip?: string
+      at: number
+    }
+    waitsOnQuestions?: Array<string>
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+    answerFailed?: {
+      choice: ProcessResumeChoice
+      error: string
+      message: string
+      at: number
+    }
+    awaitedWorkOnBase?: true
+    waitsOnCheckout?: {
+      worktreePath: string
+      branch: string
+      paths: Array<string>
+    }
+  }
+  updatedAt: number
+}
+
+export type ProjectAppRequestSource = {
+  id: string
+  title: string
+  targetProjectId: string
+  status:
+    | 'pending'
+    | 'rejected'
+    | 'accepted'
+    | 'in_progress'
+    | 'in_review'
+    | 'blocked'
+    | 'completed'
+    | 'failed'
+    | 'handed_over'
+  references?: Array<string>
+  updatedAt: string
+}
+
+export type ProjectAppRequestSummary = {
+  id: string
+  title: string
+  targetProjectId: string
+  status:
+    | 'pending'
+    | 'rejected'
+    | 'accepted'
+    | 'in_progress'
+    | 'in_review'
+    | 'blocked'
+    | 'completed'
+    | 'failed'
+    | 'handed_over'
+  references: Array<string>
+  updatedAt: string
 }
 
 export type FailingTestsSource = {
@@ -35274,6 +36283,15 @@ export type UiProofRouteInput = {
   mobileFakeData?: string
   mobileFakeDataIos?: string
   projectApp?: string
+  projectAppFixture?:
+    | {
+        path: string
+        states: Array<ProjectAppFixtureStateSummary>
+      }
+    | {
+        path?: string
+        problem: string
+      }
   platform?: 'android' | 'ios' | 'web' | 'unknown'
   changedPaths?: Array<string>
   scope?: {
@@ -35391,6 +36409,15 @@ export type ProofScopeInput = {
     framework?: string
     webRecipe?: string
     projectApp?: string
+    projectAppFixture?:
+      | {
+          path: string
+          states: Array<ProjectAppFixtureStateSummary>
+        }
+      | {
+          path?: string
+          problem: string
+        }
     serveProblem?: string
     designPlayground?: string
     fakeBackend?: string
@@ -35434,6 +36461,15 @@ export type ProofScopeReadOptions = {
     framework?: string
     webRecipe?: string
     projectApp?: string
+    projectAppFixture?:
+      | {
+          path: string
+          states: Array<ProjectAppFixtureStateSummary>
+        }
+      | {
+          path?: string
+          problem: string
+        }
     serveProblem?: string
     designPlayground?: string
     fakeBackend?: string
@@ -43989,6 +45025,126 @@ export type ServedLogFiling = {
   notFiled: Array<ServedLogNotFiled>
 }
 
+export type RunningServerRestart = {
+  command: string
+  folder: string
+  buildsFirst: boolean
+}
+
+export type RunningServer = {
+  root: string
+  roots: Array<string>
+  commands: Array<string>
+  entries: Array<string>
+  startedAt: number
+  restart: RunningServerRestart
+}
+
+export type ProcessGroupServerWatch = {
+  watcher: string
+  watchedPaths: Array<string>
+}
+
+export type RunningServerUse = {
+  kind: 'own' | 'package'
+  root: string
+  entries: Array<string>
+  watch?: {
+    watcher: string
+    watchedPaths: Array<string>
+  }
+}
+
+export type RunningServerLoad = {
+  builtAt?: number
+  stamp?: {
+    commit: string
+    at: string
+    published: Array<string>
+  }
+}
+
+export type RunningServerBuildFacts = {
+  builtAt?: number
+  stamp?: {
+    at: number
+    holdsCommit: boolean
+  }
+}
+
+export type RunningServerMerge = {
+  projectId: string
+  use: RunningServerUse
+  commit: string
+  baseRef?: string
+  branch?: string
+  onBranch: boolean
+  heldSince?: number
+  servedFromCheckout: boolean
+  startedAt: number
+  load?: {
+    builtAt?: number
+    stamp?: {
+      at: number
+      holdsCommit: boolean
+    }
+  }
+  current: RunningServerBuildFacts
+  uncommitted: number
+  buildCommand?: string
+  publishScript?: string
+  restart: RunningServerRestart
+}
+
+export type RunningServerStep =
+  | {
+      kind: 'bring-in'
+      words: string
+    }
+  | {
+      kind: 'build'
+      words: string
+    }
+  | {
+      kind: 'restart'
+      words: string
+    }
+
+export type RunningServerMergeVerdict =
+  | {
+      running: true
+    }
+  | {
+      running: false
+      steps: Array<RunningServerStep>
+    }
+
+export type ReadRunningServerMergeInput = {
+  server: RunningServer
+  projectId: string
+  use: RunningServerUse
+  load?: {
+    builtAt?: number
+    stamp?: {
+      commit: string
+      at: string
+      published: Array<string>
+    }
+  }
+  reread?: {
+    builtAt?: number
+    stamp?: {
+      commit: string
+      at: string
+      published: Array<string>
+    }
+  }
+  commit: string
+  onto?: string
+  baseRef?: string
+  appDir?: string
+}
+
 export type NetworkSpec =
   | {
       mode: 'none'
@@ -44993,6 +46149,17 @@ export type ProcessRunScopeMigration = {
   plansUpdated: number
 }
 
+export type ProcessRunFileStamp = {
+  ino: number
+  size: number
+  mtimeMs: number
+}
+
+export type StampedProcessRun = {
+  run: ProcessRun
+  stamp: ProcessRunFileStamp
+}
+
 export type ProjectStorageUsage = {
   designBytes: number
   evidenceBytes: number
@@ -45037,64 +46204,6 @@ export type AskDependencyInput = {
   knownProjectIds: Array<string>
 }
 
-export type AwaitedWorkDeliveryCommit = {
-  sha: string
-  inWaitingBranch?: boolean
-  onWaitingBase?: boolean
-  onUpstreamBase?: boolean
-  committedAt?: number
-}
-
-export type AwaitedWorkObservation = {
-  story?: {
-    status: Status
-    features: Array<{
-      id: string
-      status: Status
-      followUp?: 'code-review'
-    }>
-  }
-  featureRequest?: {
-    status:
-      | 'pending'
-      | 'rejected'
-      | 'accepted'
-      | 'in_progress'
-      | 'in_review'
-      | 'blocked'
-      | 'completed'
-      | 'failed'
-      | 'handed_over'
-    result?: {
-      summary: string
-      storyId?: string
-      featureIds?: Array<string>
-      reviewBranch?: string
-      mergeCommit?: string
-    }
-    deliveredBy?: {
-      ref: string
-      note?: string
-      at: string
-    }
-  }
-  run?: {
-    status: ProcessRunStatus
-    landed?: boolean
-  }
-  commit?: {
-    sha: string
-    inWaitingBranch?: boolean
-    onWaitingBase?: boolean
-    onUpstreamBase?: boolean
-    committedAt?: number
-  }
-  build?: {
-    requiredByWaitingProject: boolean
-    builtAt?: number
-  }
-}
-
 export type AwaitedWorkDeliveredBy = {
   projectId: string
   commit?: string
@@ -45104,12 +46213,14 @@ export type AwaitedWorkDeliveredBy = {
   runId?: string
   viaOwnBranch?: boolean
   built?: boolean
+  running?: boolean
 }
 
 export type AwaitedWorkNotDeliveredReason =
   | 'not-done'
   | 'not-merged'
   | 'not-built'
+  | 'not-running'
   | 'declined'
   | 'unknown'
 
@@ -45130,7 +46241,7 @@ export type AwaitedWorkCheckout = {
 }
 
 export type ObserveAwaitedWorkInput = {
-  waitingProjectId: string
+  waitingProjectId?: string
   work: AwaitedWork
   askedAt: string
 }
@@ -45289,6 +46400,12 @@ export type PlanChange = {
   minor: Array<string>
 }
 
+export type SettledFeatureQuestion = {
+  storyId: string
+  featureId: string
+  question: FeatureQuestion
+}
+
 export type ExternalRefsOwner = {
   storyId: string
   featureId?: string
@@ -45401,12 +46518,14 @@ export type FeatureLandingCandidate = {
   via: FeatureLandingVia
   runId?: string
   startedAt?: string
+  reopenedAt?: Array<string>
 }
 
 export type FeatureLandingFound = {
   candidate: FeatureLandingCandidate
   landing: FeatureLanding
   by: GitContainedBy
+  reachedAfter?: Array<string>
 }
 
 export type FeatureLandingMove = {
@@ -46973,6 +48092,9 @@ export type TestSessionPart = {
   url: string
   ref: string
   sha: string
+  fakeData?: string
+  fakeDataState?: string
+  warnings?: Array<string>
 }
 
 export type TestSessionHelperStatus = 'gathering' | 'stopped' | 'not-started'
@@ -47631,11 +48753,16 @@ export type UiFakeUnmatchedRequest = {
   state?: string
 }
 
+export type UiFakeBackendUnmatched = UiFakeUnmatchedRequest | ProjectAppFixtureUnmatched
+
 export type UiFakeBackendStateResult = {
   appId: string
   state?: string
   states: Array<string>
-  unmatched: Array<UiFakeUnmatchedRequest>
+  descriptions?: {
+    [key: string]: string
+  }
+  unmatched: Array<UiFakeBackendUnmatched>
 }
 
 export type UiServeRecipe = {
@@ -47697,7 +48824,16 @@ export type UiServedRoutesFakeBackend = {
   state?: string
 }
 
-export type UiServedFakeBackend = UiServedScriptFakeBackend | UiServedRoutesFakeBackend
+export type UiServedFixtureFakeBackend = {
+  fixture: string
+  sha256?: string
+  state?: string
+}
+
+export type UiServedFakeBackend =
+  | UiServedScriptFakeBackend
+  | UiServedRoutesFakeBackend
+  | UiServedFixtureFakeBackend
 
 export type UiBuildProvenance = {
   platform: 'web'
@@ -47711,7 +48847,7 @@ export type UiBuildProvenance = {
   tree?: string
   recipe: string
   origin: string
-  fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
+  fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend | UiServedFixtureFakeBackend
 }
 
 export type UiServeAppResult = {
@@ -47876,6 +49012,16 @@ export type UiProjectAppCaptureResult = {
   error?: string
 }
 
+export type UiProjectAppBinding = {
+  appDir: string
+  scope: string
+}
+
+export type UiServeProjectAppFixture = {
+  scope: string
+  from: ProjectAppFixtureSource
+}
+
 export type UiTreeSnapshot = {
   head: string
   commit: string
@@ -47949,7 +49095,7 @@ export type UiCaptureBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend | UiServedFixtureFakeBackend
   }
   playgroundScene?: string
   playgroundDir?: string
@@ -47989,7 +49135,7 @@ export type UiRecordingBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend | UiServedFixtureFakeBackend
   }
   playgroundDir?: string
   head?: {
@@ -48010,7 +49156,7 @@ export type UiRecordingBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend | UiServedFixtureFakeBackend
   }
   leftRecordedApp: boolean
 }
@@ -48122,6 +49268,11 @@ export type UiActionRequest = {
 export type UiActionDecision = {
   allowed: boolean
   reason?: string
+}
+
+export type UiServedAppUser = {
+  root: string
+  holders: Array<string>
 }
 
 export type UiRecordedExchange = {
@@ -48995,6 +50146,8 @@ export type NamedLandingRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -49105,6 +50258,7 @@ export type NamedLandingRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -49332,6 +50486,8 @@ export type CloseRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -49442,6 +50598,7 @@ export type CloseRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -49522,6 +50679,10 @@ export type ProcessDroppedChangeAcceptedRow = {
   }>
   summary: string
   text: string
+}
+
+export type ProcessReviewBookkeepingSettings = {
+  reviewBookkeepingPaths?: Array<string>
 }
 
 export type FeatureSplitRun = {
@@ -49610,6 +50771,8 @@ export type FeatureSplitRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -49720,6 +50883,7 @@ export type FeatureSplitRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -49788,6 +50952,8 @@ export type StartProcessGroupRunInput = {
   planHold?: {
     legs: Array<ProcessGroupPlanHoldLeg>
     rejections?: Array<ProcessGroupPlanRejection>
+    restorals?: Array<ProcessGroupPlanRestoral>
+    keptOut?: Array<ProcessGroupPlanKeptOutLeg>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
@@ -49985,6 +51151,7 @@ export type ProcessGroupPlanStanding = {
   outcome: ProcessGroupPlanOutcome
   approved: Array<string>
   rejected: Array<string>
+  holding: Array<string>
   waiting: Array<string>
 }
 
@@ -49997,6 +51164,120 @@ export type ProcessGroupLegRemoval = {
   legId: string
   reason: ProcessGroupLegRemovalReason
   because?: string
+}
+
+export type ProcessGroupFollowedRun = {
+  status: 'pending' | 'running' | 'parked' | 'succeeded' | 'failed' | 'cancelled'
+  plan: {
+    definitionId: string
+    definitionScope: ProcessScope
+    definitionVersion: number
+    name: string
+    steps: Array<ProcessPlanStep>
+    loops: Array<ProcessLoop>
+    frozenAt: number
+    amendments?: Array<ProcessPlanAmendment>
+    signOff?: 'automatic'
+    unreadWhenDone?: true
+    repoEffects?: 'none'
+    features?: Array<ProcessSubject>
+    inputs?: Array<ProcessInput>
+  }
+  integration?: {
+    mode?: 'merge' | 'squash' | 'pull-request'
+    status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
+    landing?: {
+      identity?: {
+        name: string
+        email: string
+        credentialId: string
+      }
+      message?: string
+      checkMerge?: boolean
+      credentialId?: string
+      pullRequest?: {
+        title: string
+        body: string
+      }
+    }
+    sha?: string
+    pushedSha?: string
+    onto?: string
+    landedBy?: {
+      commit: string
+      subject?: string
+      settledBy?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      byRunId?: string
+      pullRequestUrl?: string
+      named?: true
+    }
+    committedNothing?: true
+    pullRequestUrl?: string
+    compareUrl?: string
+    branch?: string
+    error?: string
+    conflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    moved?: true
+    broughtInSha?: string
+    checks?: {
+      status: MergeChecksStatus
+      summary: string
+      sha?: string
+      checks: Array<VerificationCheckResult>
+    }
+    regenerated?: Array<string>
+    generated?: Array<string>
+    broughtInRunIds?: Array<string>
+    keptWork?: Array<string>
+    checkoutMove?: {
+      kind: GitBranchMoveFailureKind
+      branch: string
+      worktreePath?: string
+      paths: Array<string>
+      blocking?: Array<GitBranchMoveBlockingPath>
+    }
+    calmRetried?: true
+    at: number
+  }
+}
+
+export type ProcessGroupOpenRunFollow = {
+  legId: string
+  openRunId: string
+  problem?: string
 }
 
 export type ProcessGroupReplannedLeg = unknown
@@ -50253,6 +51534,8 @@ export type ProofChangeRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -50363,6 +51646,7 @@ export type ProofChangeRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -50517,6 +51801,8 @@ export type RecheckRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -50627,6 +51913,7 @@ export type RecheckRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -50756,6 +52043,8 @@ export type FollowUpsRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -50866,6 +52155,7 @@ export type FollowUpsRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -50987,6 +52277,8 @@ export type ReviewGapRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -51097,6 +52389,7 @@ export type ReviewGapRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -51216,6 +52509,8 @@ export type ReviewLoopRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -51326,6 +52621,7 @@ export type ReviewLoopRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -51606,6 +52902,8 @@ export type SendToDeveloperRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -51716,6 +53014,7 @@ export type SendToDeveloperRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -51907,6 +53206,8 @@ export type HeldRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -52017,6 +53318,7 @@ export type HeldRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -52653,6 +53955,8 @@ export type ProcessNestedChecksReuse = {
 
 export type ProcessWaitingItemChoice = 'allow' | 'allow-site' | 'decline'
 
+export type ProcessStopAnswerStanding = 'open' | 'given' | 'moved-on'
+
 export type ProcessAnsweredStop = {
   parkedAt: number
   choice: string
@@ -53284,6 +54588,8 @@ export type ProcessRunChatState = {
           chatContextId: string
           topicId: string
           at: number
+          parkedAt?: number
+          note?: string
         }
         agentFailed?: true
         failureKind?:
@@ -53394,6 +54700,7 @@ export type ProcessRunChatState = {
         message: string
         at: number
       }
+      awaitedWorkOnBase?: true
       waitsOnCheckout?: {
         worktreePath: string
         branch: string
@@ -53537,6 +54844,8 @@ export type ProcessRunChatState = {
       park: ProcessPark
       at: number
     }
+    stopAnswers?: Array<ProcessStopAnswer>
+    settledStops?: Array<ProcessSettledStop>
     slotHeldAnswer?: {
       choice: ProcessResumeChoice
       note?: string
@@ -53732,11 +55041,16 @@ export type ProcessRunChatState = {
               runId: string
               detail: string
             }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
+            }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        linked?: true
         checked?: {
           state: 'waiting' | 'unknown'
           seen?: string
@@ -53777,6 +55091,10 @@ export type ProcessRunChatState = {
               key: string
               runId: string
               detail: string
+            }
+          | {
+              kind: 'story'
+              stories: Array<ProcessManagerStoryWait>
             }
           | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
@@ -55067,6 +56385,8 @@ export type ProcessRunSummary = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -55177,6 +56497,7 @@ export type ProcessRunSummary = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -55314,6 +56635,8 @@ export type ProcessRunSummary = {
     park: ProcessPark
     at: number
   }
+  stopAnswers?: Array<ProcessStopAnswer>
+  settledStops?: Array<ProcessSettledStop>
   slotHeldAnswer?: {
     choice: ProcessResumeChoice
     note?: string
@@ -55506,11 +56829,16 @@ export type ProcessRunSummary = {
             runId: string
             detail: string
           }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
+          }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      linked?: true
       checked?: {
         state: 'waiting' | 'unknown'
         seen?: string
@@ -55551,6 +56879,10 @@ export type ProcessRunSummary = {
             key: string
             runId: string
             detail: string
+          }
+        | {
+            kind: 'story'
+            stories: Array<ProcessManagerStoryWait>
           }
         | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
@@ -55871,6 +57203,34 @@ export type ProcessWaitingAnswer = {
   choice: ProcessResumeChoice | 'decline'
   note?: string
   files?: Array<string>
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  byHost?: {
+    because: string
+    recheck?: 'built-on'
+    calm?: true
+    fullAuto?: true
+  }
 }
 
 export type ProcessStepResult = {
@@ -56079,6 +57439,8 @@ export type ProcessStepResult = {
       chatContextId: string
       topicId: string
       at: number
+      parkedAt?: number
+      note?: string
     }
     agentFailed?: true
     failureKind?:
@@ -56391,6 +57753,8 @@ export type ProcessStepState = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -57124,11 +58488,6 @@ export type ProcessGroupPrerequisiteUse = {
   apiDescriptions: Array<string>
 }
 
-export type ProcessGroupServerWatch = {
-  watcher: string
-  watchedPaths: Array<string>
-}
-
 export type ProcessGroupServerCheckout = {
   watch?: {
     watcher: string
@@ -57470,6 +58829,8 @@ export type ParkChoicesRun = {
         chatContextId: string
         topicId: string
         at: number
+        parkedAt?: number
+        note?: string
       }
       agentFailed?: true
       failureKind?:
@@ -57580,6 +58941,7 @@ export type ParkChoicesRun = {
       message: string
       at: number
     }
+    awaitedWorkOnBase?: true
     waitsOnCheckout?: {
       worktreePath: string
       branch: string
@@ -65856,7 +67218,7 @@ export type ResumeProcessRunData = {
      */
     recovery?: string
     /**
-     * The stop this answers, as its `park.parkedAt`. An answer naming a stop the run is no longer at — already answered, or stopped again since — changes nothing and answers the run as it is. Omitted: whatever stop the run is at.
+     * The stop this answers, as its `park.parkedAt`. An answer naming a stop the run is no longer at — already answered, or stopped again since — is refused (409, code `stop-moved-on`), nothing done; the same answer sent again for the stop it settled answers the run as it is. Omitted: whatever stop the run is at.
      */
     parkedAt?: number
     /**
@@ -65900,6 +67262,72 @@ export type ResumeProcessRunErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -66894,6 +68322,10 @@ export type DelegateProcessRunAskData = {
          * The person’s brief for the agent the ask is handed to, in their words.
          */
         note?: string
+        /**
+         * The stop this hands on, as its `park.parkedAt`. Refused (409, code `stop-moved-on`) once the run is no longer at it, but for the same hand-over sent again. Omitted: whatever the run waits on.
+         */
+        parkedAt?: number
       }
     | unknown
   path: {
@@ -66923,6 +68355,72 @@ export type DelegateProcessRunAskErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -67900,7 +69398,7 @@ export type FinishProcessRunStepByHandData = {
      */
     note?: string
     /**
-     * The stop this answers, as its `park.parkedAt`. One the run already left changes nothing.
+     * The stop this answers, as its `park.parkedAt`. One the run already left is refused (409, code `stop-moved-on`), but for the same finish sent again.
      */
     parkedAt: number
     /**
@@ -67939,13 +69437,77 @@ export type FinishProcessRunStepByHandErrors = {
   /**
    * Default Response
    */
-  409: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
+  409:
+    | {
+        /**
+         * Why, in a sentence a person reads.
+         */
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
+      }
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
+      }
 }
 
 export type FinishProcessRunStepByHandError =
@@ -70430,11 +71992,16 @@ export type GetProcessGroupPlanResponses = {
       runId: string
       status: string
       standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
       removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
         message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
       }
       plan?: {
         storyId: string
@@ -70482,6 +72049,18 @@ export type GetProcessGroupPlanResponses = {
       at: number
       decidedBy?: 'person' | 'agent' | 'manager' | 'process'
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
     }>
     approvedToRun?: Array<string>
     planDismissedAt?: number
@@ -70503,6 +72082,12 @@ export type DecideProcessGroupPlanData = {
     note?: string
     legId?: string
     decidedVia?: string
+    /**
+     * The plan gates this decides: the `park.parkedAt` of each leg at its plan gate as the view showed it, by leg id — with `legId`, only that leg counts. Refused (409, code `stop-moved-on`), nothing done, once a plan is at another gate, left it for another reason, or is newly at one; the same decision sent again answers the view. Omitted: whatever plans wait.
+     */
+    stops?: {
+      [key: string]: number
+    }
     newProjects?: Array<ProcessGroupNewProjectPublishing>
   }
   path: {
@@ -70533,6 +72118,72 @@ export type DecideProcessGroupPlanErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
+  }
 }
 
 export type DecideProcessGroupPlanError =
@@ -70554,11 +72205,16 @@ export type DecideProcessGroupPlanResponses = {
       runId: string
       status: string
       standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
       removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
         message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
       }
       plan?: {
         storyId: string
@@ -70606,6 +72262,18 @@ export type DecideProcessGroupPlanResponses = {
       at: number
       decidedBy?: 'person' | 'agent' | 'manager' | 'process'
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
     }>
     approvedToRun?: Array<string>
     planDismissedAt?: number
@@ -70673,11 +72341,16 @@ export type ReplanProcessGroupPlanLegResponses = {
       runId: string
       status: string
       standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
       removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
         message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
       }
       plan?: {
         storyId: string
@@ -70725,6 +72398,18 @@ export type ReplanProcessGroupPlanLegResponses = {
       at: number
       decidedBy?: 'person' | 'agent' | 'manager' | 'process'
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
     }>
     approvedToRun?: Array<string>
     planDismissedAt?: number
@@ -70794,11 +72479,16 @@ export type RemoveProcessGroupPlanLegResponses = {
       runId: string
       status: string
       standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
       removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
         message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
       }
       plan?: {
         storyId: string
@@ -70846,6 +72536,18 @@ export type RemoveProcessGroupPlanLegResponses = {
       at: number
       decidedBy?: 'person' | 'agent' | 'manager' | 'process'
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
     }>
     approvedToRun?: Array<string>
     planDismissedAt?: number
@@ -70860,6 +72562,144 @@ export type RemoveProcessGroupPlanLegResponses = {
 
 export type RemoveProcessGroupPlanLegResponse =
   RemoveProcessGroupPlanLegResponses[keyof RemoveProcessGroupPlanLegResponses]
+
+export type RestoreProcessGroupPlanLegData = {
+  body: {
+    decidedVia?: string
+  }
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/restore'
+}
+
+export type RestoreProcessGroupPlanLegErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RestoreProcessGroupPlanLegError =
+  RestoreProcessGroupPlanLegErrors[keyof RestoreProcessGroupPlanLegErrors]
+
+export type RestoreProcessGroupPlanLegResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+        warnings?: Array<StoryPlanWarning>
+        built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
+      }
+      featureChanges?: Array<{
+        featureId: string
+        title: string
+        mark: 'new' | 'changed'
+        fields: Array<{
+          field: StoryPlanFeatureField
+          before?: unknown
+          after: unknown
+        }>
+      }>
+      implementationRunId?: string
+    }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
+    ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
+    }>
+    approvedToRun?: Array<string>
+    planDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
+  }
+}
+
+export type RestoreProcessGroupPlanLegResponse =
+  RestoreProcessGroupPlanLegResponses[keyof RestoreProcessGroupPlanLegResponses]
 
 export type RunApprovedProcessGroupPlanLegsData = {
   body: {
@@ -70914,11 +72754,16 @@ export type RunApprovedProcessGroupPlanLegsResponses = {
       runId: string
       status: string
       standing: 'approved' | 'rejected' | 'waiting'
+      holdsGroup?: true
       removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
         message: string
+        /**
+         * When it stopped there. Another once its plan comes back to its gate. Sent back as `stops[legId]` with a decision on the plans at their gate.
+         */
+        parkedAt: number
       }
       plan?: {
         storyId: string
@@ -70966,6 +72811,18 @@ export type RunApprovedProcessGroupPlanLegsResponses = {
       at: number
       decidedBy?: 'person' | 'agent' | 'manager' | 'process'
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+      restorable?: true
+      restoresWith?: Array<string>
+    }>
+    keptOutLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      reason: ProcessGroupPlanKeptOutReason
+      openRunId?: string
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      replannable?: true
     }>
     approvedToRun?: Array<string>
     planDismissedAt?: number
@@ -71269,6 +73126,10 @@ export type GetProcessGroupSignOffResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -71573,6 +73434,12 @@ export type SignOffProcessGroupRunData = {
     note?: string
     requestedProof?: Array<ProofKind>
     /**
+     * The sign-offs this decides: each held repo’s `parkedAt` as the view showed it, by leg id. Refused (409, code `stop-moved-on`), nothing done, once any repo is held at another, is no longer held, or is newly held — with `request-changes`, only the repo named counts; the same decision sent again answers the view. Omitted: whatever the group waits on.
+     */
+    stops?: {
+      [key: string]: number
+    }
+    /**
      * The app the person decided on, recorded on the decision.
      */
     decidedVia: 'web' | 'desktop' | 'mobile'
@@ -71604,6 +73471,72 @@ export type SignOffProcessGroupRunErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -71863,6 +73796,10 @@ export type SignOffProcessGroupRunResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -72452,6 +74389,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -74030,6 +75971,10 @@ export type RetryProcessGroupPullRequestsResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -74621,6 +76566,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -76293,6 +78242,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -76885,6 +78838,10 @@ export type ResolveProcessGroupLegBaseResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -77772,6 +79729,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
       title: string
       status: ProcessGroupLegStatus
       runId?: string
+      /**
+       * While its run is held at its sign-off: when it stopped there. Another once the repo comes back from rework, whatever its files. Sent back as `stops[legId]` with the decision.
+       */
+      parkedAt?: number
       branch?: string
       baseRef?: string
       /**
@@ -81819,6 +83780,226 @@ export type SetOverseerManagerDefaultsResponses = {
 export type SetOverseerManagerDefaultsResponse =
   SetOverseerManagerDefaultsResponses[keyof SetOverseerManagerDefaultsResponses]
 
+export type GetProjectReviewBookkeepingData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/review-bookkeeping'
+}
+
+export type GetProjectReviewBookkeepingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProjectReviewBookkeepingError =
+  GetProjectReviewBookkeepingErrors[keyof GetProjectReviewBookkeepingErrors]
+
+export type GetProjectReviewBookkeepingResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessReviewBookkeepingSettings
+}
+
+export type GetProjectReviewBookkeepingResponse =
+  GetProjectReviewBookkeepingResponses[keyof GetProjectReviewBookkeepingResponses]
+
+export type SetProjectReviewBookkeepingData = {
+  body: ProcessReviewBookkeepingSettings
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/review-bookkeeping'
+}
+
+export type SetProjectReviewBookkeepingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetProjectReviewBookkeepingError =
+  SetProjectReviewBookkeepingErrors[keyof SetProjectReviewBookkeepingErrors]
+
+export type SetProjectReviewBookkeepingResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessReviewBookkeepingSettings
+}
+
+export type SetProjectReviewBookkeepingResponse =
+  SetProjectReviewBookkeepingResponses[keyof SetProjectReviewBookkeepingResponses]
+
+export type GetGroupReviewBookkeepingData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/review-bookkeeping'
+}
+
+export type GetGroupReviewBookkeepingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetGroupReviewBookkeepingError =
+  GetGroupReviewBookkeepingErrors[keyof GetGroupReviewBookkeepingErrors]
+
+export type GetGroupReviewBookkeepingResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessReviewBookkeepingSettings
+}
+
+export type GetGroupReviewBookkeepingResponse =
+  GetGroupReviewBookkeepingResponses[keyof GetGroupReviewBookkeepingResponses]
+
+export type SetGroupReviewBookkeepingData = {
+  body: ProcessReviewBookkeepingSettings
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/review-bookkeeping'
+}
+
+export type SetGroupReviewBookkeepingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetGroupReviewBookkeepingError =
+  SetGroupReviewBookkeepingErrors[keyof SetGroupReviewBookkeepingErrors]
+
+export type SetGroupReviewBookkeepingResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessReviewBookkeepingSettings
+}
+
+export type SetGroupReviewBookkeepingResponse =
+  SetGroupReviewBookkeepingResponses[keyof SetGroupReviewBookkeepingResponses]
+
 export type GetProjectScopeMemoryData = {
   body?: never
   path: {
@@ -82735,6 +84916,23 @@ export type GetProcessRunTestSessionResponses = {
      * Why none can be started.
      */
     reason?: string
+    /**
+     * Set when what a person opens is an Overseer App — before the first start, while it starts and after a failed one too.
+     */
+    appBuild?: {
+      /**
+       * The fixture it is, or would be, served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` when its project declares none.
+       */
+      fakeData?: string
+      /**
+       * The state that fixture is, or starts, in; absent: its base.
+       */
+      fakeDataState?: string
+      /**
+       * Why the fixture it declares would refuse a start.
+       */
+      problem?: string
+    }
     session?: {
       key: string
       runId: string
@@ -82849,6 +85047,23 @@ export type StartProcessRunTestSessionResponses = {
      * Why none can be started.
      */
     reason?: string
+    /**
+     * Set when what a person opens is an Overseer App — before the first start, while it starts and after a failed one too.
+     */
+    appBuild?: {
+      /**
+       * The fixture it is, or would be, served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` when its project declares none.
+       */
+      fakeData?: string
+      /**
+       * The state that fixture is, or starts, in; absent: its base.
+       */
+      fakeDataState?: string
+      /**
+       * Why the fixture it declares would refuse a start.
+       */
+      problem?: string
+    }
     session?: {
       key: string
       runId: string
@@ -82918,6 +85133,23 @@ export type StopProcessRunTestSessionResponses = {
      * Why none can be started.
      */
     reason?: string
+    /**
+     * Set when what a person opens is an Overseer App — before the first start, while it starts and after a failed one too.
+     */
+    appBuild?: {
+      /**
+       * The fixture it is, or would be, served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` when its project declares none.
+       */
+      fakeData?: string
+      /**
+       * The state that fixture is, or starts, in; absent: its base.
+       */
+      fakeDataState?: string
+      /**
+       * Why the fixture it declares would refuse a start.
+       */
+      problem?: string
+    }
     session?: {
       key: string
       runId: string
@@ -82999,6 +85231,23 @@ export type AddProcessRunTestSessionProofResponses = {
      * Why none can be started.
      */
     reason?: string
+    /**
+     * Set when what a person opens is an Overseer App — before the first start, while it starts and after a failed one too.
+     */
+    appBuild?: {
+      /**
+       * The fixture it is, or would be, served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` when its project declares none.
+       */
+      fakeData?: string
+      /**
+       * The state that fixture is, or starts, in; absent: its base.
+       */
+      fakeDataState?: string
+      /**
+       * Why the fixture it declares would refuse a start.
+       */
+      problem?: string
+    }
     session?: {
       key: string
       runId: string
@@ -101152,6 +103401,16 @@ export type DeleteProjectDataErrors = {
   /**
    * Default Response
    */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   404: {
     error: string
     code?: string
@@ -101290,6 +103549,16 @@ export type PutProjectDataErrors = {
   /**
    * Default Response
    */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   404: {
     error: string
     code?: string
@@ -101340,7 +103609,27 @@ export type CountProjectDataErrors = {
   /**
    * Default Response
    */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
     error: string
     code?: string
     requestId?: string

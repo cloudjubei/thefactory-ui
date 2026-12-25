@@ -38,8 +38,13 @@ const leg = (legId: string, projectId: string, status: string, park?: object) =>
   plan: plan(`${projectId}-story`),
 })
 
-const AT_GATE = { reason: 'gate', stepId: 'plan-gate', message: 'Decide' }
-const APPLY_FAILED = { reason: 'step-failed', stepId: 'apply-plan', message: 'Could not apply' }
+const AT_GATE = { parkedAt: 7, reason: 'gate', stepId: 'plan-gate', message: 'Decide' }
+const APPLY_FAILED = {
+  parkedAt: 7,
+  reason: 'step-failed',
+  stepId: 'apply-plan',
+  message: 'Could not apply',
+}
 
 const view = (legs: object[]): GroupPlanView =>
   ({ groupRunId: 'g1', groupId: 'factory', title: 'Dark mode', legs }) as GroupPlanView
@@ -181,8 +186,8 @@ describe('groupPlanLegRows', () => {
     const rows = groupPlanLegRows(held, {}, { action: 'replan', legId: 'a' })
     expect(rows.map((r) => [r.standing, r.standingLabel, r.actions.map((a) => a.action)])).toEqual([
       ['rejected', 'Rejected', ['replan', 'remove']],
-      ['approved', 'Approved', []],
-      ['waiting', undefined, ['reject']],
+      ['approved', 'Approved', ['remove']],
+      ['waiting', undefined, ['reject', 'remove']],
     ])
     expect(rows[0]?.actions[0]).toMatchObject({ pending: true, disabled: true })
     expect(rows[2]?.actions[0]).toMatchObject({ pending: false, disabled: true })
@@ -222,6 +227,23 @@ describe('groupPlanMovedBy', () => {
   it('is moved by its own group run or any story’s planning run', () => {
     expect(groupPlanMovedBy(planned, 'g1', { groupRunId: 'g1' })).toBe(true)
     expect(groupPlanMovedBy(planned, 'g1', { runId: 'run-b' })).toBe(true)
+  })
+
+  it('is moved by the run a story it does not plan follows', () => {
+    const kept = {
+      ...view([leg('a', 'web', 'parked', AT_GATE)]),
+      keptOutLegs: [
+        {
+          legId: 'k',
+          projectId: 'api',
+          storyId: 's',
+          title: 'K',
+          reason: 'open-run' as const,
+          openRunId: 'open-k',
+        },
+      ],
+    }
+    expect(groupPlanMovedBy(kept, 'g1', { runId: 'open-k' })).toBe(true)
   })
 
   it('is not moved by another run, another group, or nothing', () => {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { ApiProvider, AuthProvider } from 'thefactory-ui/headless'
 import ToneBadge from '../../src/native/compound/chips/ToneBadge'
@@ -39,7 +39,6 @@ function Phone({ children }: { children: ReactNode }) {
 /** Native peer of the web scene's feature-start card: the finding with its chips, the manager's line, its pick and the other answer. */
 function FeatureStart() {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string>()
   return (
     <Phone>
       <RunNeedsYouCard
@@ -57,7 +56,7 @@ function FeatureStart() {
           {FEATURE_START_RUN.park?.message}
         </Text>
         <ManagerLine view={FEATURE_START_MANAGER} />
-        <ParkAnswers view={featureStartAnswers(selected)} onSelect={setSelected} onSend={noop} />
+        <ParkAnswers view={featureStartAnswers()} onSend={noop} onAddNote={noop} />
       </RunNeedsYouCard>
     </Phone>
   )

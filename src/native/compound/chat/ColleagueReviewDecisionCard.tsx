@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import type { ProcessRun } from 'thefactory-tools/types'
 import { processRunParkChoices } from 'thefactory-tools/utils'
+import { useStopDraft } from '../../../headless/contexts/StopDraftsContext'
 import { useChatActions } from '../../../headless/contexts/ChatActionsContext'
 import { useColleagueReview } from '../../../headless/hooks/useColleagueReview'
 import {
@@ -108,6 +109,10 @@ export default function ColleagueReviewDecisionCard({
   const [note, setNote] = useState('')
   const [noting, setNoting] = useState(startNoting)
   const [confirming, setConfirming] = useState<Confirming | undefined>(startConfirming)
+  useStopDraft({
+    open: noting || confirming !== undefined || text !== draft,
+    words: [text === draft ? '' : text, note].filter(Boolean).join('\n\n'),
+  })
   const editsText = actions.some((a) => a.editsText)
   const keep = actions.find((a) => a.noteRequired)
   const held = choosing !== undefined

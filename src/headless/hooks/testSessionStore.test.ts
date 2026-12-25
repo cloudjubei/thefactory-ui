@@ -173,6 +173,15 @@ describe('TestSessionStore', () => {
     expect(store.getState().view?.session?.status).toBe('stopped')
   })
 
+  it('keeps what the view says of the App a person opens when a change is pushed', async () => {
+    const store = new TestSessionStore('r1')
+    const appBuild = { fakeData: 'app-fixture:none' }
+    api.readTestSession.mockResolvedValueOnce(view({ appBuild }))
+    await store.refresh()
+    store.onUpdate({ key: 'g1', session: session({ status: 'starting' }) })
+    expect(store.getState().view).toMatchObject({ appBuild, session: { status: 'starting' } })
+  })
+
   it('takes no pushed change before it has read the session', () => {
     const store = new TestSessionStore('r1')
     store.onUpdate({ key: 'g1', session: session() })

@@ -113,7 +113,12 @@ export const FAKE_NEW_PROJECT_FAILED_GROUP_RUN: ProcessGroupRun = {
   },
 }
 
-const AT_GATE = { reason: 'gate', stepId: 'plan-gate', message: 'Approve the plan to start.' }
+const AT_GATE = {
+  parkedAt: 7,
+  reason: 'gate',
+  stepId: 'plan-gate',
+  message: 'Approve the plan to start.',
+}
 
 const planned = (legId: string, features: Array<[string, string]>) => ({
   storyId: `story-${legId}`,

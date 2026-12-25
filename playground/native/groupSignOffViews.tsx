@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import {
+  FilesProvider,
   fillManagedRecordingBlock,
   groupRecordingLoomText,
   groupSignOffScreen,
+  PARK_NOTE_COPY,
   signOffOutputChips,
   signOffSectionKey,
   type GroupSignOffData,
@@ -16,6 +18,8 @@ import type { ChatAttachmentFile } from '../../src/headless/api'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
 import type { GroupRecordingControls } from '../../src/native/compound/process/signoff/GroupRecordingPanel'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
+import { ClickEach } from '../scenes/clickOnce'
+import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
 /**
@@ -244,21 +248,29 @@ function Frame({
   state = held(),
   controls,
   draft,
+  onDecide,
 }: {
   view: GroupSignOffData
   state?: GroupSignOffState
   controls?: GroupRecordingControls
   draft?: string
+  onDecide?: (choice: 'approve' | 'reject' | 'request-changes') => void
 }) {
   const { theme } = useNativeTheme()
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.surface.base }}
+      contentContainerStyle={{ paddingBottom: 24 }}
+    >
       <View style={{ width: 390, maxWidth: '100%', padding: 12, gap: 12 }}>
         <GroupSignOff
           screen={groupSignOffScreen(view, state, nameOf)}
           outputs={signOffOutputChips(view, state, nameOf)}
           outputActions={actions}
-          onDecide={async () => false}
+          onDecide={async ({ choice }) => {
+            onDecide?.(choice)
+            return false
+          }}
           onRetry={async () => false}
           onBringInPushed={async () => false}
           onResolveBase={async () => false}
@@ -266,6 +278,7 @@ function Frame({
           renderEvidence={(repoRow) => (
             <Text style={{ fontSize: 13, color: theme.text.secondary }}>{repoRow.storyTitle}</Text>
           )}
+          {...(state.acting ? { acting: state.acting } : {})}
           {...(controls ? { recording: controls } : {})}
           {...(draft
             ? {
@@ -458,6 +471,20 @@ function ExtrasPhone({ reportOnly }: { reportOnly: boolean }) {
   )
 }
 
+/** Request changes pressed, then sent: the note stays while it is on its way. */
+function RequestSent() {
+  const [acting, setActing] = useState<GroupSignOffState['acting']>()
+  return (
+    <OnFixtures>
+      <FilesProvider>
+        <ClickEach labels={['Request changes', PARK_NOTE_COPY.submitLabel]}>
+          <Frame view={base()} state={held({ acting })} onDecide={(choice) => setActing(choice)} />
+        </ClickEach>
+      </FilesProvider>
+    </OnFixtures>
+  )
+}
+
 function Board({ stateId }: { stateId: string }) {
   if (stateId === 'complete-two-tickets') {
     return (
@@ -468,6 +495,10 @@ function Board({ stateId }: { stateId: string }) {
         })}
       />
     )
+  }
+  if (stateId === 'request-changes-sent') return <RequestSent />
+  if (stateId === 'deciding') {
+    return <Frame view={base()} state={held({ acting: 'approve' })} />
   }
   if (stateId === 'base-conflict') return <Frame view={baseStanding(CONFLICTS)} />
   if (stateId === 'base-bringing-in') {

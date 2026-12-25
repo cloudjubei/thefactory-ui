@@ -11,6 +11,7 @@ import { ProjectCheckHostConsentSettingsPanel } from '../../src/native/compound/
 import { WaitingCard } from '../../src/native/compound/process/ProcessPipeline'
 import { HOST_CHECK_CONSENT_WAITING_VIEW } from '../scenes/hostCheckConsentFixtures'
 import type { NativeView } from './views'
+import { waitingNoteReach } from '../scenes/waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -46,6 +47,7 @@ export const HOST_CHECK_CONSENT_VIEWS: NativeView[] = [
                     <View style={{ width: 390, maxWidth: '100%' }}>
                       <WaitingCard
                         view={HOST_CHECK_CONSENT_WAITING_VIEW}
+                        noteReach={waitingNoteReach(HOST_CHECK_CONSENT_WAITING_VIEW)}
                         managerLine={undefined}
                         onChoose={noop}
                         onChangeProof={noop}

@@ -65,7 +65,7 @@ function GateFrame({ children, width }: { children: ReactNode; width?: number })
   )
 }
 
-const answers = <ParkAnswers view={ANSWERS} onSelect={noop} onSend={noop} />
+const answers = <ParkAnswers view={ANSWERS} onSend={noop} />
 
 export const PLAN_GATE_SCENES: Scene[] = [
   {

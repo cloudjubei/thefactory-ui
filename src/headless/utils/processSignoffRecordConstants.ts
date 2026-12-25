@@ -31,6 +31,16 @@ export const PROCESS_SIGNOFF_DECISION_VIEW: Record<
   defer: { label: 'Left for later', tone: 'empty' },
 }
 
+/** An answer whose words no attempt of the gate keeps, named for what came of it: none of them decided the gate. */
+export const PROCESS_SIGNOFF_STOP_ANSWER_VIEW: Partial<
+  Record<ProcessResumeChoice, { label: string; tone: ProcessStatusTone }>
+> = {
+  approve: { label: 'Approval put off', tone: 'empty' },
+  'update-base': { label: 'Base not brought in', tone: 'empty' },
+  retry: { label: 'Request sent', tone: 'empty' },
+  continue: { label: 'Request taken back', tone: 'empty' },
+}
+
 /** Where a person decided, as a decision's record says it. */
 export const PROCESS_SIGNOFF_DECIDED_VIA_TEXT: Record<ProcessPersonDecisionVia, string> = {
   web: 'on web',

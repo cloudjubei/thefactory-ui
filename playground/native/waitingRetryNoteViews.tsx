@@ -11,6 +11,7 @@ import { WaitingCard } from '../../src/native/compound/process/ProcessPipeline'
 import { RETRY_DEFINITIONS_NEWER } from '../scenes/retryDefinitionsFixtures'
 import { WAITING_RETRY_PICK, WAITING_RETRY_VIEW } from '../scenes/waitingRetryNoteFixtures'
 import type { NativeView } from './views'
+import { waitingNoteReach } from '../scenes/waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -35,10 +36,11 @@ export const WAITING_RETRY_NOTE_VIEWS: NativeView[] = [
                 <View style={{ width: 390, maxWidth: '100%' }}>
                   <WaitingCard
                     view={WAITING_RETRY_VIEW}
+                    noteReach={waitingNoteReach(WAITING_RETRY_VIEW)}
                     managerLine={undefined}
                     retry={{
                       definitions: RETRY_DEFINITIONS_NEWER,
-                      pick: WAITING_RETRY_PICK,
+                      pickOf: () => WAITING_RETRY_PICK,
                       onPick: noop,
                     }}
                     {...(address.get('state') === 'note' ? { noteForStart: 'retry' as const } : {})}

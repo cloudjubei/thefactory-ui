@@ -1,7 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { processRunParkChoices } from 'thefactory-tools/utils'
-import { isResumeParkChoice, parkNoteCopy, processParkAnswersView } from 'thefactory-ui/headless'
+import {
+  isResumeParkChoice,
+  parkNoteCopy,
+  processAnswerNoteReach,
+  processParkAnswersView,
+} from 'thefactory-ui/headless'
 import ParkAnswers from '../../src/native/compound/process/ParkAnswers'
 import ParkNoteComposer from '../../src/native/compound/process/ParkNoteComposer'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
@@ -21,15 +26,19 @@ function Phone({ children }: { children: ReactNode }) {
 
 function ReadyAnswerOverCap() {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string>()
   const choices = processRunParkChoices(RAISE_RUN).filter(isResumeParkChoice)
-  const answers = processParkAnswersView(choices, OVER_CAP_MANAGER, selected)
+  const answers = processParkAnswersView(
+    choices,
+    OVER_CAP_MANAGER,
+    {},
+    processAnswerNoteReach(RAISE_RUN),
+  )
   return (
     <Phone>
       <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
         {RAISE_RUN.park?.message}
       </Text>
-      <ParkAnswers view={answers} busy={false} onSelect={setSelected} onSend={noop} />
+      <ParkAnswers view={answers} busy={false} onSend={noop} onAddNote={noop} />
     </Phone>
   )
 }

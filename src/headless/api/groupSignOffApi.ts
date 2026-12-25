@@ -66,11 +66,15 @@ export async function deliverGroupReviewHandoff(
 
 export async function decideGroupSignOff(
   groupRunId: string,
-  { requestedProof, ...decision }: GroupSignOffDecisionBody,
+  { requestedProof, stops, ...decision }: GroupSignOffDecisionBody,
 ): Promise<GroupSignOffData> {
   const { data } = await signOffProcessGroupRun({
     path: { groupRunId },
-    body: { ...decision, ...(requestedProof ? { requestedProof: [...requestedProof] } : {}) },
+    body: {
+      ...decision,
+      stops: { ...stops },
+      ...(requestedProof ? { requestedProof: [...requestedProof] } : {}),
+    },
     throwOnError: true,
   })
   return signOffData(data)

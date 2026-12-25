@@ -175,7 +175,6 @@ function GroupRunDialog() {
 function Watch({ run, noteOpen }: { run: ProcessRun; noteOpen: boolean }) {
   const offered = processRunParkChoices(run).filter(isResumeParkChoice)
   const view = liveCheckWatchView(run, offered)
-  const [selected, setSelected] = useState<string>()
   const [noteFor, setNoteFor] = useState<ProcessResumeChoice | undefined>(
     noteOpen ? 'send-to-developer' : undefined,
   )
@@ -194,8 +193,7 @@ function Watch({ run, noteOpen }: { run: ProcessRun; noteOpen: boolean }) {
             />
           ) : (
             <ParkAnswers
-              view={processParkAnswersView(offered, undefined, selected)}
-              onSelect={setSelected}
+              view={processParkAnswersView(offered, undefined)}
               onSend={(answer, note) => {
                 if (!note && choiceTakesNote(answer.choice)) {
                   setNoteFor(answer.choice as ProcessResumeChoice)

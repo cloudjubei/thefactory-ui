@@ -39,7 +39,6 @@ function Phone({ children }: { children: ReactNode }) {
 
 function OneRun() {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string>()
   const [answerScope, setAnswerScope] = useState<RunCauseAnswerScope>('all')
   return (
     <Phone>
@@ -59,7 +58,7 @@ function OneRun() {
           {CAUSE_LEAD_RUN.park?.message}
         </Text>
         <ManagerLine view={CAUSE_LEAD_MANAGER} />
-        <ParkAnswers view={causeLeadAnswers(selected)} onSelect={setSelected} onSend={noop} />
+        <ParkAnswers view={causeLeadAnswers()} onSend={noop} />
       </RunNeedsYouCard>
     </Phone>
   )

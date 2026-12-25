@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 
 import {
@@ -14,6 +13,8 @@ import {
   type ProcessProofChangeOffer,
   type ProofChangeDraft,
   type ProofChangeKeptLook,
+  STOP_FORM,
+  useStopForm,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -45,7 +46,11 @@ export default function ProofChangeComposer({
   keptLook = 'reason',
 }: ProofChangeComposerProps) {
   const { theme, status } = useNativeTheme()
-  const [draft, setDraft] = useState<ProofChangeDraft>(() => proofChangeDraftStart(offer))
+  const [draft, setDraft] = useStopForm<ProofChangeDraft>(
+    STOP_FORM.proofChange,
+    (back) => back ?? proofChangeDraftStart(offer),
+    ({ note }) => note,
+  )
   const view = proofChangeView(offer, draft)
   const kinds =
     keptLook === 'hidden' ? view.kinds.filter((kind) => kind.kept === undefined) : view.kinds

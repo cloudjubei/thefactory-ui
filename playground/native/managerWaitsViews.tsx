@@ -22,6 +22,11 @@ const STATE_CASES: Readonly<
   sandbox: { which: 'sandbox' },
   'check-line': { which: 'check-line' },
   branch: { which: 'branch' },
+  story: { which: 'story' },
+  'story-not-merged': { which: 'story-not-merged' },
+  'story-not-started': { which: 'story-not-started' },
+  'story-not-running': { which: 'story-not-running' },
+  'story-unread': { which: 'story', reading: 'unread' },
   unread: { which: 'sandbox', reading: 'unread' },
   'two-days': { which: 'load', age: 'two-days' },
 }
@@ -39,7 +44,14 @@ function Waiting({
   const view = managerWaitView(which, reading, age)
   const run = managerWaitRun(which, reading)
   return (
-    <View style={{ width: 390, maxWidth: '100%', paddingBottom: 12 }}>
+    <View
+      style={{
+        width: 390,
+        maxWidth: '100%',
+        paddingBottom: 12,
+        backgroundColor: theme.surface.base,
+      }}
+    >
       <View
         style={{
           flexDirection: 'row',

@@ -2,12 +2,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  STOP_DRAFT_COPY,
   STORY_PLAN_REJECT_CONFIRM,
   STORY_PLAN_REVIEW_COPY,
   STORY_PLAN_REVIEW_STAGES,
   STORY_PLAN_REVIEW_TARGET_ATTR,
   storyPlanDecisions,
   storyPlanReviewButtons,
+  type StoryPlanReview,
 } from '../../../../headless'
 import {
   STORY_PLAN_REVIEW_READING,
@@ -112,6 +114,25 @@ describe('StoryPlanStrip — the plan waits', () => {
     expect(decide).toHaveBeenCalledWith('approve')
     fireEvent.click(screen.getByRole('button', { name: 'Request changes' }))
     expect(setNoteOpen).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps a note for an earlier plan in view until it is put away, and closes what was asked of it', () => {
+    const setNote = vi.fn()
+    const strip = (over: Partial<StoryPlanReview>) => (
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, { setNote, ...over })}
+        onOpenRun={vi.fn()}
+      />
+    )
+    const { rerender } = render(strip({ stop: 'first' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(screen.queryByText(STORY_PLAN_REJECT_CONFIRM.question)).not.toBeNull()
+    rerender(strip({ stop: 'second', noteUnsent: true, note: 'Smaller steps.' }))
+    expect(screen.queryByText(STORY_PLAN_REJECT_CONFIRM.question)).toBeNull()
+    expect(document.body.textContent).toContain(STOP_DRAFT_COPY.changed)
+    expect(document.body.textContent).toContain('Smaller steps.')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(setNote).toHaveBeenCalledWith('')
   })
 
   it('asks before rejecting, and can keep the plan', () => {

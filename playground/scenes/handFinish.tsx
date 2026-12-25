@@ -1,3 +1,4 @@
+import { PROCESS_TURN_LIMIT_RAISE_LABEL } from 'thefactory-tools/constants'
 import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ProcessResumeChoice } from 'thefactory-tools/types'
@@ -102,7 +103,9 @@ function RaiseSent({ press }: { press: boolean }) {
   const [answer, setAnswer] = useState<unknown>(undefined)
   return frame(
     <>
-      <ClickEach labels={press ? [PARK_ANSWERS_COPY.send] : undefined}>
+      <ClickEach
+        labels={press ? [PROCESS_TURN_LIMIT_RAISE_LABEL, PARK_ANSWERS_COPY.send] : undefined}
+      >
         <Stop
           run={RAISE_RUN}
           manager={RAISE_MANAGER}
@@ -218,20 +221,20 @@ export const HAND_FINISH_SCENES: Scene[] = [
     component: 'ParkBlock · ParkAnswers · RetryChoiceOptions',
     group: 'Process',
     description:
-      'At a turn-limit stop the manager’s ready answer that raises the limit names the turns it raises to. It is the stop’s raise, not trying again on the same limit: the turn control under it starts on the manager’s number, and sending it sends that limit with the retry.',
+      'At a turn-limit stop the manager’s ready answer that raises the limit names the turns it raises to. It is the stop’s raise, not trying again on the same limit: the turn control beside it starts on the manager’s number, and sending it sends that limit with the retry.',
     states: [
       {
         id: 'picked',
         title: 'The manager’s pick',
         description:
-          '“Raise the limit and try again” leads, with its note, and the turn control under it starts on the manager’s 250.',
+          '“Raise the limit and try again” is first, its note a press away, and the turn control beside it starts on the manager’s 250. The stop’s own raise stays under it, marked “Without the note”.',
         render: () => <RaiseSent press={false} />,
       },
       {
         id: 'sent',
         title: 'Sent',
         description:
-          'Send pressed: under the card, what it handed on — retry, its note, and the 250-turn limit.',
+          'Opened, then Send pressed: under the card, what it handed on — retry, its note, and the 250-turn limit.',
         render: () => <RaiseSent press />,
       },
     ],

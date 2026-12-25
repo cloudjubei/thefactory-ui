@@ -1686,6 +1686,10 @@ export {
   type GroupPlanActionsProps,
 } from './compound/process/GroupPlanActions'
 export {
+  default as GroupPlanKeptOutLegs,
+  type GroupPlanKeptOutLegsProps,
+} from './compound/process/GroupPlanKeptOutLegs'
+export {
   default as GroupPlanRemovedLegs,
   type GroupPlanRemovedLegsProps,
 } from './compound/process/GroupPlanRemovedLegs'
