@@ -1,0 +1,239 @@
+import type { GoalLoopAnswer, GoalLoopView, GoalLoopWait, ProcessRun } from 'thefactory-tools/types'
+import type { GitDiffSummary } from '../headless/api/generated/types.gen'
+import type { FakeRouteRequest } from './fakeBackendTypes'
+import {
+  FAKE_GOAL_LOOP_EVENT,
+  FAKE_GOAL_LOOP_REFUSED as REFUSED,
+  FAKE_GOAL_LOOP_SCENES,
+  FAKE_GOAL_LOOP_START_SCENE,
+  FAKE_GOAL_LOOP_TEXT as TEXT,
+  FAKE_GOAL_ROUND_USD,
+} from './fixtures/goalLoopConstants'
+import {
+  fakeFreshGoalLoop,
+  fakeGoalLoopDiffOf,
+  fakeGoalLoopScene,
+  fakeGoalLoopWithRound,
+  fakeGoalRoundRun,
+  isFakeGoalLoopScene,
+  type FakeGoalLoopSceneId,
+} from './fixtures/goalLoops'
+import { FAKE_GROUPS, FAKE_PROJECT_ID, FAKE_PROJECTS } from './fixtures/projects'
+
+type Refuse = FakeRouteRequest['refuse']
+
+/** What the fake's goal loops reach: its clock, its socket, and the scene it starts in. */
+export interface FakeGoalLoopsOptions {
+  scene?: string
+  now?: () => number
+  emit?: (event: string, data: unknown) => void
+}
+
+type SignOffBody = { choice?: string; note?: string; commit?: string }
+
+/**
+ * The fake's one goal loop, on the project the clients open first: it stands in
+ * one of the scenes, and every action of the person moves it on as the real
+ * driver would, minus the hours of work between. Each change goes out over the
+ * socket. Any other project has no goal yet. One per route table, so each fake
+ * server starts from its scene.
+ */
+export class FakeGoalLoops {
+  private readonly _now: () => number
+  private readonly _emit: (event: string, data: unknown) => void
+  private _scene: FakeGoalLoopSceneId
+  private _answer: GoalLoopAnswer
+  /** What the loop waited for when it was stopped: it waits for it again once started again. */
+  private _stoppedAt: { state: GoalLoopView['state']; waits: GoalLoopView['waits'] } | undefined
+  private _started = 0
+
+  constructor({
+    scene = FAKE_GOAL_LOOP_START_SCENE,
+    now = Date.now,
+    emit = () => {},
+  }: FakeGoalLoopsOptions = {}) {
+    if (!isFakeGoalLoopScene(scene)) throw new Error(REFUSED.noScene(scene, FAKE_GOAL_LOOP_SCENES))
+    this._now = now
+    this._emit = emit
+    this._scene = scene
+    this._answer = fakeGoalLoopScene(scene, { now: now() })
+  }
+
+  /** The scene shown last, and every one there is. */
+  scenes(): { scene: FakeGoalLoopSceneId; scenes: readonly FakeGoalLoopSceneId[] } {
+    return { scene: this._scene, scenes: FAKE_GOAL_LOOP_SCENES }
+  }
+
+  /** Put the loop into a scene, as it is when that scene begins now. */
+  show(scene: unknown, refuse: Refuse): GoalLoopAnswer {
+    if (!isFakeGoalLoopScene(scene)) {
+      return refuse(404, REFUSED.noScene(String(scene), FAKE_GOAL_LOOP_SCENES))
+    }
+    this._scene = scene
+    this._stoppedAt = undefined
+    return this._write(fakeGoalLoopScene(scene, { now: this._now() }))
+  }
+
+  read(projectId: string, refuse: Refuse): GoalLoopAnswer {
+    if (projectId === FAKE_PROJECT_ID) return this._answer
+    if (FAKE_GROUPS.some((group) => group.id === projectId)) return refuse(400, REFUSED.group)
+    if (!FAKE_PROJECTS.some((project) => project.id === projectId)) {
+      return refuse(404, REFUSED.noProject(projectId))
+    }
+    return { projectId, goals: [] }
+  }
+
+  start(body: { goalId?: string; spendCapUsd?: number }, refuse: Refuse): GoalLoopAnswer {
+    const goal = this._answer.goals.find((held) => held.id === body.goalId)
+    if (!goal) return refuse(404, REFUSED.goalMissing)
+    const { loop } = this._answer
+    if (loop && !this._isOver(loop)) return refuse(409, REFUSED.live(loop.name))
+    const budgetUsd = body.spendCapUsd ?? 0
+    if (budgetUsd < FAKE_GOAL_ROUND_USD) return refuse(400, REFUSED.budget(FAKE_GOAL_ROUND_USD))
+    this._stoppedAt = undefined
+    const fresh = fakeFreshGoalLoop(
+      this._answer.projectId,
+      `fake-loop-started-${++this._started}`,
+      goal,
+      { now: this._now(), budgetUsd },
+    )
+    return this._put(this._nextRound(fresh))
+  }
+
+  stop(loopId: string, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    if (this._isOver(loop)) return refuse(409, REFUSED.alreadyEnded)
+    this._stoppedAt = { state: loop.state, waits: loop.waits }
+    const { live: _live, waits: _waits, ...rest } = loop
+    return this._put({
+      ...rest,
+      state: 'stopped',
+      line: TEXT.endedStopped,
+      rounds: loop.rounds.map((round) =>
+        round.result
+          ? round
+          : { ...round, result: 'dropped', why: TEXT.stopped, endedAt: this._now() },
+      ),
+    })
+  }
+
+  revive(loopId: string, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    if (loop.state !== 'stopped' && loop.state !== 'ended') return refuse(409, REFUSED.notStopped)
+    const before = this._stoppedAt
+    this._stoppedAt = undefined
+    if (before?.waits && before.waits.kind !== 'host-fault') {
+      return this._put({
+        ...loop,
+        state: before.state,
+        line: before.waits.text,
+        waits: before.waits,
+      })
+    }
+    return this._put(this._nextRound(loop))
+  }
+
+  goOn(loopId: string, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    const { waits } = loop
+    if (waits?.kind === 'host-fault') {
+      const open = loop.rounds.filter((round) => !round.result)
+      const rounds = loop.rounds.filter((round) => round.result)
+      const spent = open.reduce((sum, round) => sum + round.costUsd, 0)
+      return this._put(
+        fakeGoalLoopWithRound(
+          { ...loop, rounds, spentUsd: loop.spentUsd - spent },
+          open[0]?.batch ?? this._nextBatch(loop),
+          { step: 'Measure', detail: TEXT.allTests, since: this._now(), costUsd: spent },
+        ),
+      )
+    }
+    if (waits?.kind !== 'not-confirmed') return refuse(409, REFUSED.nothingToGoOnFrom)
+    return this._put(this._nextRound(this._without(loop, this._why(waits))))
+  }
+
+  /** Raise the budget; a loop that waited for it goes on with its next round. */
+  raise(loopId: string, byUsd: number | undefined, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    if (!byUsd || !(byUsd > 0)) return refuse(400, REFUSED.raise)
+    const raised = { ...loop, budgetUsd: loop.budgetUsd + byUsd }
+    return this._put(loop.waits?.kind === 'budget' ? this._nextRound(raised) : raised)
+  }
+
+  signOff(loopId: string, body: SignOffBody, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    const pack = loop.waits?.signOff
+    if (!pack) return refuse(409, REFUSED.notAtSignOff)
+    if (body.commit !== pack.confirmation.commit) return refuse(409, REFUSED.otherCommit)
+    if (body.choice === 'reject') {
+      return this._put(this._nextRound(this._without(loop, TEXT.rejected)))
+    }
+    if (pack.after > loop.target) return this._put(this._nextRound(loop))
+    const { waits: _waits, ...rest } = loop
+    return this._put({ ...rest, state: 'reached', line: TEXT.endedTarget })
+  }
+
+  look(loopId: string, refuse: Refuse): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    if (loop.now === undefined) return this._answer
+    return this._put({ ...loop, look: { at: this._now(), value: loop.now } })
+  }
+
+  /** The change between two commits of the loop; none when they are not its own. */
+  diff(refs: { baseRef: string; headRef: string }): GitDiffSummary | undefined {
+    return fakeGoalLoopDiffOf(this._answer.loop, refs)
+  }
+
+  /** The process run of the round at work. */
+  run(): ProcessRun | undefined {
+    return this._answer.loop && fakeGoalRoundRun(this._answer.loop)
+  }
+
+  private _isOver({ state }: GoalLoopView): boolean {
+    return state === 'reached' || state === 'stopped' || state === 'ended'
+  }
+
+  private _loop(loopId: string, refuse: Refuse): GoalLoopView {
+    const { loop } = this._answer
+    return loop?.id === loopId ? loop : refuse(404, REFUSED.loopMissing)
+  }
+
+  private _nextBatch(loop: GoalLoopView): number {
+    return Math.max(0, ...loop.rounds.map((round) => round.batch)) + 1
+  }
+
+  private _nextRound(loop: GoalLoopView): GoalLoopView {
+    return fakeGoalLoopWithRound(loop, this._nextBatch(loop), {
+      step: 'Build',
+      detail: TEXT.attempt(1),
+      since: this._now(),
+      costUsd: 0,
+    })
+  }
+
+  private _why({ text }: GoalLoopWait): string {
+    const said = TEXT.waitNotConfirmed('')
+    return TEXT.notConfirmed(text.startsWith(said) ? text.slice(said.length) : text)
+  }
+
+  /** The loop with its newest batch taken off again, back at the number it began with. */
+  private _without(loop: GoalLoopView, why: string): GoalLoopView {
+    const batch = this._nextBatch(loop) - 1
+    const off = loop.rounds.filter((r) => r.batch === batch && r.result === 'kept')
+    return {
+      ...loop,
+      now: off[0]?.before ?? loop.now,
+      rounds: loop.rounds.map((r) => (off.includes(r) ? { ...r, result: 'dropped', why } : r)),
+    }
+  }
+
+  private _put(loop: GoalLoopView): GoalLoopAnswer {
+    return this._write({ ...this._answer, loop })
+  }
+
+  private _write(answer: GoalLoopAnswer): GoalLoopAnswer {
+    this._answer = answer
+    this._emit(FAKE_GOAL_LOOP_EVENT, answer)
+    return answer
+  }
+}

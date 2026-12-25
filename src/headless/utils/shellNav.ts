@@ -10,6 +10,7 @@ import { projectIsUiApp } from 'thefactory-tools/utils'
 /** Icon identifiers — each consumer maps these to its own icon component. */
 export type NavIconKey =
   | 'home'
+  | 'loop'
   | 'search'
   | 'files'
   | 'design'
@@ -31,6 +32,7 @@ export type NavIconKey =
 /** Per-project shell surface keys. Map to URL segments `/projects/:id/{key}`. */
 export type ShellTabKey =
   | 'stories'
+  | 'loop'
   | 'deployment'
   | 'search'
   | 'files'
@@ -63,6 +65,7 @@ export type ShellTabDef = {
 export const SHELL_TAB_DEFS: readonly ShellTabDef[] = [
   { key: 'app', label: 'App', icon: 'app' },
   { key: 'stories', label: 'Home', icon: 'home' },
+  { key: 'loop', label: 'Loop', icon: 'loop' },
   { key: 'deployment', label: 'Deployment', icon: 'deployment' },
   { key: 'search', label: 'Search', icon: 'search' },
   { key: 'files', label: 'Files', icon: 'files' },

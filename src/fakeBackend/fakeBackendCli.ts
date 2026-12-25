@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { FAKE_BACKEND_TOKEN_PREFIX } from './fakeBackendConstants'
+import { FAKE_BACKEND_TOKEN_PREFIX, FAKE_GOAL_LOOP_SCENE_ENV } from './fakeBackendConstants'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FakeBackendServer } from './FakeBackendServer'
@@ -20,7 +20,9 @@ export async function startFakeBackendCli(
   const server = new FakeBackendServer({
     token,
     port,
-    routes: fakeBackendRoutes(socket),
+    routes: fakeBackendRoutes(socket, {
+      goalLoopScene: env[FAKE_GOAL_LOOP_SCENE_ENV] || undefined,
+    }),
     socket,
     log,
   })

@@ -1,0 +1,544 @@
+import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
+import type {
+  GoalLoopAnswer,
+  GoalLoopView,
+  GoalLostTest,
+  GoalRoundView,
+  GoalSummary,
+} from 'thefactory-tools/types'
+import {
+  goalAgo,
+  goalBudget,
+  goalCost,
+  goalDay,
+  goalDuration,
+  goalNumber,
+  goalSpent,
+  goalStamp,
+} from './goalLoopFormat'
+import { goalLoopChart } from './goalLoopChart'
+import {
+  GOAL_LOOP_BUDGET_STEPS,
+  GOAL_LOOP_COPY,
+  GOAL_LOOP_ROUNDS_SHOWN,
+  GOAL_LOOP_TONES,
+  GOAL_ROUND_MEASURE_STEP,
+  GOAL_ROUND_RESULTS,
+  GOAL_TEST_ID_SEPARATOR,
+} from './goalLoopViewConstants'
+import type {
+  GoalLoopBanner,
+  GoalLoopDashboard,
+  GoalLoopDiffRef,
+  GoalLoopDiffState,
+  GoalLoopLook,
+  GoalLoopNavState,
+  GoalLoopSinceView,
+  GoalLoopStartView,
+  GoalLoopTile,
+  GoalLoopToneKey,
+  GoalRoundEvidence,
+  GoalRoundPanel,
+  GoalRoundResult,
+  GoalRoundRows,
+  GoalSignOffPanel,
+  GoalTestLine,
+} from './goalLoopViewTypes'
+import { processRunModelChip } from './runModel'
+
+const COPY = GOAL_LOOP_COPY
+const RESULTS: readonly GoalRoundResult[] = ['kept', 'dropped', 'void']
+
+/** A round that has ended. */
+type EndedRound = GoalRoundView & { result: GoalRoundResult }
+
+const isEnded = (round: GoalRoundView): round is EndedRound => round.result !== undefined
+
+/** When a round ended; one whose end was not recorded counts as ended where it began. */
+const endOf = (round: GoalRoundView): number => round.endedAt ?? round.startedAt
+
+/** The rounds that have ended, oldest first. Pure. */
+export function goalEndedRounds(loop: Pick<GoalLoopView, 'rounds'>): EndedRound[] {
+  return loop.rounds.filter(isEnded).sort((a, b) => a.n - b.n)
+}
+
+const keptOf = (rounds: readonly EndedRound[]): EndedRound[] =>
+  rounds.filter((round) => round.result === 'kept')
+
+const roundLine = (round: GoalRoundView): string => COPY.rounds.line(round.n, round.why)
+
+/** What a loop's pill says. Pure. */
+export function goalLoopToneKey(loop: Pick<GoalLoopView, 'state' | 'waits'>): GoalLoopToneKey {
+  return loop.state === 'needs' && loop.waits?.kind === 'host-fault' ? 'fault' : loop.state
+}
+
+const isOver = (loop: Pick<GoalLoopView, 'state'>): boolean =>
+  loop.state === 'stopped' || loop.state === 'ended'
+
+/** Whether a loop can be stopped: until it has ended, one that waits included. Pure. */
+export function goalLoopCanStop(loop: Pick<GoalLoopView, 'state'>): boolean {
+  return !isOver(loop) && loop.state !== 'reached'
+}
+
+/** What stands behind the fixed words of a wait: the reason alone, without its full stop. */
+function reasonOf(text: string, words: (why: string) => string): string {
+  const [before = ''] = words('\n').split('\n')
+  const why = text.startsWith(before) ? text.slice(before.length) : text
+  return why.trim()
+}
+
+const withStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
+const withoutStop = (text: string): string => text.replace(/\.$/, '')
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** What stopped it, twice: a round that could not be measured, or something before that. */
+function faultTitle(loop: GoalLoopView): string {
+  const last = [...loop.rounds].sort((a, b) => b.n - a.n)[0]
+  const measuring = last?.steps.some(
+    (step) =>
+      step.name === GOAL_ROUND_MEASURE_STEP && (step.state === 'bad' || step.state === 'now'),
+  )
+  return measuring ? COPY.banner.notMeasured : COPY.banner.couldNotRun
+}
+
+function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
+  const { banner } = COPY
+  const goOn = [{ kind: 'go-on' as const, label: banner.goOn }]
+  if (loop.state === 'reached') {
+    return {
+      kind: 'reached',
+      tone: 'done',
+      title: banner.reached(goalNumber(loop.now)),
+      body: banner.reachedBody,
+      actions: [{ kind: 'new-loop', label: banner.newLoop }],
+    }
+  }
+  if (loop.state === 'budget') {
+    return {
+      kind: 'budget',
+      tone: 'working',
+      title: banner.budget,
+      body: banner.budgetBody(goalCost(loop.spentUsd), goalBudget(loop.budgetUsd)),
+      actions: GOAL_LOOP_BUDGET_STEPS.map((byUsd) => ({
+        kind: 'budget' as const,
+        label: banner.add(goalBudget(byUsd)),
+        byUsd,
+      })),
+    }
+  }
+  if (loop.state !== 'needs' || !loop.waits) return undefined
+  if (loop.waits.kind === 'host-fault') {
+    const why = reasonOf(loop.waits.text, GOAL_LOOP_TEXT.wait.hostFault)
+    return {
+      kind: 'fault',
+      tone: 'stuck',
+      title: faultTitle(loop),
+      body: banner.faultBody(withStop(capital(why))),
+      actions: goOn,
+    }
+  }
+  if (loop.waits.kind === 'not-confirmed') {
+    const why = reasonOf(loop.waits.text, GOAL_LOOP_TEXT.wait.notConfirmed)
+    return {
+      kind: 'moved',
+      tone: 'on_hold',
+      title: banner.moved,
+      body: banner.movedBody(withoutStop(why)),
+      actions: goOn,
+    }
+  }
+  return undefined
+}
+
+function sinceOf(
+  loop: GoalLoopView,
+  look: GoalLoopLook | undefined,
+  now: number,
+): GoalLoopSinceView | undefined {
+  if (!look) return undefined
+  const fresh = goalEndedRounds(loop).filter((round) => endOf(round) > look.at)
+  const costUsd = fresh.reduce((sum, round) => sum + round.costUsd, 0) + (loop.live?.costUsd ?? 0)
+  return {
+    title: COPY.look.title,
+    ago: goalAgo(now, look.at),
+    number: COPY.look.number(goalNumber(look.value), goalNumber(loop.now)),
+    measure: loop.measure.toLowerCase(),
+    rounds: COPY.look.rounds(fresh.length),
+    results: RESULTS.map((result) => ({
+      result,
+      count: fresh.filter((round) => round.result === result).length,
+    }))
+      .filter(({ count }) => count > 0)
+      .map(({ result, count }) => `${count} ${GOAL_ROUND_RESULTS[result].label.toLowerCase()}`)
+      .join(', '),
+    costUsd,
+    cost: goalCost(costUsd),
+    name: loop.name,
+    lines: fresh.map(({ n, result, tried }) => ({ n, result, tried })),
+  }
+}
+
+/** How far the loop is from where it began to its target, 0 to 1. */
+function shareDone(loop: GoalLoopView): number {
+  if (loop.start === undefined || loop.now === undefined) return 0
+  if (loop.now <= loop.target) return 1
+  return Math.max(0, (loop.start - loop.now) / (loop.start - loop.target))
+}
+
+function tilesOf(loop: GoalLoopView): GoalLoopTile[] {
+  const { tiles } = COPY
+  const ended = goalEndedRounds(loop)
+  const kept = keptOf(ended)
+  const since = [...ended].reverse().findIndex((round) => round.result === 'kept')
+  const toGo =
+    loop.now === undefined
+      ? tiles.notRead
+      : loop.now <= loop.target
+        ? tiles.there
+        : tiles.toGo(goalNumber(loop.now - loop.target))
+  return [
+    {
+      key: 'measure',
+      label: loop.measure,
+      value: goalNumber(loop.now),
+      sub: loop.start === undefined ? tiles.notRead : tiles.from(goalNumber(loop.start)),
+    },
+    {
+      key: 'target',
+      label: tiles.target,
+      value: goalNumber(loop.target),
+      sub: toGo,
+      bar: shareDone(loop),
+    },
+    {
+      key: 'rounds',
+      label: tiles.rounds,
+      value: goalNumber(ended.length),
+      sub: kept.length === 0 ? tiles.noneKept : tiles.kept(kept.length, since),
+    },
+    {
+      key: 'budget',
+      label: tiles.budget,
+      value: goalSpent(loop.spentUsd),
+      sub: tiles.of(goalBudget(loop.budgetUsd)),
+      bar: loop.budgetUsd > 0 ? Math.min(1, loop.spentUsd / loop.budgetUsd) : 1,
+      ...(loop.state === 'budget' ? { spent: true as const } : {}),
+    },
+  ]
+}
+
+function quietOf(loop: GoalLoopView): string {
+  if (loop.state === 'working') {
+    return goalEndedRounds(loop).length === 0 ? COPY.now.before : COPY.now.between
+  }
+  if (loop.state === 'needs' && loop.waits?.kind === 'sign-off') return COPY.now.afterSignOff
+  return loop.state === 'ended' && loop.line ? loop.line : COPY.now.notRunning
+}
+
+/** The page of a loop: everything but its rounds' list and the panels. Pure. */
+export function goalLoopDashboard(
+  loop: GoalLoopView,
+  {
+    now,
+    look,
+    stopAsked = false,
+  }: { now: number; look?: GoalLoopLook | undefined; stopAsked?: boolean },
+): GoalLoopDashboard {
+  const banner = bannerOf(loop)
+  const since = sinceOf(loop, look, now)
+  const { signOff } = loop.waits ?? {}
+  const canStop = goalLoopCanStop(loop)
+  const { live } = loop
+  return {
+    id: loop.id,
+    header: {
+      name: loop.name,
+      tone: GOAL_LOOP_TONES[goalLoopToneKey(loop)],
+      kind: COPY.mainLoop,
+      since: COPY.since(goalDay(loop.startedAt)),
+      agent: processRunModelChip(loop.agent),
+      canStop,
+      canStartAgain: isOver(loop),
+      ...(stopAsked && canStop ? { stopAsk: live ? COPY.stop.askWithRound : COPY.stop.ask } : {}),
+    },
+    ...(banner ? { banner } : {}),
+    ...(since ? { since } : {}),
+    tiles: tilesOf(loop),
+    chart: {
+      title: loop.measure,
+      meta: COPY.chart.lowerIsBetter,
+      data: goalLoopChart(loop, { now, look }),
+    },
+    ...(signOff
+      ? {
+          needs: {
+            title: COPY.needs.signOff(signOff.rounds.length),
+            line: COPY.needs.line(loop.name, goalNumber(signOff.before), goalNumber(signOff.after)),
+          },
+        }
+      : {}),
+    ...(live
+      ? {
+          live: {
+            title: COPY.roundName(live.round),
+            tried: live.tried ?? '',
+            step: COPY.now.at(live.step, live.detail),
+            duration: goalDuration(now - live.since),
+            costUsd: live.costUsd,
+            cost: goalCost(live.costUsd),
+            runId: live.runId,
+          },
+        }
+      : { quiet: quietOf(loop) }),
+    goal: {
+      about: loop.about,
+      rows: [
+        { label: COPY.goal.measure, values: [COPY.goal.measureLine(loop.measure)] },
+        { label: COPY.goal.target, values: [goalNumber(loop.target)] },
+        { label: COPY.goal.budget, values: [goalBudget(loop.budgetUsd)] },
+        { label: COPY.goal.limits, values: loop.limits },
+      ],
+      fixed: COPY.goal.fixed,
+    },
+  }
+}
+
+/** The rounds' list, newest first, with the last look between the rounds it parts. Pure. */
+export function goalRoundRows(
+  loop: GoalLoopView,
+  {
+    now,
+    look,
+    only,
+    all,
+  }: { now: number; look?: GoalLoopLook | undefined; only: 'all' | 'kept'; all: boolean },
+): GoalRoundRows {
+  const ended = goalEndedRounds(loop)
+  const kept = keptOf(ended)
+  const listed = (only === 'kept' ? kept : ended).slice().reverse()
+  const shown = all ? listed : listed.slice(0, GOAL_LOOP_ROUNDS_SHOWN)
+  const firstSeen = look ? shown.findIndex((round) => endOf(round) <= look.at) : -1
+  return {
+    meta: COPY.rounds.done(ended.length, kept.length),
+    rows: shown.map((round, at) => ({
+      n: round.n,
+      result: round.result,
+      resultLabel: GOAL_ROUND_RESULTS[round.result].label,
+      tried: round.tried,
+      line: roundLine(round),
+      when: goalAgo(now, endOf(round)),
+      duration: goalDuration(endOf(round) - round.startedAt),
+      costUsd: round.costUsd,
+      cost: goalCost(round.costUsd),
+      lookAbove: at > 0 && at === firstSeen,
+    })),
+    ...(listed.length > GOAL_LOOP_ROUNDS_SHOWN
+      ? { more: all ? COPY.rounds.showFewer : COPY.rounds.showAll(listed.length) }
+      : {}),
+    ...(look && firstSeen > 0 ? { lookLine: COPY.look.line(goalAgo(now, look.at)) } : {}),
+  }
+}
+
+/** A test's name and file, out of its id. Pure. */
+export function goalTestLine(id: string, now?: GoalLostTest['now']): GoalTestLine {
+  const at = id.indexOf(GOAL_TEST_ID_SEPARATOR)
+  return {
+    id,
+    ...(at < 0
+      ? { name: id }
+      : { name: id.slice(at + GOAL_TEST_ID_SEPARATOR.length), file: id.slice(0, at) }),
+    ...(now && now !== 'failed' ? { note: now } : {}),
+  }
+}
+
+const testsOf = (
+  title: (count: number) => string,
+  tests: GoalTestLine[],
+): { title: string; tests: GoalTestLine[] } | undefined =>
+  tests.length > 0 ? { title: title(tests.length), tests } : undefined
+
+function evidenceOf(round: GoalRoundView): GoalRoundEvidence {
+  const base = { n: round.n, tried: round.tried, line: roundLine(round) }
+  if (round.after === undefined) return base
+  const lines = round.shownFirst.map((item) => item.text)
+  const repaired = testsOf(
+    COPY.round.repaired,
+    round.repaired.map((id) => goalTestLine(id)),
+  )
+  const lost = testsOf(
+    COPY.round.broken,
+    round.lost.map((test) => goalTestLine(test.id, test.now)),
+  )
+  return {
+    ...base,
+    first: { title: lines.length > 0 ? COPY.round.lookFirst : COPY.round.nothingFirst, lines },
+    ...(repaired ? { repaired } : {}),
+    ...(lost ? { lost } : {}),
+    ...(round.review ? { review: { title: COPY.round.reviewer, text: round.review.text } } : {}),
+    ...(round.commit ? { diff: { from: round.from, commit: round.commit } } : {}),
+  }
+}
+
+/**
+ * Whether a kept round is in the project already. A loop's answer does not say
+ * so of a round: a batch after it, a reached target and an empty budget each
+ * mean that its own batch was signed off.
+ */
+function isSignedOff(loop: GoalLoopView, round: GoalRoundView): boolean {
+  if (loop.state === 'reached' || loop.state === 'budget') return true
+  return loop.rounds.some((other) => other.batch > round.batch)
+}
+
+/** One ended round, opened. Absent for one that is not there or still at work. Pure. */
+export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | undefined {
+  const ended = goalEndedRounds(loop)
+  const at = ended.findIndex((round) => round.n === n)
+  const round = ended[at]
+  if (!round) return undefined
+  const view = GOAL_ROUND_RESULTS[round.result]
+  const { round: words } = COPY
+  const earlier = ended[at - 1]
+  const later = ended[at + 1]
+  return {
+    kind: 'round',
+    ...evidenceOf(round),
+    title: COPY.roundName(round.n),
+    result: round.result,
+    resultLabel: view.label,
+    tone: view.tone,
+    meta: `${loop.name} · ${goalStamp(endOf(round))}`,
+    measure: loop.measure,
+    number:
+      round.after === undefined
+        ? words.notMeasured
+        : COPY.look.number(goalNumber(round.before), goalNumber(round.after)),
+    why: round.why,
+    steps: round.steps.map(({ name, state }) => ({
+      name,
+      state,
+      label:
+        state === 'off'
+          ? `${name} · ${words.notReached}`
+          : state === 'bad'
+            ? `${name} · ${words.failed}`
+            : name,
+    })),
+    duration: goalDuration(endOf(round) - round.startedAt),
+    costUsd: round.costUsd,
+    cost: goalCost(round.costUsd),
+    note:
+      round.result !== 'kept'
+        ? words.takenOff
+        : isSignedOff(loop, round)
+          ? words.signedOff
+          : words.keptOnly,
+    ...(earlier ? { earlier: earlier.n } : {}),
+    ...(later ? { later: later.n } : {}),
+  }
+}
+
+/** Two changes are one when both ends are. Pure. */
+export function goalLoopDiffKey({ from, commit }: GoalLoopDiffRef): string {
+  return `${from}..${commit}`
+}
+
+/** The sign-off that waits, opened. Absent when none does. Pure. */
+export function goalSignOffPanel(loop: GoalLoopView): GoalSignOffPanel | undefined {
+  const { waits } = loop
+  const pack = waits?.signOff
+  if (!waits || !pack) return undefined
+  const { signOff } = COPY
+  const roundOf = (n: number) => loop.rounds.find((round) => round.n === n)
+  const kept = pack.rounds.flatMap((n) => roundOf(n) ?? [])
+  const notKept = pack.dropped.flatMap((n) => roundOf(n) ?? [])
+  const first = pack.shownFirst.map((item) => {
+    const round = kept.find((r) =>
+      r.shownFirst.some((own) => own.text === item.text && own.path === item.path),
+    )
+    return { text: item.text, ...(round ? { round: round.n } : {}) }
+  })
+  const whole = { from: pack.confirmation.devSha, commit: pack.confirmation.commit }
+  const rounds = kept.map((round) => {
+    const things = round.shownFirst.length
+    const line = roundLine(round)
+    return {
+      ...evidenceOf(round),
+      rowLine: things > 0 ? `${line} · ${signOff.lookAt(things)}` : line,
+    }
+  })
+  const unstable = testsOf(
+    signOff.unstable,
+    pack.unstable.map((id) => goalTestLine(id)),
+  )
+  const ignored = testsOf(
+    signOff.ignored,
+    pack.ignored.map((id) => goalTestLine(id)),
+  )
+  const expected = GOAL_LOOP_TEXT.wait.signOff(pack.batch)
+  return {
+    kind: 'sign-off',
+    title: signOff.title(kept.length),
+    name: loop.name,
+    headline: signOff.headline(
+      goalNumber(pack.before),
+      goalNumber(pack.after),
+      loop.measure.toLowerCase(),
+    ),
+    ...(waits.text && waits.text !== expected ? { notice: waits.text } : {}),
+    checks: [
+      signOff.measuredAgain(goalNumber(pack.after)),
+      signOff.nothingBroken,
+      signOff.onlyAllowed,
+      ...pack.confirmation.checks.filter((check) => check.passed).map((check) => check.label),
+    ],
+    ...(first.length > 0 ? { first: { title: COPY.round.lookFirst, lines: first } } : {}),
+    rounds,
+    whole: { title: signOff.whole, diff: whole },
+    ...(pack.confirmation.compared
+      ? { compared: { title: signOff.compared, text: pack.confirmation.compared } }
+      : {}),
+    ...(unstable ? { unstable } : {}),
+    ...(notKept.length > 0
+      ? {
+          notKept: {
+            title: signOff.notKept(notKept.length),
+            lines: notKept.map((round) => signOff.notKeptLine(round.tried, round.why)),
+          },
+        }
+      : {}),
+    ...(ignored ? { ignored } : {}),
+    limits: pack.limits,
+    commit: pack.confirmation.commit,
+    diffs: [...rounds.flatMap((round) => round.diff ?? []), whole],
+  }
+}
+
+/** Whether everything a sign-off is decided on has been read: Approve is off until then. Pure. */
+export function goalSignOffReady(
+  panel: Pick<GoalSignOffPanel, 'diffs'>,
+  diffs: Readonly<Record<string, GoalLoopDiffState>>,
+): boolean {
+  return panel.diffs.every((ref) => diffs[goalLoopDiffKey(ref)]?.state === 'read')
+}
+
+/** The goals a start offers; the first one is chosen until the person picks. Pure. */
+export function goalLoopStartView(
+  goals: readonly GoalSummary[],
+  { chosen, busy }: { chosen?: string | undefined; busy: boolean },
+): GoalLoopStartView {
+  const pick = goals.some((goal) => goal.id === chosen) ? chosen : goals[0]?.id
+  return { goals: goals.map((goal) => ({ ...goal, chosen: goal.id === pick })), busy }
+}
+
+/** A typed budget as dollars: digits only, above 0. Pure. */
+export function goalBudgetOf(text: string): number | undefined {
+  const digits = text.replace(/\D/g, '')
+  const usd = Number(digits)
+  return digits !== '' && usd > 0 ? usd : undefined
+}
+
+/** What the Loop tab's nav row shows of a project's loop. Pure. */
+export function goalLoopNavState(answer: GoalLoopAnswer | undefined): GoalLoopNavState {
+  const state = answer?.loop?.state
+  return state === 'needs' || state === 'working' ? state : undefined
+}

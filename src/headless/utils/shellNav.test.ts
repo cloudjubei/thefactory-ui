@@ -28,6 +28,7 @@ describe('SHELL_TAB_DEFS', () => {
     expect(SHELL_TAB_DEFS.map((t) => t.key)).toEqual([
       'app',
       'stories',
+      'loop',
       'deployment',
       'search',
       'files',
@@ -60,7 +61,16 @@ describe('SHELL_TAB_DEFS', () => {
     expect(isShellTabKey('design')).toBe(true)
   })
 
-  it('puts Search right after Home, with its own icon, on every project', () => {
+  it('puts Loop directly after Home, with its own icon, on every project and in no group', () => {
+    const at = SHELL_TAB_DEFS.findIndex((t) => t.key === 'stories')
+    expect(SHELL_TAB_DEFS[at + 1]).toEqual({ key: 'loop', label: 'Loop', icon: 'loop' })
+    expect(isShellTabKey('loop')).toBe(true)
+    expect(projectShowsShellTab('loop', { isUiApp: false, hasApp: false })).toBe(true)
+    expect(isGroupTabKey('loop')).toBe(false)
+    expect(projectTabToGroupTab('loop')).toBe('home')
+  })
+
+  it('puts Search among the project’s tabs, with its own icon, on every project', () => {
     expect(SHELL_TAB_DEFS.find((t) => t.key === 'search')).toEqual({
       key: 'search',
       label: 'Search',

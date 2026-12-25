@@ -1,4 +1,6 @@
 import { DEPLOYMENT_NEEDS_YOU_TITLE } from './deploymentConstants'
+import { GOAL_LOOP_COPY } from './goalLoopViewConstants'
+import type { GoalLoopNavState } from './goalLoopViewTypes'
 import type { BadgeCounts } from '../hooks/useBadgeCountsCore'
 import { formatBadgeCount } from './badgeAggregation'
 import { REVIEW_OFFER_TEXT, REVIEW_OFFERS_CHANNEL } from './colleagueReviewSourceConstants'
@@ -159,9 +161,15 @@ export function scopeRowIndicator(state: BadgeState, inFlightRequests = 0): NavR
 export function shellTabIndicator(
   tab: ShellTabKey,
   counts: BadgeCounts,
-  { viewing, deploymentsWaiting = 0 }: { viewing: boolean; deploymentsWaiting?: number },
+  {
+    viewing,
+    deploymentsWaiting = 0,
+    goalLoop,
+  }: { viewing: boolean; deploymentsWaiting?: number; goalLoop?: GoalLoopNavState },
 ): NavRowIndicator {
   switch (tab) {
+    case 'loop':
+      return loopTabIndicator(goalLoop)
     case 'deployment':
       return deploymentTabIndicator(deploymentsWaiting)
     case 'chat':
@@ -232,6 +240,16 @@ export function groupTabIndicator(
     return navRowIndicator({ parts: [{ channel: 'processes', count: signOffs }], rollup: false })
   }
   return { kind: 'none' }
+}
+
+/** The Loop row: one while the project's loop needs the person, moving while it works by itself. */
+function loopTabIndicator(state: GoalLoopNavState): NavRowIndicator {
+  if (!state) return { kind: 'none' }
+  const badge =
+    state === 'needs'
+      ? { parts: [{ channel: 'processes' as const, count: 1 }] }
+      : { parts: [], running: 'processes' as const }
+  return { kind: 'ink', badge: { ...badge, rollup: false }, title: GOAL_LOOP_COPY.nav[state] }
 }
 
 /** The Deployment row: the deployments that wait on the person, in the needs-you count. */

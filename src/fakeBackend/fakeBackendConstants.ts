@@ -8,6 +8,9 @@ export const FAKE_BACKEND_DEFAULT_TOKEN_ENV = 'FAKE_BACKEND_TOKEN'
 /** Every token the fake takes starts with this, which is what keeps a real one out of it. */
 export const FAKE_BACKEND_TOKEN_PREFIX = 'fake-'
 
+/** The variable naming the goal loop scene a fake starts in; without it the loop waits for a sign-off. */
+export const FAKE_GOAL_LOOP_SCENE_ENV = 'FAKE_GOAL_LOOP_SCENE'
+
 export const FAKE_BACKEND_WS_PATH = '/ws'
 
 /** What the real backend answers as its version, spelt so a screenshot cannot pass for it. */
@@ -112,6 +115,16 @@ export const FAKE_BACKEND_HAND_WRITTEN_ROUTES: readonly string[] = [
   'POST /api/v1/groups/{id}/deployments',
   'POST /api/v1/groups/{id}/deployments/sign-in-check',
   'GET /api/v1/deployment-group-runs/{id}',
+  'GET /api/v1/projects/{projectId}/goal-loop',
+  'POST /api/v1/goal-loops',
+  'POST /api/v1/goal-loops/{id}/stop',
+  'POST /api/v1/goal-loops/{id}/revive',
+  'POST /api/v1/goal-loops/{id}/go-on',
+  'POST /api/v1/goal-loops/{id}/look',
+  'POST /api/v1/goal-loops/{id}/budget',
+  'POST /api/v1/goal-loops/{id}/sign-off',
+  'GET /api/v1/fake/goal-loop-scene',
+  'POST /api/v1/fake/goal-loop-scene',
 ]
 
 /** Every step kind, all run by the fake backend, so a showcase editor offers each a process can hold. */

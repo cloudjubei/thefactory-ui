@@ -689,6 +689,25 @@ describe('groupTabIndicator', () => {
   })
 })
 
+describe('the Loop row', () => {
+  const row = (goalLoop?: 'needs' | 'working') =>
+    shellTabIndicator('loop', counts(), { viewing: false, goalLoop })
+
+  it('counts the one loop that needs the person, and moves while it works', () => {
+    expect(row('needs')).toEqual({
+      kind: 'ink',
+      badge: { parts: [{ channel: 'processes', count: 1 }], rollup: false },
+      title: '1 loop needs you',
+    })
+    expect(row('working')).toEqual({
+      kind: 'ink',
+      badge: { parts: [], running: 'processes', rollup: false },
+      title: 'The loop is working',
+    })
+    expect(row()).toEqual({ kind: 'none' })
+  })
+})
+
 describe('the Deployment row', () => {
   const NO_CHATS = { unread: 0, waiting: 0, thinking: false }
 

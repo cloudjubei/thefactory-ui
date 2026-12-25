@@ -1,0 +1,81 @@
+import type { GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
+import { GOAL_LOOP_COPY } from './goalLoopViewConstants'
+import { goalLoopCanStop } from './goalLoopView'
+import type { GoalLoopAction } from './goalLoopViewTypes'
+
+const { stop, signOff } = GOAL_LOOP_COPY
+
+/** The loop going on by itself again, with nothing asked of the person. */
+function goingOn(loop: GoalLoopView): GoalLoopView {
+  const { waits: _waits, line: _line, ...rest } = loop
+  return { ...rest, state: 'working' }
+}
+
+/** The kept rounds of these numbers taken off, and the goal's number back to where they began. */
+function takenOff(loop: GoalLoopView, rounds: readonly number[], why: string): GoalLoopView {
+  const off = loop.rounds.filter((r) => rounds.includes(r.n) && r.result === 'kept')
+  const first = off.sort((a, b) => a.n - b.n)[0]
+  if (!first) return loop
+  return {
+    ...loop,
+    now: first.before,
+    rounds: loop.rounds.map((r) => (off.includes(r) ? { ...r, result: 'dropped', why } : r)),
+  }
+}
+
+/** The kept rounds nobody signed off yet: those of the newest batch. */
+function openBatch(loop: GoalLoopView): number[] {
+  const batch = Math.max(0, ...loop.rounds.map((round) => round.batch))
+  return loop.rounds.filter((round) => round.batch === batch).map((round) => round.n)
+}
+
+function stopped(loop: GoalLoopView, now: number): GoalLoopView {
+  if (!goalLoopCanStop(loop)) return loop
+  const { live: _live, waits: _waits, ...rest } = loop
+  const drop = (round: GoalRoundView): GoalRoundView =>
+    round.result ? round : { ...round, result: 'dropped', why: stop.roundWhy, endedAt: now }
+  return { ...rest, state: 'stopped', line: stop.line, rounds: loop.rounds.map(drop) }
+}
+
+/**
+ * A loop as it is once the person's action went through, shown until the
+ * backend answers. An action the loop is past already changes nothing, so the
+ * backend's own answer arriving first never doubles it. Pure.
+ */
+export function applyGoalLoopAction(
+  loop: GoalLoopView,
+  action: GoalLoopAction,
+  now: number,
+): GoalLoopView {
+  if (loop.id !== action.loopId) return loop
+  switch (action.kind) {
+    case 'stop':
+      return stopped(loop, now)
+    case 'revive':
+      return loop.state === 'stopped' || loop.state === 'ended' ? goingOn(loop) : loop
+    case 'budget':
+      if (loop.budgetUsd >= action.toUsd) return loop
+      return {
+        ...(loop.state === 'budget' ? goingOn(loop) : loop),
+        budgetUsd: action.toUsd,
+      }
+    case 'go-on':
+      if (loop.waits?.kind === 'host-fault') return goingOn(loop)
+      if (loop.waits?.kind !== 'not-confirmed') return loop
+      return goingOn(takenOff(loop, openBatch(loop), signOff.movedWhy))
+    case 'sign-off': {
+      const pack = loop.waits?.signOff
+      if (!pack || pack.confirmation.commit !== action.commit) return loop
+      if (action.choice === 'reject') {
+        return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy))
+      }
+      const next = goingOn(loop)
+      return pack.after <= loop.target ? { ...next, state: 'reached' } : next
+    }
+  }
+}
+
+/** Whether two actions are the same one, asked twice. Pure. */
+export function sameGoalLoopAction(a: GoalLoopAction, b: GoalLoopAction): boolean {
+  return a.kind === b.kind && a.loopId === b.loopId
+}

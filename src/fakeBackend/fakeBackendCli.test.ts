@@ -34,6 +34,19 @@ describe('startFakeBackendCli', () => {
     expect(res.status).toBe(200)
   })
 
+  it('starts the goal loop in the scene it is told, and refuses one it has not', async () => {
+    const { server } = await start(['--token-env', 'T'], {
+      T: 'fake-told',
+      FAKE_GOAL_LOOP_SCENE: 'budget',
+    })
+    const headers = { Authorization: 'Bearer fake-told' }
+    const res = await fetch(`${server.url}/api/v1/projects/thefactory-tools/goal-loop`, { headers })
+    expect(await res.json()).toMatchObject({ loop: { state: 'budget' } })
+    await expect(startFakeBackendCli([], { FAKE_GOAL_LOOP_SCENE: 'x' }, vi.fn())).rejects.toThrow(
+      /no goal loop scene 'x'/,
+    )
+  })
+
   it('says where it listens', async () => {
     const { server, log } = await start([], {})
     expect(log).toHaveBeenCalledWith(expect.stringContaining(server.url))

@@ -1,0 +1,176 @@
+import type { GoalLoopAnswer, GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
+
+const HOUR = 3_600_000
+
+/** Ten in the morning in the reader's own time zone, so that a printed time reads the same everywhere. */
+export const GOAL_T0 = new Date(2026, 11, 14, 10, 0).getTime()
+
+export const goalAt = (hours: number): number => GOAL_T0 + hours * HOUR
+
+const DONE = [
+  { name: 'Build', state: 'done' },
+  { name: 'Checks', state: 'done' },
+  { name: 'Review', state: 'done' },
+  { name: 'Measure', state: 'done' },
+  { name: 'Verdict', state: 'done' },
+] satisfies GoalRoundView['steps']
+
+export const goalRound = (n: number, over: Partial<GoalRoundView> = {}): GoalRoundView => ({
+  n,
+  batch: 1,
+  runId: `run-${n}`,
+  result: 'dropped',
+  tried: `Try ${n}`,
+  why: 'no gain',
+  startedAt: goalAt(n * 10 - 1),
+  endedAt: goalAt(n * 10),
+  costUsd: 10,
+  before: 20,
+  after: 20,
+  steps: DONE,
+  repaired: [],
+  lost: [],
+  unstable: [],
+  shownFirst: [],
+  review: { approved: true, text: 'General.' },
+  from: 'a0',
+  commit: `c${n}`,
+  ...over,
+})
+
+/** Kept from 20 to 17, dropped, kept to 15 in a new batch, then void: three days of work. */
+export const GOAL_ROUNDS: readonly GoalRoundView[] = [
+  goalRound(1, {
+    result: 'kept',
+    after: 17,
+    why: '3 fewer failing',
+    repaired: ['test/a.test.ts › names a caller', 'b', 'c'],
+  }),
+  goalRound(2, { before: 17, after: 17, from: 'c1' }),
+  goalRound(3, {
+    batch: 2,
+    result: 'kept',
+    before: 17,
+    after: 15,
+    why: '2 fewer failing',
+    from: 'c1',
+    shownFirst: [
+      { kind: 'documentation', path: 'docs/a.md', text: 'Documentation changed: docs/a.md' },
+    ],
+  }),
+  goalRound(4, {
+    batch: 2,
+    result: 'void',
+    before: 15,
+    after: undefined,
+    why: 'the test report was missing',
+    from: 'c3',
+    steps: DONE.map((step, i) => (i < 3 ? step : { ...step, state: i === 3 ? 'bad' : 'off' })),
+  }),
+]
+
+export const GOAL_NOW = goalAt(60)
+
+export const goalLoop = (over: Partial<GoalLoopView> = {}): GoalLoopView => ({
+  id: 'loop-1',
+  projectId: 'shop',
+  goalId: 'goal-1',
+  goalVersion: 1,
+  name: 'What breaks?',
+  about: 'If I change this, what breaks?',
+  measure: 'Counted tests failing',
+  state: 'working',
+  startedAt: GOAL_T0,
+  agent: { runner: 'cli', cli: 'codex', model: 'gpt-5' },
+  start: 20,
+  now: 15,
+  target: 5,
+  budgetUsd: 200,
+  spentUsd: 44,
+  limits: ['Stops after 3 rounds without a keep'],
+  rounds: [...GOAL_ROUNDS],
+  look: { at: goalAt(25), value: 17 },
+  ...over,
+})
+
+export const GOAL_LIVE = {
+  round: 5,
+  step: 'Build',
+  detail: 'attempt 1',
+  since: goalAt(59),
+  costUsd: 4,
+  tried: 'Try 5',
+  runId: 'run-5',
+} satisfies GoalLoopView['live']
+
+/** The loop with round 5 at work. */
+export const goalLoopAtWork = (over: Partial<GoalLoopView> = {}): GoalLoopView =>
+  goalLoop({
+    rounds: [
+      ...GOAL_ROUNDS,
+      goalRound(5, {
+        batch: 2,
+        result: undefined,
+        after: undefined,
+        endedAt: undefined,
+        why: '',
+        before: 15,
+        startedAt: goalAt(59),
+      }),
+    ],
+    live: GOAL_LIVE,
+    ...over,
+  })
+
+/** The loop waiting for a sign-off of round 3. */
+export const goalLoopAtSignOff = (over: Partial<GoalLoopView> = {}): GoalLoopView =>
+  goalLoop({
+    state: 'needs',
+    waits: {
+      kind: 'sign-off',
+      text: 'Batch 2 is measured and waits for your sign-off.',
+      since: goalAt(55),
+      signOff: {
+        batch: 2,
+        before: 17,
+        after: 15,
+        rounds: [3],
+        dropped: [],
+        confirmation: {
+          devSha: 'dev1',
+          commit: 'whole1',
+          checks: [{ id: 'types', label: 'Type check', passed: true, summary: '' }],
+          compared: 'One map changed.',
+          at: goalAt(54),
+        },
+        unstable: [],
+        shownFirst: [
+          { kind: 'documentation', path: 'docs/a.md', text: 'Documentation changed: docs/a.md' },
+        ],
+        ignored: ['test/slow.test.ts › is fast'],
+        limits: ['Not proof on unseen code.'],
+      },
+    },
+    ...over,
+  })
+
+export const goalAnswer = (loop?: GoalLoopView): GoalLoopAnswer => ({
+  projectId: 'shop',
+  goals: [
+    {
+      id: 'goal-1',
+      version: 1,
+      name: 'What breaks?',
+      line: 'Counted tests failing: 20 → 5',
+      approvedAt: GOAL_T0,
+    },
+    {
+      id: 'goal-2',
+      version: 1,
+      name: 'Where does it go?',
+      line: 'Counted tests failing: down to 0',
+      approvedAt: GOAL_T0,
+    },
+  ],
+  ...(loop ? { loop } : {}),
+})

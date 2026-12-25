@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import type { GoalLoopView } from 'thefactory-tools/types'
+import { applyGoalLoopAction, sameGoalLoopAction } from './goalLoopActions'
+import type { GoalLoopAction } from './goalLoopViewTypes'
+import { GOAL_NOW, goalLoop, goalLoopAtSignOff, goalLoopAtWork } from './testUtils/goalLoopFakes'
+
+const loopId = 'loop-1'
+const after = (loop: GoalLoopView, action: GoalLoopAction) =>
+  applyGoalLoopAction(loop, action, GOAL_NOW)
+const resultOf = (loop: GoalLoopView, n: number) => loop.rounds.find((r) => r.n === n)
+
+const signOff = (over: Partial<Extract<GoalLoopAction, { kind: 'sign-off' }>> = {}) =>
+  ({ kind: 'sign-off', loopId, choice: 'approve', commit: 'whole1', ...over }) as const
+
+describe('an action shown before the backend answered', () => {
+  it('stop drops the round at work and keeps everything kept', () => {
+    const next = after(goalLoopAtWork(), { kind: 'stop', loopId })
+    expect(next).toMatchObject({ state: 'stopped', line: 'Stopped by you', now: 15 })
+    expect(next).not.toHaveProperty('live')
+    expect(resultOf(next, 5)).toMatchObject({
+      result: 'dropped',
+      why: 'stopped by you',
+      endedAt: GOAL_NOW,
+    })
+    expect(resultOf(next, 3)!.result).toBe('kept')
+  })
+
+  it('stop takes a waiting loop’s question away, and leaves an ended one alone', () => {
+    expect(after(goalLoopAtSignOff(), { kind: 'stop', loopId })).not.toHaveProperty('waits')
+    const reached = goalLoop({ state: 'reached' })
+    expect(after(reached, { kind: 'stop', loopId })).toBe(reached)
+  })
+
+  it('start again works on an ended loop only', () => {
+    const revive = { kind: 'revive', loopId } as const
+    const next = after(goalLoop({ state: 'stopped', line: 'Stopped by you' }), revive)
+    expect(next.state).toBe('working')
+    expect(next).not.toHaveProperty('line')
+    expect(after(goalLoop({ state: 'ended' }), revive).state).toBe('working')
+    const waiting = goalLoopAtSignOff()
+    expect(after(waiting, revive)).toBe(waiting)
+  })
+
+  it('a larger budget sends a waiting loop on, and is never added twice', () => {
+    const add = { kind: 'budget', loopId, byUsd: 250, toUsd: 450 } as const
+    const waits = { kind: 'budget', text: 'x', since: 0 } as const
+    const next = after(goalLoop({ state: 'budget', waits }), add)
+    expect(next).toMatchObject({ state: 'working', budgetUsd: 450 })
+    expect(next).not.toHaveProperty('waits')
+    expect(after(next, add)).toBe(next)
+    expect(after(goalLoopAtSignOff(), add)).toMatchObject({ state: 'needs', budgetUsd: 450 })
+  })
+
+  it('go on after a fault changes no result, and after a changed project takes the open batch off', () => {
+    const goOn = { kind: 'go-on', loopId } as const
+    const fault = goalLoop({ state: 'needs', waits: { kind: 'host-fault', text: 'x', since: 0 } })
+    expect(after(fault, goOn)).toMatchObject({ state: 'working', now: 15, rounds: fault.rounds })
+    const moved = goalLoop({
+      state: 'needs',
+      waits: { kind: 'not-confirmed', text: 'x', since: 0 },
+    })
+    const next = after(moved, goOn)
+    expect(next).toMatchObject({ state: 'working', now: 17 })
+    expect(resultOf(next, 3)!.result).toBe('dropped')
+    expect(resultOf(next, 1)!.result).toBe('kept')
+    expect(resultOf(next, 4)!.result).toBe('void')
+    const working = goalLoopAtWork()
+    expect(after(working, goOn)).toBe(working)
+  })
+
+  it('approve goes on, or reaches the target', () => {
+    expect(after(goalLoopAtSignOff(), signOff())).toMatchObject({ state: 'working', now: 15 })
+    expect(after(goalLoopAtSignOff({ target: 15 }), signOff()).state).toBe('reached')
+  })
+
+  it('reject takes the kept rounds off and the number back', () => {
+    const next = after(goalLoopAtSignOff(), signOff({ choice: 'reject', note: 'Wrong direction' }))
+    expect(next).toMatchObject({ state: 'working', now: 17 })
+    expect(resultOf(next, 3)).toMatchObject({ result: 'dropped', why: 'rejected by you' })
+  })
+
+  it('never decides another commit, or another loop', () => {
+    const loop = goalLoopAtSignOff()
+    expect(after(loop, signOff({ commit: 'other' }))).toBe(loop)
+    expect(after(loop, signOff({ loopId: 'other' }))).toBe(loop)
+    const working = goalLoopAtWork()
+    expect(after(working, signOff())).toBe(working)
+  })
+
+  it('tells two actions apart by what they do and to which loop', () => {
+    const stop = { kind: 'stop', loopId } as const
+    expect(sameGoalLoopAction(stop, { ...stop })).toBe(true)
+    expect(sameGoalLoopAction(stop, { kind: 'revive', loopId })).toBe(false)
+    expect(sameGoalLoopAction(stop, { kind: 'stop', loopId: 'other' })).toBe(false)
+  })
+})

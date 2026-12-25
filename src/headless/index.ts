@@ -7793,6 +7793,17 @@ export * from './hooks/useDeploymentOpenSteps'
 export * from './hooks/useDeploymentFixerTranscript'
 export * from './hooks/useDeploymentRecipeDraft'
 export * from './hooks/useDeploymentNeedsYouCount'
+
+// A project's goal loop: rounds towards one approved goal, kept only when they measure better.
+export * from './utils/goalLoopFormat'
+export * from './utils/goalLoopView'
+export * from './utils/goalLoopChart'
+export * from './utils/goalLoopActions'
+export * from './utils/goalLoopViewConstants'
+export type * from './utils/goalLoopViewTypes'
+export { GoalLoopStore } from './hooks/goalLoopStore'
+export * from './hooks/useGoalLoop'
+export * from './hooks/useGoalLoopNavState'
 export {
   appPointingModesOf,
   attachmentFileNotes,

@@ -1,0 +1,535 @@
+import { describe, expect, it } from 'vitest'
+import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
+import type { GoalLoopView } from 'thefactory-tools/types'
+import { GOAL_LOOP_COPY, GOAL_LOOP_TONES } from './goalLoopViewConstants'
+import {
+  goalBudgetOf,
+  goalEndedRounds,
+  goalLoopCanStop,
+  goalLoopDashboard,
+  goalLoopDiffKey,
+  goalLoopNavState,
+  goalLoopStartView,
+  goalLoopToneKey,
+  goalRoundPanel,
+  goalRoundRows,
+  goalSignOffPanel,
+  goalSignOffReady,
+  goalTestLine,
+} from './goalLoopView'
+import {
+  GOAL_NOW,
+  GOAL_ROUNDS,
+  GOAL_T0,
+  goalAnswer,
+  goalAt,
+  goalLoop,
+  goalLoopAtSignOff,
+  goalLoopAtWork,
+  goalRound,
+} from './testUtils/goalLoopFakes'
+
+const page = (loop: GoalLoopView, over: { stopAsked?: boolean } = {}) =>
+  goalLoopDashboard(loop, { now: GOAL_NOW, look: loop.look, ...over })
+
+const waiting = (
+  kind: 'host-fault' | 'not-confirmed',
+  text: string,
+  over: Partial<GoalLoopView> = {},
+) => goalLoop({ state: 'needs', waits: { kind, text, since: GOAL_NOW }, ...over })
+
+describe('the header', () => {
+  it('names the loop, its state, its first day and its model', () => {
+    expect(page(goalLoopAtWork()).header).toMatchObject({
+      name: 'What breaks?',
+      tone: { label: 'Working', tone: 'running' },
+      since: 'since 14 Dec',
+      agent: { tag: 'CLI', tool: 'codex', model: 'gpt-5' },
+      canStop: true,
+      canStartAgain: false,
+    })
+  })
+
+  it('tells a fault of the host apart from the other waits', () => {
+    expect(goalLoopToneKey(goalLoopAtSignOff())).toBe('needs')
+    expect(goalLoopToneKey(waiting('not-confirmed', 'x'))).toBe('needs')
+    expect(goalLoopToneKey(waiting('host-fault', 'x'))).toBe('fault')
+  })
+
+  it.each([
+    ['working', true, false],
+    ['needs', true, false],
+    ['budget', true, false],
+    ['reached', false, false],
+    ['stopped', false, true],
+    ['ended', false, true],
+  ] as const)('offers a %s loop Stop: %s, Start again: %s', (state, canStop, canStartAgain) => {
+    expect(goalLoopCanStop({ state })).toBe(canStop)
+    expect(page(goalLoop({ state })).header).toMatchObject({ canStop, canStartAgain })
+    expect(GOAL_LOOP_TONES[state].label).not.toBe('')
+  })
+
+  it('asks before it stops, naming the round it would drop, and asks nothing of an ended loop', () => {
+    const { stop } = GOAL_LOOP_COPY
+    expect(page(goalLoopAtWork(), { stopAsked: true }).header.stopAsk).toBe(stop.askWithRound)
+    expect(page(goalLoopAtSignOff(), { stopAsked: true }).header.stopAsk).toBe(stop.ask)
+    expect(page(goalLoopAtWork()).header).not.toHaveProperty('stopAsk')
+    const over = page(goalLoop({ state: 'stopped' }), { stopAsked: true })
+    expect(over.header).not.toHaveProperty('stopAsk')
+  })
+})
+
+describe('since your last look', () => {
+  it('counts the rounds that ended after it, oldest first, with the cost of the one at work', () => {
+    expect(page(goalLoopAtWork()).since).toMatchObject({
+      ago: '35 h ago',
+      number: '17 → 15',
+      measure: 'counted tests failing',
+      rounds: '2 rounds',
+      results: '1 kept, 1 void',
+      costUsd: 24,
+      cost: '$24.00',
+      lines: [
+        { n: 3, result: 'kept', tried: 'Try 3' },
+        { n: 4, result: 'void', tried: 'Try 4' },
+      ],
+    })
+  })
+
+  it('leaves out a round that ended at the very moment of the look', () => {
+    const since = page(goalLoop({ look: { at: goalAt(30), value: 15 } })).since
+    expect(since).toMatchObject({ rounds: '1 round', results: '1 void' })
+  })
+
+  it('says so when nothing ended since, and stands nowhere before a first look', () => {
+    const none = page(goalLoop({ look: { at: goalAt(50), value: 15 } })).since
+    expect(none).toMatchObject({ rounds: '0 rounds', results: '', lines: [], number: '15 → 15' })
+    expect(page(goalLoop({ look: undefined }))).not.toHaveProperty('since')
+  })
+})
+
+describe('the four tiles', () => {
+  const tiles = (loop: GoalLoopView) =>
+    Object.fromEntries(page(loop).tiles.map((tile) => [tile.key, tile]))
+
+  it('count towards the target, the rounds and the budget', () => {
+    expect(tiles(goalLoopAtWork())).toEqual({
+      measure: {
+        key: 'measure',
+        label: 'Counted tests failing',
+        value: '15',
+        sub: 'from 20 at the start',
+      },
+      target: {
+        key: 'target',
+        label: 'Target',
+        value: '5',
+        sub: '10 to go',
+        bar: expect.closeTo(1 / 3),
+      },
+      rounds: { key: 'rounds', label: 'Rounds', value: '4', sub: '2 kept · 1 round since' },
+      budget: { key: 'budget', label: 'Budget', value: '$44', sub: 'of $200', bar: 0.22 },
+    })
+  })
+
+  it('says that the last round was kept, and that none was', () => {
+    expect(tiles(goalLoop({ rounds: GOAL_ROUNDS.slice(0, 1) })).rounds!.sub).toBe(
+      '1 kept · the last one kept',
+    )
+    expect(tiles(goalLoop({ rounds: [goalRound(1)] })).rounds!.sub).toBe('0 kept')
+  })
+
+  it('makes up no number before the first reading', () => {
+    const fresh = tiles(goalLoop({ start: undefined, now: undefined, rounds: [] }))
+    expect(fresh.measure).toMatchObject({ value: '—', sub: 'not read yet' })
+    expect(fresh.target).toMatchObject({ sub: 'not read yet', bar: 0 })
+  })
+
+  it('fills the target’s bar at the target and past it, and never less than empty', () => {
+    expect(tiles(goalLoop({ now: 5 })).target).toMatchObject({ sub: 'reached', bar: 1 })
+    expect(tiles(goalLoop({ now: 3 })).target).toMatchObject({ sub: 'reached', bar: 1 })
+    expect(tiles(goalLoop({ now: 22 })).target!.bar).toBe(0)
+  })
+
+  it('draws a spent budget as used up, never past its end', () => {
+    const spent = tiles(goalLoop({ state: 'budget', spentUsd: 230 })).budget
+    expect(spent).toMatchObject({ value: '$230', bar: 1, spent: true })
+  })
+})
+
+describe('the banner', () => {
+  it('stands nowhere while the loop works, waits for a sign-off or was stopped', () => {
+    for (const loop of [
+      goalLoopAtWork(),
+      goalLoopAtSignOff(),
+      goalLoop({ state: 'stopped' }),
+      goalLoop({ state: 'ended' }),
+    ])
+      expect(page(loop)).not.toHaveProperty('banner')
+  })
+
+  it('says in the host’s own reason why a round could not be measured', () => {
+    const text = GOAL_LOOP_TEXT.wait.hostFault(GOAL_LOOP_TEXT.environment.dockerAway)
+    const measuring = goalRound(5, {
+      result: undefined,
+      steps: [{ name: 'Measure', state: 'now' }],
+    })
+    expect(
+      page(waiting('host-fault', text, { rounds: [...GOAL_ROUNDS, measuring] })).banner,
+    ).toEqual({
+      kind: 'fault',
+      tone: 'stuck',
+      title: 'The last round could not be measured, twice',
+      body: 'Docker is not running. The round’s work is safe and nothing was decided.',
+      actions: [{ kind: 'go-on', label: 'Go on' }],
+    })
+  })
+
+  it('claims no measurement when the fault came before one, and keeps a reason in other words', () => {
+    const building = goalRound(5, { result: undefined, steps: [{ name: 'Build', state: 'now' }] })
+    const { banner } = page(waiting('host-fault', 'the disk is full', { rounds: [building] }))
+    expect(banner!.title).toBe('The loop could not go on, twice')
+    expect(banner!.body).toMatch(/^The disk is full\. The round/)
+  })
+
+  it('says why the kept changes no longer hold, and what going on does', () => {
+    const text = GOAL_LOOP_TEXT.wait.notConfirmed(GOAL_LOOP_TEXT.round.damage(2))
+    expect(page(waiting('not-confirmed', text)).banner).toMatchObject({
+      kind: 'moved',
+      tone: 'on_hold',
+      title: 'The kept changes no longer hold',
+      body: 'The project changed since they were measured: 2 tests that passed now fail. Going on drops these changes and starts from the project as it is now.',
+      actions: [{ kind: 'go-on' }],
+    })
+  })
+
+  it('offers two amounts to a spent budget, and a new loop at the target', () => {
+    expect(page(goalLoop({ state: 'budget', spentUsd: 190.4 })).banner).toMatchObject({
+      body: '$190.40 of $200, not enough for another round. The loop waits.',
+      actions: [
+        { kind: 'budget', label: 'Add $250', byUsd: 250 },
+        { kind: 'budget', label: 'Add $500', byUsd: 500 },
+      ],
+    })
+    expect(page(goalLoop({ state: 'reached', now: 5 })).banner).toMatchObject({
+      title: 'Target reached: 5',
+      actions: [{ kind: 'new-loop', label: 'New loop' }],
+    })
+  })
+})
+
+describe('needs you and working now', () => {
+  it('counts the changes to sign off', () => {
+    expect(page(goalLoopAtSignOff()).needs).toEqual({
+      title: 'Sign off 1 kept change',
+      line: 'What breaks? · 17 → 15',
+    })
+    expect(page(goalLoopAtWork())).not.toHaveProperty('needs')
+    expect(page(waiting('host-fault', 'x'))).not.toHaveProperty('needs')
+  })
+
+  it('shows the round at work with its running time', () => {
+    expect(page(goalLoopAtWork()).live).toEqual({
+      title: 'Round 5',
+      tried: 'Try 5',
+      step: 'Build · attempt 1',
+      duration: '1h 00m',
+      costUsd: 4,
+      cost: '$4.00',
+      runId: 'run-5',
+    })
+    expect(page(goalLoopAtWork())).not.toHaveProperty('quiet')
+  })
+
+  it('says why nothing works', () => {
+    const { now } = GOAL_LOOP_COPY
+    expect(page(goalLoopAtSignOff()).quiet).toBe(now.afterSignOff)
+    expect(page(waiting('host-fault', 'x')).quiet).toBe(now.notRunning)
+    expect(page(goalLoop({ state: 'budget' })).quiet).toBe(now.notRunning)
+    expect(page(goalLoop()).quiet).toBe(now.between)
+    expect(page(goalLoop({ rounds: [] })).quiet).toBe(now.before)
+    const ended = goalLoop({ state: 'ended', line: 'Stopped: 3 rounds without a keep' })
+    expect(page(ended).quiet).toBe('Stopped: 3 rounds without a keep')
+  })
+})
+
+describe('the rounds’ list', () => {
+  const rows = (loop: GoalLoopView, over: { only?: 'all' | 'kept'; all?: boolean } = {}) =>
+    goalRoundRows(loop, { now: GOAL_NOW, look: loop.look, only: 'all', all: false, ...over })
+
+  it('is newest first, without the round at work, and parts at the last look', () => {
+    const list = rows(goalLoopAtWork())
+    expect(list.rows.map((row) => row.n)).toEqual([4, 3, 2, 1])
+    expect(list.rows.map((row) => row.lookAbove)).toEqual([false, false, true, false])
+    expect(list).toMatchObject({ meta: '4 done · 2 kept', lookLine: 'Last look, 35 h ago' })
+    expect(list).not.toHaveProperty('more')
+    expect(list.rows[1]).toEqual({
+      n: 3,
+      result: 'kept',
+      resultLabel: 'Kept',
+      tried: 'Try 3',
+      line: 'Round 3 · 2 fewer failing',
+      when: '30 h ago',
+      duration: '1h 00m',
+      costUsd: 10,
+      cost: '$10.00',
+      lookAbove: false,
+    })
+  })
+
+  it('draws no line above everything or below everything', () => {
+    const newest = rows(goalLoop({ look: { at: goalAt(50), value: 15 } }))
+    expect(newest.rows.some((row) => row.lookAbove)).toBe(false)
+    expect(newest).not.toHaveProperty('lookLine')
+    expect(rows(goalLoop({ look: { at: goalAt(1), value: 20 } }))).not.toHaveProperty('lookLine')
+    expect(rows(goalLoop({ look: undefined }))).not.toHaveProperty('lookLine')
+  })
+
+  it('parts the kept rounds alone at the look too', () => {
+    const list = rows(goalLoop(), { only: 'kept' })
+    expect(list.rows.map((row) => [row.n, row.lookAbove])).toEqual([
+      [3, false],
+      [1, true],
+    ])
+    expect(list.meta).toBe('4 done · 2 kept')
+  })
+
+  it('shows eight and offers the rest, then fewer again', () => {
+    const rounds = Array.from({ length: 9 }, (_, i) => goalRound(i + 1))
+    expect(rows(goalLoop({ rounds }))).toMatchObject({ more: 'Show all 9' })
+    expect(rows(goalLoop({ rounds })).rows).toHaveLength(8)
+    expect(rows(goalLoop({ rounds }), { all: true })).toMatchObject({ more: 'Show fewer' })
+    expect(rows(goalLoop({ rounds }), { all: true }).rows).toHaveLength(9)
+    expect(rows(goalLoop({ rounds: rounds.slice(1) }))).not.toHaveProperty('more')
+  })
+
+  it('dates a round without a recorded end where it began', () => {
+    const [round] = goalEndedRounds({ rounds: [goalRound(1, { endedAt: undefined })] })
+    expect(round!.n).toBe(1)
+    const list = rows(goalLoop({ rounds: [goalRound(1, { endedAt: undefined })] }))
+    expect(list.rows[0]).toMatchObject({ when: '2 days ago', duration: '0m' })
+  })
+})
+
+describe('a round opened', () => {
+  it('shows its number, its evidence and its neighbours', () => {
+    expect(goalRoundPanel(goalLoopAtWork(), 1)).toMatchObject({
+      kind: 'round',
+      title: 'Round 1',
+      resultLabel: 'Kept',
+      tone: 'done',
+      meta: 'What breaks? · 14 Dec, 20:00',
+      number: '20 → 17',
+      first: { title: 'Nothing unusual to look at first', lines: [] },
+      repaired: {
+        title: '3 tests repaired',
+        tests: [{ name: 'names a caller', file: 'test/a.test.ts' }, { name: 'b' }, { name: 'c' }],
+      },
+      review: { title: 'The reviewer says', text: 'General.' },
+      diff: { from: 'a0', commit: 'c1' },
+      note: 'Signed off and in the project.',
+      later: 2,
+    })
+    expect(goalRoundPanel(goalLoopAtWork(), 1)).not.toHaveProperty('earlier')
+    expect(goalRoundPanel(goalLoopAtWork(), 4)).not.toHaveProperty('later')
+  })
+
+  it('shows no evidence for a round that was not measured, and where it stopped', () => {
+    const panel = goalRoundPanel(goalLoop(), 4)!
+    expect(panel).toMatchObject({ number: 'Not measured', tone: 'stuck', resultLabel: 'Void' })
+    expect(panel.steps.map((step) => step.label)).toEqual([
+      'Build',
+      'Checks',
+      'Review',
+      'Measure · failed',
+      'Verdict · not reached',
+    ])
+    for (const part of ['first', 'repaired', 'lost', 'review', 'diff'])
+      expect(panel).not.toHaveProperty(part)
+  })
+
+  it('names the tests it broke, and which of them are gone', () => {
+    const rounds = [
+      goalRound(1, {
+        lost: [
+          { id: 'a', now: 'failed' },
+          { id: 'b', now: 'missing' },
+        ],
+      }),
+    ]
+    const panel = goalRoundPanel(goalLoop({ rounds }), 1)!
+    expect(panel.lost).toEqual({
+      title: '2 tests broken',
+      tests: [
+        { id: 'a', name: 'a' },
+        { id: 'b', name: 'b', note: 'missing' },
+      ],
+    })
+    expect(panel.note).toBe(GOAL_LOOP_COPY.round.takenOff)
+  })
+
+  it('says a kept round is in the project only once its batch was signed off', () => {
+    const note = (loop: GoalLoopView) => goalRoundPanel(loop, 3)!.note
+    const { signedOff, keptOnly } = GOAL_LOOP_COPY.round
+    expect(note(goalLoopAtSignOff())).toBe(keptOnly)
+    expect(note(goalLoop({ state: 'stopped' }))).toBe(keptOnly)
+    expect(note(goalLoop({ state: 'reached' }))).toBe(signedOff)
+    expect(note(goalLoop({ state: 'budget' }))).toBe(signedOff)
+    const next = goalRound(5, { batch: 3, result: undefined })
+    expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, next] }))).toBe(signedOff)
+  })
+
+  it('opens neither a round at work nor one that is not there', () => {
+    expect(goalRoundPanel(goalLoopAtWork(), 5)).toBeUndefined()
+    expect(goalRoundPanel(goalLoop(), 9)).toBeUndefined()
+  })
+})
+
+describe('the sign-off opened', () => {
+  it('holds what is decided on, in one panel', () => {
+    expect(goalSignOffPanel(goalLoopAtSignOff())).toMatchObject({
+      title: 'Sign off 1 kept change',
+      headline: '17 → 15 counted tests failing',
+      checks: [
+        'Measured again together, on the project as it is now: 15',
+        'Nothing that worked before fails now',
+        'Only allowed files changed',
+        'Type check',
+      ],
+      first: { lines: [{ text: 'Documentation changed: docs/a.md', round: 3 }] },
+      rounds: [{ n: 3, rowLine: 'Round 3 · 2 fewer failing · 1 thing to look at' }],
+      whole: { diff: { from: 'dev1', commit: 'whole1' } },
+      compared: { text: 'One map changed.' },
+      ignored: { title: '1 test not compared', tests: [{ name: 'is fast' }] },
+      limits: ['Not proof on unseen code.'],
+      commit: 'whole1',
+      diffs: [
+        { from: 'c1', commit: 'c3' },
+        { from: 'dev1', commit: 'whole1' },
+      ],
+    })
+  })
+
+  it('names no round for something only the whole change shows, and lists what was not kept', () => {
+    const loop = goalLoopAtSignOff()
+    loop.waits!.signOff = {
+      ...loop.waits!.signOff!,
+      dropped: [2],
+      shownFirst: [{ kind: 'limit', path: 'src/a.ts', text: 'A limit changed: 1 → 2' }],
+      unstable: ['a', 'b'],
+    }
+    const panel = goalSignOffPanel(loop)!
+    expect(panel.first!.lines).toEqual([{ text: 'A limit changed: 1 → 2' }])
+    expect(panel.notKept).toEqual({ title: '1 round not kept', lines: ['Try 2: no gain'] })
+    expect(panel.unstable!.title).toBe('2 tests passed only sometimes')
+  })
+
+  it('leaves out every part with nothing in it, a check that did not pass included', () => {
+    const loop = goalLoopAtSignOff()
+    const pack = loop.waits!.signOff!
+    const { compared: _compared, ...confirmation } = pack.confirmation
+    loop.waits!.signOff = {
+      ...pack,
+      shownFirst: [],
+      ignored: [],
+      confirmation: {
+        ...confirmation,
+        checks: [{ id: 'x', label: 'Lint', passed: false, summary: '' }],
+      },
+    }
+    const panel = goalSignOffPanel(loop)!
+    for (const part of ['first', 'compared', 'unstable', 'notKept', 'ignored', 'notice'])
+      expect(panel).not.toHaveProperty(part)
+    expect(panel.checks).not.toContain('Lint')
+  })
+
+  it('says it when the host brought nothing in, and stays silent on its ordinary words', () => {
+    const blocked = goalLoopAtSignOff()
+    const text = GOAL_LOOP_TEXT.wait.overlap(['src/a.ts'])
+    blocked.waits = { ...blocked.waits!, text }
+    expect(goalSignOffPanel(blocked)!.notice).toBe(text)
+    expect(goalSignOffPanel(goalLoopAtSignOff())).not.toHaveProperty('notice')
+  })
+
+  it('is there only while one waits', () => {
+    expect(goalSignOffPanel(goalLoopAtWork())).toBeUndefined()
+    expect(goalSignOffPanel(waiting('not-confirmed', 'x'))).toBeUndefined()
+  })
+
+  it('is ready only once every change has been read', () => {
+    const panel = goalSignOffPanel(goalLoopAtSignOff())!
+    const [round, whole] = panel.diffs.map(goalLoopDiffKey) as [string, string]
+    const diff = { baseRef: '', headRef: '', files: [], insertions: 0, deletions: 0 }
+    const read = { state: 'read', diff } as const
+    expect(goalSignOffReady(panel, {})).toBe(false)
+    expect(goalSignOffReady(panel, { [round]: read })).toBe(false)
+    expect(goalSignOffReady(panel, { [round]: read, [whole]: { state: 'reading' } })).toBe(false)
+    expect(
+      goalSignOffReady(panel, { [round]: read, [whole]: { state: 'failed', error: 'x' } }),
+    ).toBe(false)
+    expect(goalSignOffReady(panel, { [round]: read, [whole]: read })).toBe(true)
+  })
+})
+
+describe('the start card and the nav row', () => {
+  it('chooses the first goal until the person picks one that is there', () => {
+    const { goals } = goalAnswer()
+    const chosen = (id?: string) =>
+      goalLoopStartView(goals, { chosen: id, busy: false })
+        .goals.filter((goal) => goal.chosen)
+        .map((goal) => goal.id)
+    expect(chosen()).toEqual(['goal-1'])
+    expect(chosen('goal-2')).toEqual(['goal-2'])
+    expect(chosen('gone')).toEqual(['goal-1'])
+    expect(goalLoopStartView([], { busy: true })).toEqual({ goals: [], busy: true })
+  })
+
+  it.each([
+    ['', undefined],
+    ['0', undefined],
+    ['250', 250],
+    ['$1,250', 1250],
+    ['abc', undefined],
+  ])('reads a budget typed as “%s” as %s', (text, usd) => expect(goalBudgetOf(text)).toBe(usd))
+
+  it('marks a loop that needs the person or works, and nothing else', () => {
+    expect(goalLoopNavState(goalAnswer(goalLoopAtSignOff()))).toBe('needs')
+    expect(goalLoopNavState(goalAnswer(goalLoopAtWork()))).toBe('working')
+    for (const state of ['budget', 'reached', 'stopped', 'ended'] as const)
+      expect(goalLoopNavState(goalAnswer(goalLoop({ state })))).toBeUndefined()
+    expect(goalLoopNavState(goalAnswer())).toBeUndefined()
+    expect(goalLoopNavState(undefined)).toBeUndefined()
+  })
+})
+
+describe('the words', () => {
+  it('splits a test’s id at its first separator only', () => {
+    expect(goalTestLine('a.ts › b › c')).toEqual({
+      id: 'a.ts › b › c',
+      name: 'b › c',
+      file: 'a.ts',
+    })
+  })
+
+  it('never say land, landed or landing', () => {
+    const said: string[] = []
+    const walk = (value: unknown): void => {
+      if (typeof value === 'function') said.push(String(value))
+      else if (value && typeof value === 'object') Object.values(value).forEach(walk)
+      else said.push(String(value))
+    }
+    walk(GOAL_LOOP_COPY)
+    expect(said.length).toBeGreaterThan(60)
+    expect(said.filter((text) => /\bland(s|ed|ing)?\b/i.test(text))).toEqual([])
+  })
+
+  it('keeps the page’s data the loop’s own', () => {
+    expect(page(goalLoop()).goal.rows).toEqual([
+      { label: 'Measure', values: ['Counted tests failing, lower is better'] },
+      { label: 'Target', values: ['5'] },
+      { label: 'Budget', values: ['$200'] },
+      { label: 'Limits', values: ['Stops after 3 rounds without a keep'] },
+    ])
+    expect(GOAL_T0).toBeLessThan(GOAL_NOW)
+  })
+})

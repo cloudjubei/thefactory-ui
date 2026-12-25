@@ -7,6 +7,8 @@ import type {
   WorkQueueScope,
 } from 'thefactory-tools/types'
 import type {
+  GetGitBranchDiffSummaryData,
+  GetGitBranchDiffSummaryResponse,
   AnswerRunThroughIssueData,
   AddToGroupQueueData,
   AddToGroupQueueResponse,
@@ -455,6 +457,7 @@ import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
 import { FakeChatAttachments } from './FakeChatAttachments'
 import { FakeDeployments } from './FakeDeployments'
+import { FakeGoalLoops } from './FakeGoalLoops'
 import { FakeGroupRuns } from './FakeGroupRuns'
 import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
@@ -961,12 +964,6 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/process-runs/statistics',
     () => FAKE_PROCESS_RUN_STATISTICS,
   ),
-  // Fixtures are the tools' ProcessRun. The generated client is behind that type
-  // (escalation reasons the tools already have), so the boundary asserts it.
-  read<ListProcessRunsData, ListProcessRunsResponse>(
-    '/api/v1/process-runs',
-    ({ query }) => fakeProcessRunsMatching(query) as ListProcessRunsResponse,
-  ),
   {
     method: 'GET',
     path: '/api/v1/process-runs/{runId}/ticket-post',
@@ -1173,7 +1170,10 @@ function ticketRoutes(inbox: FakeTicketInbox, signIns: FakeProviderSignIns): Fak
  * The run reads, the stories, and going over the run-through's issues: the
  * answers and the story finishing makes, held by `review`.
  */
-function runThroughReviewRoutes(review: FakeRunThroughReview): FakeRoute[] {
+function runThroughReviewRoutes(
+  review: FakeRunThroughReview,
+  goalLoops: FakeGoalLoops,
+): FakeRoute[] {
   const storiesOf = (projectId: string | undefined) => [
     ...(FAKE_STORIES_BY_PROJECT[projectId ?? ''] ?? []),
     ...review.stories(projectId ?? ''),
@@ -1211,6 +1211,7 @@ function runThroughReviewRoutes(review: FakeRunThroughReview): FakeRoute[] {
           (params.runId === FAKE_GROUP_PROCESS_RUN_ID ? fakeGroupProcessRun() : undefined) ??
           (params.runId === FAKE_GROUP_LEGS_RUN_ID ? fakeGroupLegsRun() : undefined) ??
           FAKE_PROCESS_RUNS.find((run) => run.id === params.runId) ??
+          [goalLoops.run()].find((run) => run?.id === params.runId) ??
           missing(`No fake run '${params.runId}'`)) as GetProcessRunResponse,
     ),
     write<AnswerRunThroughIssueData, AnswerRunThroughIssueResponse>(
@@ -1284,6 +1285,70 @@ function groupRunRoutes(fake: FakeGroupRuns): FakeRoute[] {
       answer: ({ params, body, refuse }) =>
         fake.resume(params.groupRunId ?? '', body as ProcessGroupResumeInput, refuse),
     },
+  ]
+}
+
+/** A project's goal loop, the person's actions on it, its changes and its rounds' runs. */
+function goalLoopRoutes(loops: FakeGoalLoops): FakeRoute[] {
+  const act = (
+    action: string,
+    answer: (id: string, body: unknown, refuse: FakeRouteRequest['refuse']) => unknown,
+  ): FakeRoute => ({
+    method: 'POST',
+    path: `/api/v1/goal-loops/{id}/${action}`,
+    answer: ({ params, body, refuse }) => answer(params.id ?? '', body ?? {}, refuse),
+  })
+  return [
+    {
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/goal-loop',
+      answer: ({ params, refuse }) => loops.read(params.projectId ?? '', refuse),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/goal-loops',
+      answer: ({ body, refuse }) =>
+        loops.start((body ?? {}) as { goalId?: string; spendCapUsd?: number }, refuse),
+    },
+    act('stop', (id, _body, refuse) => loops.stop(id, refuse)),
+    act('revive', (id, _body, refuse) => loops.revive(id, refuse)),
+    act('go-on', (id, _body, refuse) => loops.goOn(id, refuse)),
+    act('look', (id, _body, refuse) => loops.look(id, refuse)),
+    act('budget', (id, body, refuse) =>
+      loops.raise(id, (body as { byUsd?: number }).byUsd, refuse),
+    ),
+    act('sign-off', (id, body, refuse) =>
+      loops.signOff(id, body as { choice?: string; commit?: string }, refuse),
+    ),
+    {
+      method: 'GET',
+      path: '/api/v1/fake/goal-loop-scene',
+      answer: () => loops.scenes(),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/fake/goal-loop-scene',
+      answer: ({ body, refuse }) =>
+        loops.show((body as { scene?: unknown } | undefined)?.scene, refuse),
+    },
+    readByPost<GetGitBranchDiffSummaryData, GetGitBranchDiffSummaryResponse>(
+      '/api/v1/projects/{projectId}/git/diff-summary',
+      ({ body, missing }) => {
+        const refs = body as GetGitBranchDiffSummaryData['body']
+        return (
+          loops.diff(refs) ?? missing(`No fake change between ${refs.baseRef} and ${refs.headRef}.`)
+        )
+      },
+    ),
+    // Fixtures are the tools' ProcessRun. The generated client is behind that type
+    // (escalation reasons the tools already have), so the boundary asserts it.
+    read<ListProcessRunsData, ListProcessRunsResponse>('/api/v1/process-runs', ({ query }) => {
+      const round = loops.run()
+      return fakeProcessRunsMatching(
+        query,
+        round ? [...FAKE_PROCESS_RUNS, round] : FAKE_PROCESS_RUNS,
+      ) as ListProcessRunsResponse
+    }),
   ]
 }
 
@@ -1870,7 +1935,8 @@ function cliSignInRoutes(): FakeRoute[] {
  * start unanswered for each table, the deployments and the group runs, which start as seeded,
  * the browsers beside the chats, whose frames go out through `socket`, and the
  * work queues, supervisors and scope memories, which start as seeded, and the chats' files and
- * recordings and the provider billing keys, which start with none.
+ * recordings and the provider billing keys, which start with none, and the goal loop, which
+ * starts in `goalLoopScene`.
  */
 function cliImageRoutes(images: FakeCliImages): FakeRoute[] {
   return [
@@ -1891,14 +1957,22 @@ function cliImageRoutes(images: FakeCliImages): FakeRoute[] {
   ]
 }
 
-export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
+export function fakeBackendRoutes(
+  socket = new FakeBackendSocket(),
+  { goalLoopScene }: { goalLoopScene?: string | undefined } = {},
+): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
   const attachments = new FakeChatAttachments()
   const images = new FakeCliImages(socket)
+  const goalLoops = new FakeGoalLoops({
+    ...(goalLoopScene ? { scene: goalLoopScene } : {}),
+    emit: (event, data) => socket.emit(event, data),
+  })
   return [
     ...READS,
+    ...goalLoopRoutes(goalLoops),
     ...cliImageRoutes(images),
-    ...runThroughReviewRoutes(new FakeRunThroughReview()),
+    ...runThroughReviewRoutes(new FakeRunThroughReview(), goalLoops),
     ...ticketRoutes(new FakeTicketInbox(), signIns),
     ...providerSignInRoutes(signIns),
     ...deploymentRoutes(

@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { GoalLoopAnswer } from 'thefactory-tools/types'
+import { useApi } from '../api/ApiContext'
+import { useAuth } from '../api/AuthContext'
+import {
+  goalBudgetOf,
+  goalLoopDashboard,
+  goalLoopDiffKey,
+  goalLoopStartView,
+  goalRoundPanel,
+  goalRoundRows,
+  goalSignOffPanel,
+  goalSignOffReady,
+} from '../utils/goalLoopView'
+import {
+  GOAL_LOOP_LOOK_AFTER_MS,
+  GOAL_LOOP_TICK_MS,
+  GOAL_LOOP_UPDATE_EVENT,
+} from '../utils/goalLoopViewConstants'
+import type {
+  GoalLoopDashboard,
+  GoalLoopDiffRef,
+  GoalLoopDiffState,
+  GoalLoopPanelRef,
+  GoalLoopStartView,
+  GoalRoundPanel,
+  GoalRoundRows,
+  GoalSignOffPanel,
+} from '../utils/goalLoopViewTypes'
+import { launchAgentPickMetadata } from '../utils/launchAgentPick'
+import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
+import { GoalLoopStore } from './goalLoopStore'
+import { useLaunchAgentPick } from './useLaunchAgentPick'
+
+export type UseGoalLoopOptions = {
+  /** The clock every time is counted against. */
+  now?: () => number
+}
+
+export type UseGoalLoop = {
+  loaded: boolean
+  /** Why the loop could not be read, or an action was taken back. */
+  error: string | null
+  dismissError: () => void
+  /** The loop's page; absent while the start card stands there. */
+  dashboard: GoalLoopDashboard | undefined
+  /** The start card: no loop yet, or a new one after a reached target. */
+  start: GoalLoopStartView & {
+    choose: (goalId: string) => void
+    /** The budget as typed, digits only. */
+    budget: string
+    setBudget: (text: string) => void
+    /** The shared launch chip's slot. */
+    modelChip: LaunchModelChipSlot
+    canStart: boolean
+    go: () => Promise<boolean>
+  }
+  chooseNew: () => void
+
+  rounds: GoalRoundRows & {
+    only: 'all' | 'kept'
+    setOnly: (only: 'all' | 'kept') => void
+    toggleAll: () => void
+  }
+
+  panel: GoalRoundPanel | GoalSignOffPanel | undefined
+  openRound: (n: number) => void
+  openSignOff: () => void
+  closePanel: () => void
+  /** A change of the open panel; reading while it is on its way. */
+  diffOf: (ref: GoalLoopDiffRef) => GoalLoopDiffState
+  /** Read a change that failed again. */
+  readDiff: (ref: GoalLoopDiffRef) => void
+  /** Off until every change of the sign-off has been read. */
+  canApprove: boolean
+  /** Shown at once and the panel closed; back with an error when refused. */
+  approve: () => Promise<boolean>
+  reject: (note: string) => Promise<boolean>
+
+  requestStop: () => void
+  cancelStop: () => void
+  confirmStop: () => Promise<boolean>
+  startAgain: () => Promise<boolean>
+  goOn: () => Promise<boolean>
+  raiseBudget: (byUsd: number) => Promise<boolean>
+}
+
+const NO_ROUNDS: GoalRoundRows = { rows: [], meta: '' }
+const READING: GoalLoopDiffState = { state: 'reading' }
+
+/**
+ * A project's Loop tab: its goal loop, kept live from the socket, with the
+ * person's actions on it, its start card and the panel that is open. The page
+ * notes the person's look once it has been open for a moment, and again when
+ * it closes; what it shows as new stays as it was on opening.
+ */
+export function useGoalLoop(
+  projectId: string,
+  { now: clock = Date.now }: UseGoalLoopOptions = {},
+): UseGoalLoop {
+  const { token } = useAuth()
+  const { ws, client } = useApi()
+  const clientRef = useRef(client)
+  clientRef.current = client
+  const clockRef = useRef(clock)
+  clockRef.current = clock
+  const store = useMemo(
+    () =>
+      new GoalLoopStore(
+        projectId,
+        () => clientRef.current,
+        () => clockRef.current(),
+      ),
+    [projectId],
+  )
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const loop = useMemo(() => store.shownLoop(), [store, state])
+  const [now, setNow] = useState(() => clock())
+
+  useEffect(() => {
+    setNow(clockRef.current())
+    const timer = setInterval(() => setNow(clockRef.current()), GOAL_LOOP_TICK_MS)
+    return () => clearInterval(timer)
+  }, [state])
+
+  useEffect(() => {
+    if (!token) return
+    void store.refresh()
+    const offUpdate = ws.on<GoalLoopAnswer>(GOAL_LOOP_UPDATE_EVENT, (answer) => {
+      if (answer) store.onAnswer(answer)
+    })
+    const offReconnect = ws.onReconnect(() => void store.refresh())
+    return () => {
+      offUpdate()
+      offReconnect()
+    }
+  }, [ws, token, store])
+
+  const loopId = state.answer?.loop?.id
+  useEffect(() => {
+    if (!loopId) return
+    let looked = false
+    const timer = setTimeout(() => {
+      looked = true
+      void store.noteLooked()
+    }, GOAL_LOOP_LOOK_AFTER_MS)
+    return () => {
+      clearTimeout(timer)
+      if (looked) void store.noteLooked()
+    }
+  }, [store, loopId])
+
+  const [only, setOnly] = useState<'all' | 'kept'>('all')
+  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState<GoalLoopPanelRef>()
+  const [chosen, setChosen] = useState<string>()
+  const [budget, setBudgetText] = useState('')
+  const { pick, slot } = useLaunchAgentPick()
+
+  useEffect(() => {
+    setOpen(undefined)
+    setAll(false)
+    setOnly('all')
+    setChosen(undefined)
+    setBudgetText('')
+  }, [projectId])
+
+  const { look, stopAsked, starting, choosing } = state
+  const dashboard = useMemo(
+    () => (loop && !choosing ? goalLoopDashboard(loop, { now, look, stopAsked }) : undefined),
+    [loop, choosing, now, look, stopAsked],
+  )
+  const rows = useMemo(
+    () => (loop ? goalRoundRows(loop, { now, look, only, all }) : NO_ROUNDS),
+    [loop, now, look, only, all],
+  )
+  const signOff = useMemo(() => (loop ? goalSignOffPanel(loop) : undefined), [loop])
+  const panel = useMemo(() => {
+    if (!loop || choosing || !open) return undefined
+    return open.kind === 'round' ? goalRoundPanel(loop, open.n) : signOff
+  }, [loop, choosing, open, signOff])
+
+  const wanted =
+    panel?.kind === 'sign-off'
+      ? panel.diffs
+      : panel?.kind === 'round' && panel.diff
+        ? [panel.diff]
+        : []
+  const wantedKey = wanted.map(goalLoopDiffKey).join('\n')
+  const wantedRef = useRef(wanted)
+  wantedRef.current = wanted
+  useEffect(() => {
+    if (wantedKey) for (const ref of wantedRef.current) void store.readDiff(ref)
+  }, [store, wantedKey])
+
+  const goals = state.answer?.goals
+  const startCard = useMemo(
+    () => goalLoopStartView(goals ?? [], { chosen, busy: starting }),
+    [goals, chosen, starting],
+  )
+  const goalId = startCard.goals.find((goal) => goal.chosen)?.id
+  const spendCapUsd = goalBudgetOf(budget)
+
+  const close = useCallback(() => setOpen(undefined), [])
+  return {
+    loaded: state.loaded,
+    error: state.error,
+    dismissError: store.dismissError,
+    dashboard,
+    start: {
+      ...startCard,
+      choose: setChosen,
+      budget,
+      setBudget: (text) => setBudgetText(text.replace(/\D/g, '')),
+      modelChip: slot,
+      canStart: !!goalId && spendCapUsd !== undefined && !starting,
+      go: () =>
+        goalId && spendCapUsd !== undefined
+          ? store.start({ goalId, spendCapUsd, agent: launchAgentPickMetadata(pick) })
+          : Promise.resolve(false),
+    },
+    chooseNew: store.chooseNew,
+    rounds: { ...rows, only, setOnly, toggleAll: () => setAll((v) => !v) },
+    panel,
+    openRound: (n) => setOpen({ kind: 'round', n }),
+    openSignOff: () => setOpen({ kind: 'sign-off' }),
+    closePanel: close,
+    diffOf: (ref) => state.diffs[goalLoopDiffKey(ref)] ?? READING,
+    readDiff: (ref) => void store.readDiff(ref),
+    canApprove: signOff !== undefined && goalSignOffReady(signOff, state.diffs),
+    approve: () => {
+      const sent = store.approve()
+      if (store.shownLoop()?.waits?.kind !== 'sign-off') close()
+      return sent
+    },
+    reject: (note) => {
+      close()
+      return store.reject(note)
+    },
+    requestStop: store.requestStop,
+    cancelStop: store.cancelStop,
+    confirmStop: store.confirmStop,
+    startAgain: store.revive,
+    goOn: store.goOn,
+    raiseBudget: store.raiseBudget,
+  }
+}

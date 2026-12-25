@@ -261,6 +261,57 @@ describe('fakeBackendRoutes', () => {
     })
   })
 
+  it('walks a goal loop through its routes, scene to scene', () => {
+    const routes = fakeBackendRoutes()
+    const answer = (method: string, pathname: string, body?: unknown, search = '') =>
+      answerFakeRequest(
+        {
+          method,
+          pathname,
+          query: new URLSearchParams(search),
+          authorization: `Bearer ${TOKEN}`,
+          body,
+        },
+        { routes, token: TOKEN },
+      )
+    const project = `/api/v1/projects/${FAKE_PROJECT_ID}`
+    const read = () =>
+      (answer('GET', `${project}/goal-loop`).body as { loop: Record<string, unknown> }).loop
+    const act = (action: string, body: unknown = {}) =>
+      answer('POST', `/api/v1/goal-loops/${String(read().id)}/${action}`, body)
+    const show = (scene: string) => answer('POST', '/api/v1/fake/goal-loop-scene', { scene })
+
+    const { signOff } = read().waits as {
+      signOff: { confirmation: { devSha: string; commit: string } }
+    }
+    const { devSha, commit } = signOff.confirmation
+    const diff = answer('POST', `${project}/git/diff-summary`, { baseRef: devSha, headRef: commit })
+    expect(diff.body).toMatchObject({ baseRef: devSha, headRef: commit })
+    expect(
+      answer('POST', `${project}/git/diff-summary`, { baseRef: 'a', headRef: 'b' }).status,
+    ).toBe(404)
+    expect(act('look').status).toBe(200)
+    expect(act('sign-off', { choice: 'approve', commit }).status).toBe(200)
+    expect(read()).toMatchObject({ state: 'working', live: { runId: 'fake-goal-round-16' } })
+    const runs = answer('GET', '/api/v1/process-runs', undefined, `projectId=${FAKE_PROJECT_ID}`)
+    expect((runs.body as { id: string }[]).map((run) => run.id)).toContain('fake-goal-round-16')
+    expect(answer('GET', '/api/v1/process-runs/fake-goal-round-16').status).toBe(200)
+    expect(act('stop').status).toBe(200)
+    expect(act('stop').status).toBe(409)
+    expect(act('revive').status).toBe(200)
+    expect(show('budget').status).toBe(200)
+    expect(act('budget', { byUsd: 250 }).status).toBe(200)
+    expect(show('host-fault').status).toBe(200)
+    expect(act('go-on').status).toBe(200)
+    expect(show('none').status).toBe(200)
+    expect(read()).toBeUndefined()
+    expect(
+      answer('POST', '/api/v1/goal-loops', { goalId: 'fake-goal-breaks', spendCapUsd: 250 }).status,
+    ).toBe(200)
+    expect(answer('GET', '/api/v1/fake/goal-loop-scene').body).toMatchObject({ scene: 'none' })
+    expect(show('x').status).toBe(404)
+  })
+
   it('lists each route once', () => {
     const routes = FAKE_BACKEND_ROUTES.map((route) => `${route.method} ${route.path}`)
     expect(routes).toEqual([...new Set(routes)])
