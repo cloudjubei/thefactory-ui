@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useGoalLoop, type LaunchModelChipSlot } from '../../headless'
+import { useAppInFront } from '../hooks/useAppInFront'
 import GoalLoopPage from '../compound/goalLoop/GoalLoopPage'
 
 export interface LoopViewProps {
@@ -16,6 +17,6 @@ export interface LoopViewProps {
 
 /** Native peer of web's `LoopView`: a project's Loop tab, read and kept live from the backend. */
 export default function LoopView({ projectId, now, ...page }: LoopViewProps) {
-  const loop = useGoalLoop(projectId, now ? { now } : {})
+  const loop = useGoalLoop(projectId, { inFront: useAppInFront(), ...(now ? { now } : {}) })
   return <GoalLoopPage loop={loop} {...page} />
 }

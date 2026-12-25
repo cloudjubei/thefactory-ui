@@ -12,22 +12,28 @@ import type { LaunchAgentPick, LaunchModelChipSlot } from '../utils/launchAgentP
 /**
  * The agent a launch card picks for its run, and the slot it hands the host's
  * model chip. Every launch card — a story's, a group's, on every client —
- * keeps its pick this way, so the chat's own agent is never touched.
+ * keeps its pick this way, so the chat's own agent is never touched. A card
+ * that names its agent whole hands it as `own`: it is the pick until the person
+ * makes one, and what they then change is changed on it.
  */
-export function useLaunchAgentPick(): { pick: LaunchAgentPick; slot: LaunchModelChipSlot } {
-  const [pick, setPick] = useState<LaunchAgentPick>(NO_LAUNCH_AGENT_PICK)
+export function useLaunchAgentPick(own: LaunchAgentPick = NO_LAUNCH_AGENT_PICK): {
+  pick: LaunchAgentPick
+  slot: LaunchModelChipSlot
+} {
+  const [picked, setPicked] = useState<LaunchAgentPick>()
+  const pick = picked ?? own
   const slot = useMemo<LaunchModelChipSlot>(
     () => ({
       model: pick.model,
-      onPick: (model) => setPick((p) => pickLaunchModel(p, model)),
+      onPick: (model) => setPicked((p) => pickLaunchModel(p ?? own, model)),
       cli: pick.cli,
-      onPickCli: (cli, credentialId, model) => setPick(pickLaunchCli(cli, credentialId, model)),
+      onPickCli: (cli, credentialId, model) => setPicked(pickLaunchCli(cli, credentialId, model)),
       api: pick.api,
-      onPickApi: () => setPick(pickLaunchApi()),
+      onPickApi: () => setPicked(pickLaunchApi()),
       effort: pick.effort,
-      onPickEffort: (effort) => setPick((p) => pickLaunchEffort(p, effort)),
+      onPickEffort: (effort) => setPicked((p) => pickLaunchEffort(p ?? own, effort)),
     }),
-    [pick],
+    [pick, own],
   )
   return { pick, slot }
 }

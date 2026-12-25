@@ -17,6 +17,8 @@ export type GoalRoundPanelViewProps = {
 } & Pick<UseGoalLoop, 'openRound' | 'closePanel' | 'diffOf' | 'readDiff'>
 
 const WORDS = GOAL_LOOP_COPY.round
+/** The most a goal's measure takes of its row, so that its number always has room. */
+const LABEL_SHARE = '60%'
 
 function StepTo({
   label,
@@ -112,7 +114,9 @@ export default function GoalRoundPanelView({
               ...(at > 0 ? { borderTopWidth: 1, borderTopColor: theme.border.subtle } : {}),
             }}
           >
-            <GoalLoopText tone="secondary">{label}</GoalLoopText>
+            <GoalLoopText tone="secondary" style={{ flexShrink: 1, maxWidth: LABEL_SHARE }}>
+              {label}
+            </GoalLoopText>
             <GoalLoopText weight="700" style={{ flex: 1, textAlign: 'right' }}>
               {value}
             </GoalLoopText>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   launchAgentPickMetadata,
+  launchAgentPickOf,
   launchModelChipSlotOf,
   launchAgentPickSuggestionAgent,
   launchAgentPickRunner,
@@ -56,6 +57,36 @@ describe('launch agent picks', () => {
     expect(launchAgentPickMetadata(pickLaunchModel(pickLaunchApi(), 'opus'))).toEqual({
       cliModel: 'opus',
     })
+  })
+})
+
+describe('launchAgentPickOf', () => {
+  it.each([
+    [
+      {
+        runner: 'cli' as const,
+        cliTool: 'codex',
+        cliModel: 'gpt-5',
+        cliCredentialId: 'c1',
+        effort: 'high',
+      },
+    ],
+    [{ runner: 'cli' as const, cliTool: 'codex' }],
+    [{ runner: 'api' as const, effort: 'high' }],
+    [{ runner: 'api' as const }],
+  ])('names an agent whole, sent as it is: %j', (agent) => {
+    expect(launchAgentPickMetadata(launchAgentPickOf(agent))).toEqual(agent)
+  })
+
+  it('takes nothing of a CLI for the API', () => {
+    expect(launchAgentPickOf({ runner: 'api', cliTool: 'codex', cliModel: 'gpt-5' })).toEqual({
+      api: true,
+    })
+  })
+
+  it('is no pick without a CLI', () => {
+    expect(launchAgentPickOf({ runner: 'cli' })).toEqual(NO_LAUNCH_AGENT_PICK)
+    expect(launchAgentPickOf({})).toEqual(NO_LAUNCH_AGENT_PICK)
   })
 })
 

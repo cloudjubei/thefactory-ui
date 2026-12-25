@@ -8,6 +8,9 @@ export const GOAL_LOOP_UPDATE_EVENT = 'goal:loop-update'
 /** How long the page is open before the person counts as having looked at it. */
 export const GOAL_LOOP_LOOK_AFTER_MS = 2_000
 
+/** How long the page is out of sight before coming back to it is a new look, not the same one. */
+export const GOAL_LOOP_AWAY_MS = 5 * 60_000
+
 /** How often “37m” and “6 h ago” are counted on: both read in minutes. */
 export const GOAL_LOOP_TICK_MS = 15_000
 
@@ -19,6 +22,9 @@ export const GOAL_LOOP_BUDGET_STEPS: readonly number[] = [250, 500]
 
 /** A budget as a person types it, its amount as the first group. */
 export const GOAL_LOOP_BUDGET_PATTERN = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{0,2})?)$/
+
+/** The comma of a decimal keypad that has no point: at most two digits, the cents, stand after it. */
+export const GOAL_LOOP_BUDGET_CENTS_COMMA = /(\d),(\d{0,2})$/
 
 /** The budget field's example, in dollars. */
 export const GOAL_LOOP_BUDGET_PLACEHOLDER = '250'
@@ -207,6 +213,7 @@ export const GOAL_LOOP_COPY = {
     reviewer: 'The reviewer says',
     files: (count: number) => counted(count, 'file'),
     signedOff: 'Signed off and in the project.',
+    kept: 'Kept by the loop.',
     keptOnly: 'Kept by the loop. It reaches the project only with your sign-off.',
     takenOff: 'Taken off again. The next rounds see why, so it is not tried twice.',
   },

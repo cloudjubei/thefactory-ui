@@ -2820,6 +2820,7 @@ export {
 export { useLaunchAgentPick } from './hooks/useLaunchAgentPick'
 export {
   launchAgentPickMetadata,
+  launchAgentPickOf,
   launchAgentPickRunner,
   launchAgentPickSuggestionAgent,
   pickLaunchApi,

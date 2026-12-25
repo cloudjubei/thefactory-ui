@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { GoalLoopAnswer } from 'thefactory-tools/types'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
+import { useLLMConfigs } from '../contexts/LLMConfigsContext'
 import {
   goalBudgetOf,
   goalLoopDashboard,
@@ -14,6 +15,7 @@ import {
   goalSignOffTooLarge,
 } from '../utils/goalLoopView'
 import {
+  GOAL_LOOP_AWAY_MS,
   GOAL_LOOP_LOOK_AFTER_MS,
   GOAL_LOOP_TICK_MS,
   GOAL_LOOP_UPDATE_EVENT,
@@ -23,19 +25,27 @@ import type {
   GoalLoopDiffRef,
   GoalLoopDiffState,
   GoalLoopPanelRef,
+  GoalLoopStart,
   GoalLoopStartView,
   GoalRoundPanel,
   GoalRoundRows,
   GoalSignOffPanel,
 } from '../utils/goalLoopViewTypes'
-import { launchAgentPickMetadata } from '../utils/launchAgentPick'
+import {
+  launchAgentPickMetadata,
+  launchAgentPickOf,
+  launchAgentPickRunner,
+} from '../utils/launchAgentPick'
 import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
 import { GoalLoopStore } from './goalLoopStore'
 import { useLaunchAgentPick } from './useLaunchAgentPick'
+import { useWorkLaunchAgent } from './useWorkLaunch'
 
 export type UseGoalLoopOptions = {
   /** The clock every time is counted against. */
   now?: () => number
+  /** Whether the page can be seen; a phone's cannot while its app is in the background. */
+  inFront?: boolean
 }
 
 export type UseGoalLoop = {
@@ -53,7 +63,7 @@ export type UseGoalLoop = {
     /** The budget as typed; Start is off for anything that is no amount of money. */
     budget: string
     setBudget: (text: string) => void
-    /** The shared launch chip's slot. */
+    /** The shared launch chip's slot: the agent the loop starts on, the person's own until they pick another. */
     modelChip: LaunchModelChipSlot
     canStart: boolean
     go: () => Promise<boolean>
@@ -99,11 +109,12 @@ const READING: GoalLoopDiffState = { state: 'reading' }
  * A project's Loop tab: its goal loop, kept live from the socket, with the
  * person's actions on it, its start card and the panel that is open. The page
  * notes the person's look once it has been open for a moment, and again when
- * it closes; what it shows as new stays as it was on opening.
+ * it closes or goes out of sight; what it shows as new stays as it was on
+ * opening, and coming back to it after a while is a new opening.
  */
 export function useGoalLoop(
   projectId: string,
-  { now: clock = Date.now }: UseGoalLoopOptions = {},
+  { now: clock = Date.now, inFront = true }: UseGoalLoopOptions = {},
 ): UseGoalLoop {
   const { token } = useAuth()
   const { ws, client } = useApi()
@@ -143,9 +154,20 @@ export function useGoalLoop(
     }
   }, [ws, token, store])
 
+  const leftAt = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!inFront) {
+      leftAt.current = clockRef.current()
+      return
+    }
+    const left = leftAt.current
+    leftAt.current = undefined
+    if (left !== undefined && clockRef.current() - left >= GOAL_LOOP_AWAY_MS) void store.openAgain()
+  }, [store, inFront])
+
   const loopId = state.answer?.loop?.id
   useEffect(() => {
-    if (!loopId) return
+    if (!loopId || !inFront) return
     let looked = false
     const timer = setTimeout(() => {
       looked = true
@@ -155,14 +177,21 @@ export function useGoalLoop(
       clearTimeout(timer)
       if (looked) void store.noteLooked()
     }
-  }, [store, loopId])
+  }, [store, loopId, inFront])
 
   const [only, setOnly] = useState<'all' | 'kept'>('all')
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<GoalLoopPanelRef>()
   const [chosen, setChosen] = useState<string>()
   const [budget, setBudgetText] = useState('')
-  const { pick, slot } = useLaunchAgentPick()
+  const { chatAgent } = useWorkLaunchAgent()
+  const { activeAgentRunConfig } = useLLMConfigs()
+  const { pick, slot } = useLaunchAgentPick(launchAgentPickOf(chatAgent))
+  const agent: GoalLoopStart['agent'] = {
+    runner: launchAgentPickRunner(pick, 'cli'),
+    ...launchAgentPickMetadata(pick),
+    ...(pick.api && activeAgentRunConfig ? { llmConfigId: activeAgentRunConfig.id } : {}),
+  }
 
   useEffect(() => {
     setOpen(undefined)
@@ -229,7 +258,7 @@ export function useGoalLoop(
       canStart: !!goalId && spendCapUsd !== undefined && !starting,
       go: () =>
         goalId && spendCapUsd !== undefined
-          ? store.start({ goalId, spendCapUsd, agent: launchAgentPickMetadata(pick) })
+          ? store.start({ goalId, spendCapUsd, agent })
           : Promise.resolve(false),
       ...(loop && choosing ? { back: store.leaveNew } : {}),
     },

@@ -83,8 +83,18 @@ export class GoalLoopStore {
 
   getState = (): GoalLoopState => this._state
 
+  /** Take a change of the state. What was asked of one loop, its stop or a new one after it, ends with it. */
   private _set(patch: Partial<GoalLoopState>): void {
+    const before = this._state.answer?.loop?.id
     this._state = { ...this._state, ...patch }
+    const loop = this.shownLoop()
+    const same = loop?.id === before ? loop : undefined
+    const { stopAsked, choosing } = this._state
+    this._state = {
+      ...this._state,
+      stopAsked: stopAsked && same !== undefined && goalLoopCanStop(same),
+      choosing: choosing && same?.state === 'reached',
+    }
     for (const listener of this._listeners) listener()
   }
 
@@ -123,6 +133,17 @@ export class GoalLoopStore {
         ...(this._unread ? { error: extractErrorMessage(err, GOAL_LOOP_COPY.loadFailed) } : {}),
       })
     }
+  }
+
+  /**
+   * The person is back after a while: “since your last look” counts from the
+   * loop's own record again, as on a first opening. A look noted before that,
+   * and answered only now, is older than the record.
+   */
+  openAgain = async (): Promise<void> => {
+    this._lookOf = undefined
+    this._answers++
+    await this.refresh()
   }
 
   /** Try a first read that failed again. */
@@ -310,10 +331,13 @@ export class GoalLoopStore {
     )
   }
 
-  /** Note this look. It is a mark only: one that fails is left to the next visit. */
+  /**
+   * Note this look, once the one before it was read. It is a mark only: one that
+   * fails is left to the next visit.
+   */
   noteLooked = async (): Promise<void> => {
     const loopId = this._state.answer?.loop?.id
-    if (!loopId) return
+    if (!loopId || this._lookOf !== loopId) return
     const answers = this._answers
     try {
       const answer = await lookAtGoalLoop(loopId)

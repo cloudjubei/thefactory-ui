@@ -31,11 +31,19 @@ const ws = vi.hoisted(() => ({
     }
   }),
 }))
+const configs = vi.hoisted(() => ({
+  activeRunnerKind: 'api' as 'api' | 'cli',
+  activeAgentRunCliModel: null as Record<string, string> | null,
+  activeAgentRunApiEffort: null as string | null,
+  activeAgentRunConfig: null as { id: string } | null,
+}))
 vi.mock('../api/goalLoopApi', () => api)
+vi.mock('../contexts/LLMConfigsContext', () => ({ useLLMConfigs: () => configs }))
 vi.mock('../api/ApiContext', () => ({ useApi: () => ({ ws, client: 'web' }) }))
 vi.mock('../api/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
 
-import { GOAL_LOOP_LOOK_AFTER_MS } from '../utils/goalLoopViewConstants'
+import { chatChipCliSelection } from '../utils/modelChip'
+import { GOAL_LOOP_AWAY_MS, GOAL_LOOP_LOOK_AFTER_MS } from '../utils/goalLoopViewConstants'
 import {
   GOAL_NOW,
   goalAnswer,
@@ -43,6 +51,7 @@ import {
   goalLoopAtSignOff,
   goalLoopAtWork,
 } from '../utils/testUtils/goalLoopFakes'
+import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
 import { useGoalLoop } from './useGoalLoop'
 import { useGoalLoopNavState } from './useGoalLoopNavState'
 
@@ -58,6 +67,12 @@ async function opened(answer: GoalLoopAnswer) {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  Object.assign(configs, {
+    activeRunnerKind: 'api',
+    activeAgentRunCliModel: null,
+    activeAgentRunApiEffort: null,
+    activeAgentRunConfig: { id: 'config-1' },
+  })
   for (const fn of Object.values(api)) fn.mockReset().mockResolvedValue(goalAnswer())
 })
 
@@ -76,6 +91,12 @@ describe('useGoalLoop', () => {
     api.readGoalLoop.mockResolvedValue(goalAnswer(goalLoop({ state: 'reached' })))
     await act(async () => socket.reconnect?.())
     expect(result.current.dashboard?.banner?.kind).toBe('reached')
+  })
+
+  it('keeps what it shows when the socket sends an event without an answer', async () => {
+    const { result } = await opened(goalAnswer(goalLoopAtWork()))
+    expect(() => act(() => socket.update?.(undefined))).not.toThrow()
+    expect(result.current.dashboard?.header.tone.label).toBe('Working')
   })
 
   it('notes a look only after a moment, and once more on leaving', async () => {
@@ -173,6 +194,150 @@ describe('useGoalLoop', () => {
       decidedVia: 'web',
     })
     expect(result.current.dashboard?.header.name).toBe('What breaks?')
+  })
+})
+
+describe('the agent a loop starts on', () => {
+  const CLAUDE = { cli: 'claude-code', modelId: 'opus', credentialId: 'login-1', effort: 'high' }
+
+  /** The side, CLI and model the app's chip shows for a slot, in a project whose chat runs on another CLI. */
+  const onChip = ({ cli, model, api: overrideApi }: LaunchModelChipSlot) => {
+    const { useCli, selectedCli, selectedCliModelId } = chatChipCliSelection({
+      cliRunner: { tool: 'cursor-agent', model: 'auto' },
+      activeCli: 'cursor-agent',
+      activeCliCredentialId: null,
+      defaultModel: {},
+      overrideApi,
+      ...(cli === undefined ? {} : { overrideCli: cli }),
+      ...(model === undefined ? {} : { overrideModel: model }),
+    })
+    return useCli
+      ? { runner: 'cli', cliTool: selectedCli, cliModel: selectedCliModelId }
+      : { runner: 'api' }
+  }
+
+  async function startedWith(pick: (slot: LaunchModelChipSlot) => void) {
+    const { result } = await opened(goalAnswer())
+    act(() => {
+      result.current.start.setBudget('250')
+      pick(result.current.start.modelChip)
+    })
+    const chip = result.current.start.modelChip
+    await act(async () => void (await result.current.start.go()))
+    const { projectId, goalId, spendCapUsd, decidedVia, ...agent } =
+      api.startGoalLoop.mock.calls.at(-1)![0]
+    return { chip: { ...onChip(chip), effort: chip.effort }, agent }
+  }
+
+  it.each([
+    ['nothing', () => {}, { cliModel: 'opus', cliCredentialId: 'login-1', effort: 'high' }],
+    [
+      'only a model',
+      (slot: LaunchModelChipSlot) => slot.onPick('sonnet'),
+      { cliModel: 'sonnet', cliCredentialId: 'login-1', effort: 'high' },
+    ],
+    [
+      'only an effort',
+      (slot: LaunchModelChipSlot) => slot.onPickEffort('max'),
+      { cliModel: 'opus', cliCredentialId: 'login-1', effort: 'max' },
+    ],
+    [
+      'the model’s own effort',
+      (slot: LaunchModelChipSlot) => slot.onPickEffort(undefined),
+      { cliModel: 'opus', cliCredentialId: 'login-1' },
+    ],
+  ])('is the person’s CLI the chip shows, with %s picked', async (_shape, pick, named) => {
+    Object.assign(configs, { activeRunnerKind: 'cli', activeAgentRunCliModel: CLAUDE })
+    const { chip, agent } = await startedWith(pick)
+    expect(agent).toEqual({ runner: 'cli', cliTool: 'claude-code', ...named })
+    expect(agent).toMatchObject(JSON.parse(JSON.stringify(chip)))
+    expect(chip.effort).toBe(agent.effort)
+  })
+
+  it.each([
+    ['nothing', () => {}, { effort: 'low' }],
+    ['only an effort', (slot: LaunchModelChipSlot) => slot.onPickEffort('max'), { effort: 'max' }],
+    ['the API itself', (slot: LaunchModelChipSlot) => slot.onPickApi(), {}],
+  ])('is the API and its model, with %s picked', async (_shape, pick, named) => {
+    Object.assign(configs, { activeAgentRunApiEffort: 'low', activeAgentRunCliModel: CLAUDE })
+    const { chip, agent } = await startedWith(pick)
+    expect(agent).toEqual({ runner: 'api', llmConfigId: 'config-1', ...named })
+    expect(chip).toEqual({ runner: 'api', effort: agent.effort })
+  })
+
+  it('is the other side once the person picks it', async () => {
+    Object.assign(configs, { activeRunnerKind: 'cli', activeAgentRunCliModel: CLAUDE })
+    const toApi = await startedWith((slot) => slot.onPickApi())
+    expect(toApi.agent).toEqual({ runner: 'api', llmConfigId: 'config-1' })
+    expect(toApi.chip.runner).toBe('api')
+    cleanup()
+    const toCodex = await startedWith((slot) => slot.onPickCli('codex', 'login-2', 'gpt-5'))
+    const codex = { runner: 'cli', cliTool: 'codex', cliModel: 'gpt-5' }
+    expect(toCodex.agent).toEqual({ ...codex, cliCredentialId: 'login-2' })
+    expect(toCodex.chip).toMatchObject(codex)
+  })
+
+  it('is never the API where the person’s runs work on a CLI and none is chosen', async () => {
+    Object.assign(configs, { activeRunnerKind: 'cli' })
+    expect((await startedWith(() => {})).agent).toEqual({ runner: 'cli' })
+  })
+
+  it('follows the person’s own agent until they pick', async () => {
+    const { result, rerender } = await opened(goalAnswer())
+    expect(result.current.start.modelChip).toMatchObject({ api: true })
+    Object.assign(configs, { activeRunnerKind: 'cli', activeAgentRunCliModel: CLAUDE })
+    rerender()
+    expect(result.current.start.modelChip).toMatchObject({ api: false, cli: 'claude-code' })
+    act(() => result.current.start.modelChip.onPick('sonnet'))
+    Object.assign(configs, { activeRunnerKind: 'api' })
+    rerender()
+    expect(result.current.start.modelChip).toMatchObject({ cli: 'claude-code', model: 'sonnet' })
+  })
+})
+
+describe('a phone’s page while its app is in the background', () => {
+  const looked = (at: number) => goalAnswer(goalLoopAtWork({ look: { at, value: 15 } }))
+
+  async function openedOnPhone() {
+    let clock = GOAL_NOW
+    api.readGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
+    const hook = renderHook(({ inFront }) => useGoalLoop('shop', { now: () => clock, inFront }), {
+      initialProps: { inFront: true },
+    })
+    await act(async () => {})
+    api.lookAtGoalLoop.mockImplementation(async () => looked(clock))
+    await act(async () => vi.advanceTimersByTime(GOAL_LOOP_LOOK_AFTER_MS))
+    expect(api.lookAtGoalLoop).toHaveBeenCalledTimes(1)
+    return {
+      ...hook,
+      leave: () => act(async () => hook.rerender({ inFront: false })),
+      back: async (after: number) => {
+        clock += after
+        await act(async () => hook.rerender({ inFront: true }))
+      },
+    }
+  }
+
+  it('notes the look on leaving, and opens anew after a while', async () => {
+    const { result, leave, back } = await openedOnPhone()
+    expect(result.current.dashboard?.since?.rounds).toBe('2 rounds')
+    await leave()
+    await act(async () => vi.advanceTimersByTime(GOAL_LOOP_LOOK_AFTER_MS))
+    expect(api.lookAtGoalLoop).toHaveBeenCalledTimes(2)
+    api.readGoalLoop.mockResolvedValue(looked(GOAL_NOW))
+    await back(GOAL_LOOP_AWAY_MS)
+    expect(result.current.dashboard?.since?.rounds).toBe('0 rounds')
+    await act(async () => vi.advanceTimersByTime(GOAL_LOOP_LOOK_AFTER_MS))
+    expect(api.lookAtGoalLoop).toHaveBeenCalledTimes(3)
+  })
+
+  it('stays as it was after a moment away', async () => {
+    const { result, leave, back } = await openedOnPhone()
+    await leave()
+    api.readGoalLoop.mockClear()
+    await back(GOAL_LOOP_AWAY_MS - 1)
+    expect(api.readGoalLoop).not.toHaveBeenCalled()
+    expect(result.current.dashboard?.since?.rounds).toBe('2 rounds')
   })
 })
 
