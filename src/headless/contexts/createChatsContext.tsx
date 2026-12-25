@@ -36,7 +36,7 @@ import { ChatAttachmentUploadStore } from '../utils/chatAttachmentUploads'
 import type { ChatContextCheckpointEvent, ChatRecordingRef } from 'thefactory-tools/types'
 import { ChatContextCheckpointLog } from '../utils/ChatContextCheckpointLog'
 import { chatContextCheckpointOfEvent } from '../utils/chatContextFill'
-import { errorStatus } from '../api/errorMessage'
+import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import { appNoteRefusal } from '../api/helpers'
 import {
   buildChatPromptVariables,
@@ -1404,7 +1404,12 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         // the running one, which would otherwise start the moment it ends.
         try {
           await abortChatCompletion({ body: { context: ctx }, throwOnError: true })
-        } catch {
+        } catch (err) {
+          if (errorStatus(err) === 409) {
+            if (runId) userAbortedRunIdsRef.current.delete(runId)
+            updateLiveState(ctx, { sendError: new Error(extractErrorMessage(err, '')) })
+            return
+          }
           // 404 means no completion was in flight — harmless. Other errors
           // are intentionally swallowed: the user already chose to abort,
           // and the in-flight call (if any) will surface its own outcome.
