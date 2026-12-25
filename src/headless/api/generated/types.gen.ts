@@ -104405,6 +104405,16 @@ export type ExecuteToolErrors = {
   /**
    * Default Response
    */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   500: {
     error: string
     code?: string
