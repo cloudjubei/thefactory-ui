@@ -238,7 +238,10 @@ describe('the budget, going on and a start', () => {
     expect(store.shownLoop()).toMatchObject({ state: 'working', budgetUsd: 450 })
     expect(await store.raiseBudget(250)).toBe(false)
     await sent
-    expect(api.raiseGoalLoopBudget).toHaveBeenCalledExactlyOnceWith('loop-1', { byUsd: 250, ...VIA })
+    expect(api.raiseGoalLoopBudget).toHaveBeenCalledExactlyOnceWith('loop-1', {
+      byUsd: 250,
+      ...VIA,
+    })
     expect(await store.raiseBudget(0)).toBe(false)
   })
 
