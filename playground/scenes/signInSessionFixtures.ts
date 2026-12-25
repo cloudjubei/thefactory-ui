@@ -74,6 +74,12 @@ export const SIGN_IN_PROMPTS: Record<string, SignInSessionView> = {
   'code-asked': view(
     prompt({ message: 'Enter the code from your email.', input: { label: 'Code' } }),
   ),
+  choice: view(
+    prompt({
+      message: 'Select a plan for sam@acme.dev:\n1. Starter quota\n2. Work plan',
+      input: { label: 'Type the number of your choice' },
+    }),
+  ),
   alternative: view(WITH_ALTERNATIVE),
   switching: view(WITH_ALTERNATIVE, { switching: true }),
   paste: view(BROWSER, { answering: true }),
