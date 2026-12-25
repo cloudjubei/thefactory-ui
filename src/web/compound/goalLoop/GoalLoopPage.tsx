@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import type { LaunchModelChipSlot, UseGoalLoop } from '../../../headless'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { GOAL_LOOP_COPY, type LaunchModelChipSlot, type UseGoalLoop } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import Spinner from '../../primitives/Spinner'
 import GoalLoopBanner from './GoalLoopBanner'
@@ -28,9 +28,9 @@ export type GoalLoopPageProps = {
 
 function TwoColumns({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-3.5 @max-[980px]:grid-cols-[minmax(0,1fr)_270px] @max-[760px]:grid-cols-[minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-3.5 @max-[981px]:grid-cols-[minmax(0,1fr)_270px] @max-[761px]:grid-cols-[minmax(0,1fr)]">
       {children}
-      <div className="flex min-w-0 flex-col gap-3.5 @max-[520px]:contents">{side}</div>
+      <div className="flex min-w-0 flex-col gap-3.5 @max-[521px]:contents">{side}</div>
     </div>
   )
 }
@@ -50,16 +50,32 @@ export default function GoalLoopPage({
 }: GoalLoopPageProps) {
   const { dashboard, panel } = loop
   const unread = !dashboard && loop.error !== null && loop.start.goals.length === 0
-  const error = loop.error ? (
-    <Alert variant="error" {...(unread ? {} : { onDismiss: loop.dismissError })}>
-      {loop.error}
-    </Alert>
-  ) : null
+  const pageRef = useRef<HTMLDivElement>(null)
+  const panelOpen = panel !== undefined
+  useEffect(() => {
+    if (!panelOpen) return
+    return () => {
+      if (document.activeElement === document.body) pageRef.current?.focus({ preventScroll: true })
+    }
+  }, [panelOpen])
 
   if (!dashboard) {
     return (
       <div className="flex flex-col gap-3.5 px-4 py-14 text-[13px] leading-[1.45] text-(--text-primary)">
-        {error}
+        {unread ? (
+          <Alert>
+            {loop.error}{' '}
+            <button
+              type="button"
+              onClick={loop.readAgain}
+              className="font-medium text-(--accent-primary) hover:underline"
+            >
+              {GOAL_LOOP_COPY.diffAgain}
+            </button>
+          </Alert>
+        ) : loop.error ? (
+          <Alert onDismiss={loop.dismissError}>{loop.error}</Alert>
+        ) : null}
         {!loop.loaded ? (
           <span className="flex justify-center text-(--text-muted)">
             <Spinner size={20} />
@@ -71,7 +87,11 @@ export default function GoalLoopPage({
     )
   }
   return (
-    <div className="text-[13px] leading-[1.45] text-(--text-primary)">
+    <div
+      ref={pageRef}
+      tabIndex={-1}
+      className="text-[13px] leading-[1.45] text-(--text-primary) outline-none"
+    >
       <GoalLoopHeader
         header={dashboard.header}
         {...(onAsk ? { onAsk } : {})}
@@ -79,9 +99,10 @@ export default function GoalLoopPage({
         onConfirmStop={() => void loop.confirmStop()}
         onCancelStop={loop.cancelStop}
         onStartAgain={() => void loop.startAgain()}
+        error={loop.error}
+        onDismissError={loop.dismissError}
       />
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-3.5 px-5 pt-4 pb-8 @max-[520px]:gap-3 @max-[520px]:px-3 @max-[520px]:pt-3 @max-[520px]:pb-7">
-        {error}
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-3.5 px-5 pt-4 pb-8 @max-[521px]:gap-3 @max-[521px]:px-3 @max-[521px]:pt-3 @max-[521px]:pb-7">
         {dashboard.banner ? (
           <GoalLoopBanner
             banner={dashboard.banner}
@@ -132,6 +153,7 @@ export default function GoalLoopPage({
           diffOf={loop.diffOf}
           readDiff={loop.readDiff}
           canApprove={loop.canApprove}
+          tooLarge={loop.tooLarge}
           approve={loop.approve}
           reject={loop.reject}
         />

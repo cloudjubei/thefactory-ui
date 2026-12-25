@@ -144,15 +144,15 @@ describe('useGoalLoop', () => {
     expect(result.current.start.canStart).toBe(false)
     act(() => {
       result.current.start.choose('goal-2')
-      result.current.start.setBudget('$1,250x')
+      result.current.start.setBudget('$1,250.50')
       result.current.start.modelChip.onPickCli('codex', undefined, 'gpt-5')
     })
-    expect(result.current.start).toMatchObject({ budget: '1250', canStart: true })
+    expect(result.current.start).toMatchObject({ budget: '$1,250.50', canStart: true })
     api.startGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
     await act(async () => void (await result.current.start.go()))
     expect(api.startGoalLoop).toHaveBeenCalledWith({
       goalId: 'goal-2',
-      spendCapUsd: 1250,
+      spendCapUsd: 1250.5,
       runner: 'cli',
       cliTool: 'codex',
       cliModel: 'gpt-5',

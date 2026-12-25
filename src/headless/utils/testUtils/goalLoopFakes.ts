@@ -97,13 +97,13 @@ export const GOAL_LIVE = {
   round: 5,
   step: 'Build',
   detail: 'attempt 1',
-  since: goalAt(59),
+  since: goalAt(59.8),
   costUsd: 4,
   tried: 'Try 5',
   runId: 'run-5',
 } satisfies GoalLoopView['live']
 
-/** The loop with round 5 at work. */
+/** The loop with round 5 at work: an hour in, and twelve minutes on its present step. */
 export const goalLoopAtWork = (over: Partial<GoalLoopView> = {}): GoalLoopView =>
   goalLoop({
     rounds: [
@@ -116,6 +116,7 @@ export const goalLoopAtWork = (over: Partial<GoalLoopView> = {}): GoalLoopView =
         why: '',
         before: 15,
         startedAt: goalAt(59),
+        costUsd: 4,
       }),
     ],
     live: GOAL_LIVE,

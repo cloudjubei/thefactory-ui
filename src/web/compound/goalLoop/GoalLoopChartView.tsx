@@ -94,7 +94,7 @@ export default function GoalLoopChartView({ chart, onOpenRound }: GoalLoopChartV
       )
   }
   return (
-    <div className="mx-4 pb-3 @max-[520px]:mx-3">
+    <div className="mx-4 pb-3 @max-[521px]:mx-3">
       <div ref={setFrame} className="relative" style={{ height }}>
         {layout ? (
           <svg
@@ -202,7 +202,7 @@ export default function GoalLoopChartView({ chart, onOpenRound }: GoalLoopChartV
             {layout.ends.map((end) => (
               <text
                 key={end.text}
-                x={layout.plot.right + 8}
+                x={end.x}
                 y={end.y}
                 className={`text-[12px] ${end.now ? 'fill-(--text-primary) font-bold' : 'fill-(--text-secondary)'}`}
               >

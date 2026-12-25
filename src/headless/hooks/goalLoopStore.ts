@@ -11,7 +11,11 @@ import {
   startGoalLoop,
   stopGoalLoop,
 } from '../api/goalLoopApi'
-import { applyGoalLoopAction, sameGoalLoopAction } from '../utils/goalLoopActions'
+import {
+  applyGoalLoopAction,
+  goalLoopActionWaits,
+  sameGoalLoopAction,
+} from '../utils/goalLoopActions'
 import {
   goalLoopCanStop,
   goalLoopDiffKey,
@@ -43,7 +47,8 @@ const EMPTY: GoalLoopState = {
  * A project's goal loop as its page shows it: the backend's last answer, and
  * the person's actions on their way shown at once over it — undone, with why,
  * when refused. An action asked again while it is on its way is not sent
- * twice. An answer that arrives while an action is on its way may be newer than
+ * twice; one that undoes another still on its way is sent once that has settled,
+ * and not at all when there is then nothing left to undo. An answer that arrives while an action is on its way may be newer than
  * the action's own, so the loop is then read again before the action counts as
  * done. The look “since your last look” counts from is held from the first
  * answer on, so noting this look never empties what the person came to read.
@@ -56,6 +61,9 @@ export class GoalLoopStore {
   private readonly _now: () => number
   private _answers = 0
   private _lookOf: string | undefined
+  /** The shown error is a read that failed: the next answer ends it, and nothing else does. */
+  private _unread = false
+  private _settled: Promise<unknown> = Promise.resolve()
 
   constructor(
     projectId: string,
@@ -88,7 +96,9 @@ export class GoalLoopStore {
       answer,
       loaded: true,
       ...(known ? {} : { look: loop?.look }),
+      ...(this._unread ? { error: null } : {}),
     })
+    this._unread = false
   }
 
   /** The loop as shown: the backend's, with every action on its way applied. */
@@ -103,13 +113,28 @@ export class GoalLoopStore {
     const at = this._answers
     try {
       const answer = await readGoalLoop(this._projectId)
-      if (at !== this._answers) return
-      this._take(answer)
-      this._set({ error: null })
+      if (at === this._answers) this._take(answer)
     } catch (err) {
       if (at !== this._answers) return
-      this._set({ loaded: true, error: extractErrorMessage(err, GOAL_LOOP_COPY.loadFailed) })
+      this._unread = this._unread || this._state.error === null
+      this._set({
+        loaded: true,
+        ...(this._unread ? { error: extractErrorMessage(err, GOAL_LOOP_COPY.loadFailed) } : {}),
+      })
     }
+  }
+
+  /** Try a first read that failed again. */
+  readAgain = async (): Promise<void> => {
+    this._setError(null)
+    this._set({ loaded: this._state.answer !== undefined })
+    await this.refresh()
+  }
+
+  /** Show why something the person asked for was refused, or put the shown reason away. */
+  private _setError(error: string | null): void {
+    this._unread = false
+    this._set({ error })
   }
 
   /** What the backend sent by itself, kept when it is this project's. */
@@ -126,19 +151,46 @@ export class GoalLoopStore {
     action: GoalLoopAction,
     send: (decided: { decidedVia: ProcessDecisionClient }) => Promise<GoalLoopAnswer>,
   ): Promise<boolean> {
-    if (this._state.pending.some((a) => sameGoalLoopAction(a, action))) return false
-    this._set({ pending: [...this._state.pending, action], error: null })
+    const { pending } = this._state
+    const twice = goalLoopActionWaits(action)
+      ? pending.filter(goalLoopActionWaits).slice(-1)
+      : pending
+    if (twice.some((a) => sameGoalLoopAction(a, action))) return false
+    this._setError(null)
+    this._set({ pending: [...pending, action] })
+    if (!goalLoopActionWaits(action)) return this._send(action, send)
+    const undoes = pending.some(goalLoopActionWaits)
+    const sent = this._settled.then(() => {
+      if (!undoes || this._applies(action)) return this._send(action, send)
+      this._drop(action)
+      return false
+    })
+    this._settled = sent
+    return sent
+  }
+
+  /** Whether an action still changes the loop as the backend has it. */
+  private _applies(action: GoalLoopAction): boolean {
+    const loop = this._state.answer?.loop
+    return !!loop && applyGoalLoopAction(loop, action, this._now()) !== loop
+  }
+
+  private _drop(action: GoalLoopAction): void {
+    this._set({ pending: this._state.pending.filter((a) => a !== action) })
+  }
+
+  private async _send(
+    action: GoalLoopAction,
+    send: (decided: { decidedVia: ProcessDecisionClient }) => Promise<GoalLoopAnswer>,
+  ): Promise<boolean> {
     const answers = this._answers
-    const others = () => this._state.pending.filter((a) => a !== action)
     try {
       await this._settle(answers, await send({ decidedVia: this._client() }))
-      this._set({ pending: others() })
+      this._drop(action)
       return true
     } catch (err) {
-      this._set({
-        pending: others(),
-        error: extractErrorMessage(err, GOAL_LOOP_COPY.actionFailed),
-      })
+      this._drop(action)
+      this._setError(extractErrorMessage(err, GOAL_LOOP_COPY.actionFailed))
       void this._reread()
       return false
     }
@@ -158,7 +210,8 @@ export class GoalLoopStore {
   /** Start a loop, once at a time; a start without a goal or a budget is not sent. */
   start = async ({ goalId, spendCapUsd, agent }: GoalLoopStart): Promise<boolean> => {
     if (this._state.starting || !goalId || !(spendCapUsd > 0)) return false
-    this._set({ starting: true, error: null })
+    this._setError(null)
+    this._set({ starting: true })
     const answers = this._answers
     try {
       await this._settle(
@@ -168,10 +221,8 @@ export class GoalLoopStore {
       this._set({ starting: false, choosing: false })
       return true
     } catch (err) {
-      this._set({
-        starting: false,
-        error: extractErrorMessage(err, GOAL_LOOP_COPY.actionFailed),
-      })
+      this._set({ starting: false })
+      this._setError(extractErrorMessage(err, GOAL_LOOP_COPY.actionFailed))
       return false
     }
   }
@@ -276,6 +327,6 @@ export class GoalLoopStore {
   }
 
   dismissError = (): void => {
-    if (this._state.error !== null) this._set({ error: null })
+    if (this._state.error !== null) this._setError(null)
   }
 }

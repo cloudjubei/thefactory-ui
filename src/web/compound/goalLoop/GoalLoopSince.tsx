@@ -10,7 +10,7 @@ export type GoalLoopSinceProps = {
 
 function Fact({ children }: { children: ReactNode }) {
   return (
-    <span className="border-l border-(--accent-soft-border) pl-3 @max-[520px]:basis-full @max-[520px]:border-0 @max-[520px]:pl-0">
+    <span className="border-l border-(--accent-soft-border) pl-3 @max-[521px]:basis-full @max-[521px]:border-0 @max-[521px]:pl-0">
       {children}
     </span>
   )
@@ -37,10 +37,10 @@ export default function GoalLoopSince({ since, onOpenRound }: GoalLoopSinceProps
         <CostChip label={since.cost} />
       </div>
       {since.lines.length > 0 ? (
-        <div className="mt-2.5 grid grid-cols-[150px_90px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-t border-(--accent-soft-border) py-2 @max-[520px]:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="mt-2.5 grid grid-cols-[150px_90px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-t border-(--accent-soft-border) py-2 @max-[521px]:grid-cols-[minmax(0,1fr)_auto]">
           <b className="pt-px font-bold">{since.name}</b>
           <span className="pt-px tabular-nums">{since.number}</span>
-          <span className="flex flex-col gap-[5px] @max-[520px]:col-span-full">
+          <span className="flex flex-col gap-[5px] @max-[521px]:col-span-full">
             {since.lines.map((round) => (
               <button
                 key={round.n}

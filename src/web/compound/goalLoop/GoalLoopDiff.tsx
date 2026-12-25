@@ -37,7 +37,7 @@ function ReadDiff({
         <IconChevron className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} />
         <span>{view.files}</span>
         <span className="text-(--status-done-soft-fg)">{view.added}</span>
-        <span className="text-(--status-stuck-soft-fg)">{view.removed}</span>
+        <span className="text-(--status-stuck-soft-fg) dark:text-red-300">{view.removed}</span>
       </button>
       {open && view.changes.length > 0 ? (
         <>
@@ -57,7 +57,7 @@ function ReadDiff({
                 </div>
               ) : null}
               {file.patch ? (
-                <StructuredUnifiedDiff patch={file.patch} />
+                <StructuredUnifiedDiff legible patch={file.patch} />
               ) : (
                 <div className="px-3 py-2 text-(--text-muted)">{file.note}</div>
               )}

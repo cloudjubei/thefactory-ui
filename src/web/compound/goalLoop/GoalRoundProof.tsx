@@ -19,9 +19,7 @@ export default function GoalRoundProof({
   const { first, repaired, lost, review, diff } = round
   return (
     <>
-      {first ? (
-        <GoalLookFirst title={first.title} lines={first.lines.map((text) => ({ text }))} />
-      ) : null}
+      {first ? <GoalLookFirst {...first} /> : null}
       {repaired ? <GoalTests {...repaired} tone="good" /> : null}
       {lost ? <GoalTests {...lost} tone="bad" /> : null}
       {review ? (

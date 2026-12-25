@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { GOAL_LOOP_COPY, type GoalLoopHeaderView } from '../../../headless'
 import { IconChat, IconPlay } from '../../icons'
+import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import HeaderBar from '../HeaderBar'
 import RunModelChip from '../chat/signoff/RunModelChip'
@@ -16,19 +17,25 @@ export type GoalLoopHeaderProps = {
   onConfirmStop: () => void
   onCancelStop: () => void
   onStartAgain: () => void
+  /** Why an action was taken back: here it is seen wherever the page is scrolled to. */
+  error?: string | null
+  onDismissError?: () => void
 }
 
 function HeaderButton({
+  ref,
   label,
   onClick,
   children,
 }: {
+  ref?: Ref<HTMLButtonElement>
   label: string
   onClick: () => void
   children: ReactNode
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       aria-label={label}
@@ -52,8 +59,20 @@ export default function GoalLoopHeader({
   onConfirmStop,
   onCancelStop,
   onStartAgain,
+  error = null,
+  onDismissError,
 }: GoalLoopHeaderProps) {
   const { ask, stop } = GOAL_LOOP_COPY
+  const stopRef = useRef<HTMLButtonElement>(null)
+  const againRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const asked = header.stopAsk !== undefined
+  const wasAsked = useRef(asked)
+  useEffect(() => {
+    if (asked) keepRef.current?.focus()
+    else if (wasAsked.current) (stopRef.current ?? againRef.current)?.focus()
+    wasAsked.current = asked
+  }, [asked])
   return (
     <HeaderBar
       page
@@ -76,12 +95,12 @@ export default function GoalLoopHeader({
             </HeaderButton>
           ) : null}
           {header.canStop ? (
-            <HeaderButton label={stop.button} onClick={onRequestStop}>
+            <HeaderButton ref={stopRef} label={stop.button} onClick={onRequestStop}>
               <span aria-hidden className="size-3 rounded-[2px] bg-(--status-stuck-bg)" />
             </HeaderButton>
           ) : null}
           {header.canStartAgain ? (
-            <HeaderButton label={stop.again} onClick={onStartAgain}>
+            <HeaderButton ref={againRef} label={stop.again} onClick={onStartAgain}>
               <IconPlay className="size-4" />
             </HeaderButton>
           ) : null}
@@ -92,16 +111,24 @@ export default function GoalLoopHeader({
         <div
           role="alertdialog"
           aria-label={stop.button}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onCancelStop()
+          }}
           className="flex basis-full flex-wrap items-center gap-2 rounded-lg border border-(--status-stuck-soft-border) bg-(--status-stuck-soft-bg) px-3 py-2.5 text-[13px] text-(--status-stuck-soft-fg)"
         >
           <span className="flex-[1_1_260px]">{header.stopAsk}</span>
           <Button variant="danger" size="sm" onClick={onConfirmStop}>
             {stop.confirm}
           </Button>
-          <Button variant="secondary" size="sm" onClick={onCancelStop}>
+          <Button ref={keepRef} variant="secondary" size="sm" onClick={onCancelStop}>
             {stop.cancel}
           </Button>
         </div>
+      ) : null}
+      {error ? (
+        <Alert className="basis-full" {...(onDismissError ? { onDismiss: onDismissError } : {})}>
+          {error}
+        </Alert>
       ) : null}
     </HeaderBar>
   )

@@ -5,9 +5,9 @@ export type GoalLoopFiguresProps = { tiles: readonly GoalLoopTile[] }
 function Figure({ tile }: { tile: GoalLoopTile }) {
   const percent = tile.bar === undefined ? undefined : Math.round(tile.bar * 100)
   return (
-    <div className="flex min-w-0 flex-col gap-[3px] rounded-xl border border-(--border-subtle) bg-(--surface-raised) px-4 py-3 text-(--text-secondary) @max-[520px]:px-3 @max-[520px]:py-2.5">
+    <div className="flex min-w-0 flex-col gap-[3px] rounded-xl border border-(--border-subtle) bg-(--surface-raised) px-4 py-3 text-(--text-secondary) @max-[521px]:px-3 @max-[521px]:py-2.5">
       <span className="text-[12px] leading-4">{tile.label}</span>
-      <span className="text-[28px] leading-[34px] font-semibold text-(--text-primary) tabular-nums @max-[520px]:text-[24px] @max-[520px]:leading-[30px]">
+      <span className="text-[28px] leading-[34px] font-semibold text-(--text-primary) tabular-nums @max-[521px]:text-[24px] @max-[521px]:leading-[30px]">
         {tile.value}
       </span>
       {percent !== undefined ? (
@@ -33,7 +33,7 @@ function Figure({ tile }: { tile: GoalLoopTile }) {
 /** The loop's four figures: where its number is, how far to the target, its rounds, its budget. */
 export default function GoalLoopFigures({ tiles }: GoalLoopFiguresProps) {
   return (
-    <div className="grid grid-cols-4 gap-3 @max-[760px]:grid-cols-2 @max-[520px]:gap-2">
+    <div className="grid grid-cols-4 gap-3 @max-[761px]:grid-cols-2 @max-[521px]:gap-2">
       {tiles.map((tile) => (
         <Figure key={tile.key} tile={tile} />
       ))}

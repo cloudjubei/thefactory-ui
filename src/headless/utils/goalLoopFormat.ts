@@ -1,5 +1,5 @@
 import { formatCostUSD } from './costDetails'
-import { GOAL_LOOP_NO_NUMBER } from './goalLoopViewConstants'
+import { GOAL_LOOP_COPY, GOAL_LOOP_NO_NUMBER } from './goalLoopViewConstants'
 
 const MIN_MS = 60_000
 const HOUR_MS = 60 * MIN_MS
@@ -12,6 +12,11 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+
+/** What a round tried, or its number while it has said nothing of it: its agent never started. Pure. */
+export function goalRoundTried({ n, tried }: { n: number; tried: string }): string {
+  return tried || GOAL_LOOP_COPY.roundName(n)
+}
 
 /** The goal's number, or that it was not read. Pure. */
 export function goalNumber(value: number | undefined): string {

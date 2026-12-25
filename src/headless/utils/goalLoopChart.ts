@@ -1,8 +1,10 @@
 import type { GoalLoopView } from 'thefactory-tools/types'
-import { goalDay, goalNumber, goalStamp, goalTime } from './goalLoopFormat'
+import { goalDay, goalNumber, goalRoundTried, goalStamp, goalTime } from './goalLoopFormat'
 import {
   GOAL_LOOP_CHART_DAY_GAP,
   GOAL_LOOP_CHART_END_GAP,
+  GOAL_LOOP_CHART_END_ROOM,
+  GOAL_LOOP_CHART_END_ROOM_AT_MARK,
   GOAL_LOOP_CHART_HOUR_GAP,
   GOAL_LOOP_CHART_MARGINS,
   GOAL_LOOP_CHART_MIN_PLOT,
@@ -44,11 +46,14 @@ export function goalLoopChart(
   loop: GoalLoopView,
   { now, look }: { now: number; look?: GoalLoopLook | undefined },
 ): GoalLoopChart {
-  const points = loop.rounds
+  let kept = loop.start
+  const points = [...loop.rounds]
+    .sort((a, b) => a.n - b.n)
     .flatMap((round): GoalLoopChartPoint[] => {
       if (!round.result) return []
       const at = round.endedAt ?? round.startedAt
-      const level = round.result === 'kept' ? (round.after ?? round.before) : round.before
+      if (round.result === 'kept') kept = round.after ?? kept
+      const level = kept ?? round.before
       const label = GOAL_ROUND_RESULTS[round.result].label
       return [
         {
@@ -58,12 +63,11 @@ export function goalLoopChart(
           value: round.after ?? level,
           level,
           title: `${GOAL_LOOP_COPY.roundName(round.n)} · ${label}`,
-          tried: round.tried,
+          tried: goalRoundTried(round),
           line: `${round.why} · ${goalStamp(at)}`,
         },
       ]
     })
-    .sort((a, b) => a.n - b.n)
   const until = untilOf(loop, points, now)
   const days = (until - loop.startedAt) / DAY_MS
   const from = days < DAYS_FROM ? loop.startedAt : dayStart(loop.startedAt)
@@ -171,11 +175,21 @@ export function goalLoopChartLayout(
   }
 
   const words = GOAL_LOOP_COPY.chart
+  const marks = chart.points.map(({ n, result, at, value }) => ({
+    n,
+    result,
+    x: x(at),
+    y: y(value),
+  }))
+  const reach = GOAL_LOOP_CHART_END_ROOM_AT_MARK - GOAL_LOOP_CHART_END_ROOM
+  const atEdge = marks.some((mark) => mark.x > plot.right - reach)
+  const endX = plot.right + (atEdge ? GOAL_LOOP_CHART_END_ROOM_AT_MARK : GOAL_LOOP_CHART_END_ROOM)
   const ends = [
     ...(chart.now !== undefined
       ? [
           {
             text: compact ? goalNumber(chart.now) : words.now(goalNumber(chart.now)),
+            x: endX,
             y: y(chart.now) + LABEL_BASELINE,
             now: true,
           },
@@ -183,6 +197,7 @@ export function goalLoopChartLayout(
       : []),
     {
       text: words.target(goalNumber(chart.target)),
+      x: endX,
       y: y(chart.target) + LABEL_BASELINE,
       now: false,
     },
@@ -197,7 +212,7 @@ export function goalLoopChartLayout(
     height,
     plot,
     line,
-    marks: chart.points.map(({ n, result, at, value }) => ({ n, result, x: x(at), y: y(value) })),
+    marks,
     grid: valueTicks(min - pad, max + pad).map((value) => ({
       y: y(value),
       label: goalNumber(value),

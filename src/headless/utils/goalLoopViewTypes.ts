@@ -253,8 +253,8 @@ export type GoalLoopChartLayout = {
   targetY: number
   /** The band since the last look, up to now. */
   look?: { x: number; width: number }
-  /** The words at the right edge, moved apart where they would touch. */
-  ends: { text: string; y: number; now: boolean }[]
+  /** The words at the right edge, moved apart where they would touch, and clear of a mark on it. */
+  ends: { text: string; x: number; y: number; now: boolean }[]
 }
 
 export type GoalTestLine = {
@@ -265,6 +265,15 @@ export type GoalTestLine = {
   note?: Exclude<GoalLostTest['now'], 'failed'>
 }
 
+/** One thing to look at first. */
+export type GoalLookLine = {
+  text: string
+  /** Its file and line, where the text does not name the file itself. */
+  where?: string
+  /** The round it came from, where several are listed together. */
+  round?: number
+}
+
 /** A round's evidence, the same in its own panel and in the sign-off. */
 export type GoalRoundEvidence = {
   n: number
@@ -272,7 +281,7 @@ export type GoalRoundEvidence = {
   /** “Round 15 · 3 fewer failing”. */
   line: string
   /** What to look at first, or that there is nothing. This and the rest are absent for a round that was not measured. */
-  first?: { title: string; lines: string[] }
+  first?: { title: string; lines: GoalLookLine[] }
   repaired?: { title: string; tests: GoalTestLine[] }
   lost?: { title: string; tests: GoalTestLine[] }
   review?: { title: string; text: string }
@@ -314,7 +323,7 @@ export type GoalSignOffPanel = {
   /** Something the host has to say about this sign-off: nothing was brought in, and why. */
   notice?: string
   checks: string[]
-  first?: { title: string; lines: { text: string; round?: number }[] }
+  first?: { title: string; lines: GoalLookLine[] }
   rounds: GoalSignOffRound[]
   /** The change of the one commit an approval brings in. */
   whole: { title: string; diff: GoalLoopDiffRef }
@@ -343,7 +352,8 @@ export type GoalLoopDashboard = {
   since?: GoalLoopSinceView
   tiles: GoalLoopTile[]
   chart: { title: string; meta: string; data: GoalLoopChart }
-  needs?: { title: string; line: string }
+  /** `notice`: why the last approval of it brought nothing in. */
+  needs?: { title: string; line: string; notice?: string }
   live?: GoalLoopLiveView
   /** What stands in “Working now” without a round at work. */
   quiet?: string

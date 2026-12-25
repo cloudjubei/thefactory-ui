@@ -13,7 +13,7 @@ import {
   goalRoundRows,
   goalSignOffPanel,
 } from '../../headless/utils/goalLoopView'
-import { GOAL_LOOP_UPDATE_EVENT } from '../../headless/utils/goalLoopViewConstants'
+import { GOAL_LOOP_COPY, GOAL_LOOP_UPDATE_EVENT } from '../../headless/utils/goalLoopViewConstants'
 import {
   FAKE_GOAL_LOOP_EVENT,
   FAKE_GOAL_LOOP_LIMITS_SHOWN,
@@ -50,6 +50,7 @@ describe('the sample goal loop', () => {
       [FAKE.notBuilt('a'), round.notBuilt('a')],
       [FAKE.reportMissing, reading.reportMissing],
       [FAKE.stopped, round.stopped],
+      [FAKE.agentNotStarted, round.agentNotStarted],
       [FAKE.rejected, round.rejected],
       [FAKE.notConfirmed('a'), round.notConfirmed('a')],
       [FAKE.limit('a', 'b'), shown.limit('a', 'b')],
@@ -60,6 +61,7 @@ describe('the sample goal loop', () => {
       [FAKE.documentation('a'), shown.documentation('a')],
       [FAKE.waitSignOff(3), wait.signOff(3)],
       [FAKE.waitBudget, wait.budget],
+      [FAKE.waitOverlap(['a', 'b']), wait.overlap(['a', 'b'])],
       [FAKE.waitHostFault('a'), wait.hostFault('a')],
       [FAKE.waitNotConfirmed('a'), wait.notConfirmed('a')],
       [FAKE.endedTarget, ended.target],
@@ -123,6 +125,51 @@ describe('the sample goal loop', () => {
     expect(new Set(FAKE_GOAL_TESTS).size).toBe(31)
   })
 
+  it('closes a batch only for a reason the loop has', () => {
+    const others: Partial<Record<FakeGoalLoopSceneId, Record<number, string>>> = {
+      between: { 2: 'its budget, raised since' },
+      needs: { 2: 'its budget, raised since' },
+      'needs-pasted': { 2: 'its budget, raised since' },
+      'not-brought-in': { 2: 'its budget, raised since' },
+      'not-confirmed': { 2: 'its budget, raised since' },
+      budget: { 3: 'its budget' },
+      reached: { 4: 'the target' },
+      ended: { 3: 'three rounds without a keep' },
+    }
+    for (const scene of WITH_LOOP) {
+      const { rounds, state } = loopOf(scene)
+      const last = rounds.at(-1)!.batch
+      const lastClosed = state === 'budget' || state === 'reached' || state === 'ended'
+      for (let batch = 1; batch <= (lastClosed ? last : last - 1); batch++) {
+        const own = rounds.filter((round) => round.batch === batch)
+        const kept = own.filter((round) => round.result === 'kept').length
+        const counted = own.filter((round) => round.result !== 'void').length
+        const why = kept >= 3 || counted >= 8 ? 'its limits' : others[scene]?.[batch]
+        expect(why, `${scene}, batch ${batch}: ${kept} kept of ${counted}`).toBeDefined()
+      }
+    }
+  })
+
+  it('says of the last kept round whether it is in the project', () => {
+    const note = (scene: FakeGoalLoopSceneId) => goalRoundPanel(loopOf(scene), 15)!.note
+    const { signedOff, keptOnly } = GOAL_LOOP_COPY.round
+    for (const scene of ['working', 'needs', 'host-fault', 'stopped'] as const)
+      expect(note(scene), scene).toBe(keptOnly)
+    for (const scene of ['budget', 'reached', 'ended'] as const)
+      expect(note(scene), scene).toBe(signedOff)
+  })
+
+  it('gives every round that ended its verdict, and none that was dropped unmeasured a measurement', () => {
+    const steps = (n: number, scene: FakeGoalLoopSceneId = 'stopped') =>
+      loopOf(scene).rounds[n - 1]!.steps.map((step) => step.state)
+    expect(steps(15)).toEqual(['done', 'done', 'done', 'done', 'done'])
+    expect(steps(6)).toEqual(['done', 'off', 'off', 'off', 'done'])
+    expect(steps(12)).toEqual(['done', 'done', 'off', 'off', 'done'])
+    expect(steps(10)).toEqual(['done', 'done', 'done', 'bad', 'done'])
+    expect(steps(16)).toEqual(['done', 'done', 'done', 'off', 'done'])
+    expect(steps(16, 'not-started')).toEqual(['bad', 'off', 'off', 'off', 'done'])
+  })
+
   it('shows each state it is named after', () => {
     expect(page('working')).toMatchObject({
       header: { tone: { label: 'Working' } },
@@ -141,6 +188,21 @@ describe('the sample goal loop', () => {
       title: 'The last round could not be measured, twice',
       body: 'Docker is not running. The round’s work is safe and nothing was decided.',
     })
+    expect(page('host-fault').since).toMatchObject({ rounds: '2 rounds', cost: '$44.20' })
+    expect(page('not-started').banner).toMatchObject({
+      title: 'The loop could not go on, twice',
+      body: 'Its agent did not start. Nothing kept was lost.',
+    })
+    expect(page('between')).toMatchObject({
+      header: { tone: { label: 'Working' } },
+      quiet: 'Nothing yet. It goes on by itself.',
+    })
+    expect(page('between')).not.toHaveProperty('needs')
+    expect(page('not-brought-in').needs).toMatchObject({
+      title: 'Sign off 3 kept changes',
+      notice: expect.stringContaining('Nothing was brought in'),
+    })
+    expect(page('needs').needs).not.toHaveProperty('notice')
     expect(page('not-confirmed').banner?.body).toContain('2 tests that passed now fail.')
     expect(answer('none')).not.toHaveProperty('loop')
     expect(answer('none').goals[0]!.line).toBe('Counted tests failing: down to 0')
@@ -171,6 +233,7 @@ describe('the sample goal loop', () => {
     const panel = goalSignOffPanel(loop)!
     expect(panel.first!.lines[0]).toEqual({
       text: 'Holds a value the tests expect: billing/invoiceTotals.ts',
+      where: 'src/graph/affectedSubgraph.ts:132',
       round: 15,
     })
     expect(goalSignOffPanel(loopOf('needs'))!.first!.lines[0]!.text).not.toContain('Holds a value')
@@ -206,15 +269,16 @@ describe('the sample goal loop', () => {
   })
 
   it('marks the run of the round at work as a round, with the steps of the real one', () => {
-    const run = fakeGoalRoundRun(loopOf('working'))!
+    const run = fakeGoalRoundRun(loopOf('working'), now)!
     expect(run).toMatchObject({
       id: 'fake-goal-round-16',
       title: 'What breaks?: round 16',
       goalRound: { loopId: loopOf('working').id, round: 16 },
     })
+    expect(run.totals).toMatchObject({ costUsd: 9.5, workMs: 37 * 60_000 })
     expect(run.plan.steps.map(({ id, name, kind }) => ({ id, name, kind }))).toEqual(
       GOAL_ROUND_PROCESS_DEFINITION.steps.map(({ id, name, kind }) => ({ id, name, kind })),
     )
-    expect(fakeGoalRoundRun(loopOf('needs'))).toBeUndefined()
+    expect(fakeGoalRoundRun(loopOf('needs'), now)).toBeUndefined()
   })
 })

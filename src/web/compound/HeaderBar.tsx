@@ -87,7 +87,7 @@ export default function HeaderBar({
   }
   return (
     <header
-      className={`${position} flex shrink-0 flex-wrap items-center gap-2.5 border-b border-(--border-subtle) bg-(--surface-raised) ${page ? 'px-3 py-2.5 @min-[520px]:px-5 @min-[520px]:py-3' : 'px-3.5 py-2.5'}`}
+      className={`${position} flex shrink-0 flex-wrap items-center gap-2.5 border-b border-(--border-subtle) bg-(--surface-raised) ${page ? 'px-3 py-2.5 @min-[521px]:px-5 @min-[521px]:py-3' : 'px-3.5 py-2.5'}`}
     >
       {leading}
       <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">

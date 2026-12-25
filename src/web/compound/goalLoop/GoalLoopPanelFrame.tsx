@@ -41,7 +41,7 @@ export default function GoalLoopPanelFrame({
   )
   if (narrow) {
     return (
-      <BottomSheet isOpen onClose={onClose} ariaLabel={title}>
+      <BottomSheet isOpen onClose={onClose} ariaLabel={title} surface="overlay">
         <div className="flex h-full flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-(--border-subtle) px-4 pb-2">
             {heading}

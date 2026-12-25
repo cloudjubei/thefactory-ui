@@ -11,6 +11,7 @@ import {
   goalRoundRows,
   goalSignOffPanel,
   goalSignOffReady,
+  goalSignOffTooLarge,
 } from '../utils/goalLoopView'
 import {
   GOAL_LOOP_LOOK_AFTER_MS,
@@ -42,12 +43,14 @@ export type UseGoalLoop = {
   /** Why the loop could not be read, or an action was taken back. */
   error: string | null
   dismissError: () => void
+  /** Try a first read that failed again. */
+  readAgain: () => void
   /** The loop's page; absent while the start card stands there. */
   dashboard: GoalLoopDashboard | undefined
   /** The start card: no loop yet, or a new one after a reached target. */
   start: GoalLoopStartView & {
     choose: (goalId: string) => void
-    /** The budget as typed, digits only. */
+    /** The budget as typed; Start is off for anything that is no amount of money. */
     budget: string
     setBudget: (text: string) => void
     /** The shared launch chip's slot. */
@@ -73,6 +76,8 @@ export type UseGoalLoop = {
   readDiff: (ref: GoalLoopDiffRef) => void
   /** Off until every change of the sign-off has been read. */
   canApprove: boolean
+  /** What the sign-off's changes leave out because it is too large. */
+  tooLarge: string | undefined
   /** Shown at once and the panel closed; back with an error when refused. */
   approve: () => Promise<boolean>
   reject: (note: string) => Promise<boolean>
@@ -211,12 +216,13 @@ export function useGoalLoop(
     loaded: state.loaded,
     error: state.error,
     dismissError: store.dismissError,
+    readAgain: () => void store.readAgain(),
     dashboard,
     start: {
       ...startCard,
       choose: setChosen,
       budget,
-      setBudget: (text) => setBudgetText(text.replace(/\D/g, '')),
+      setBudget: setBudgetText,
       modelChip: slot,
       canStart: !!goalId && spendCapUsd !== undefined && !starting,
       go: () =>
@@ -233,6 +239,7 @@ export function useGoalLoop(
     diffOf: (ref) => state.diffs[goalLoopDiffKey(ref)] ?? READING,
     readDiff: (ref) => void store.readDiff(ref),
     canApprove: signOff !== undefined && goalSignOffReady(signOff, state.diffs),
+    tooLarge: signOff && goalSignOffTooLarge(signOff, state.diffs),
     approve: () => {
       const sent = store.approve()
       if (store.shownLoop()?.waits?.kind !== 'sign-off') close()

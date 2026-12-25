@@ -29,6 +29,8 @@ export type BottomSheetProps = {
   /** Maximum sheet height as a fraction of the viewport when using dynamic
    *  content-driven sizing. */
   maxHeightFraction?: number
+  /** `overlay` — the lighter panel colour, for a sheet over a page of the base colour. */
+  surface?: 'base' | 'overlay'
 }
 
 const TRANSITION_MS = 300
@@ -50,6 +52,7 @@ export function BottomSheet({
   heightFraction = 0.9,
   minHeightFraction,
   maxHeightFraction,
+  surface = 'base',
 }: BottomSheetProps) {
   const isDynamic = minHeightFraction !== undefined || maxHeightFraction !== undefined
   const dynamicMin =
@@ -161,7 +164,7 @@ export function BottomSheet({
           // without an animated catch-up; the spring-back / open animation
           // is driven by the same 300ms transition.
           transition: dragStartYRef.current !== null ? 'none' : 'transform 300ms ease-out',
-          background: 'var(--surface-base)',
+          background: `var(--surface-${surface})`,
           borderColor: 'var(--border-subtle)',
         }}
       >

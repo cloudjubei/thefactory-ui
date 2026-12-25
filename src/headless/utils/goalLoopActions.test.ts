@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GoalLoopView } from 'thefactory-tools/types'
-import { applyGoalLoopAction, sameGoalLoopAction } from './goalLoopActions'
+import { applyGoalLoopAction, goalLoopActionWaits, sameGoalLoopAction } from './goalLoopActions'
 import type { GoalLoopAction } from './goalLoopViewTypes'
 import { GOAL_NOW, goalLoop, goalLoopAtSignOff, goalLoopAtWork } from './testUtils/goalLoopFakes'
 
@@ -23,6 +23,24 @@ describe('an action shown before the backend answered', () => {
       endedAt: GOAL_NOW,
     })
     expect(resultOf(next, 3)!.result).toBe('kept')
+  })
+
+  it('stop leaves no step of the dropped round at work, and none measured that was not', () => {
+    const steps = (at: 'Build' | 'Measure') => {
+      const loop = goalLoopAtWork()
+      const names = ['Build', 'Checks', 'Review', 'Measure', 'Verdict'] as const
+      const stands = names.map((name, i) => ({
+        name,
+        state: i < names.indexOf(at) ? 'done' : name === at ? 'now' : 'off',
+      })) satisfies GoalLoopView['rounds'][number]['steps']
+      const rounds = loop.rounds.map((round) =>
+        round.n === 5 ? { ...round, steps: stands } : round,
+      )
+      const next = after({ ...loop, rounds }, { kind: 'stop', loopId })
+      return resultOf(next, 5)!.steps.map((step) => step.state)
+    }
+    expect(steps('Build')).toEqual(['done', 'off', 'off', 'off', 'done'])
+    expect(steps('Measure')).toEqual(['done', 'done', 'done', 'off', 'done'])
   })
 
   it('stop takes a waiting loop’s question away, and leaves an ended one alone', () => {
@@ -92,5 +110,12 @@ describe('an action shown before the backend answered', () => {
     expect(sameGoalLoopAction(stop, { ...stop })).toBe(true)
     expect(sameGoalLoopAction(stop, { kind: 'revive', loopId })).toBe(false)
     expect(sameGoalLoopAction(stop, { kind: 'stop', loopId: 'other' })).toBe(false)
+  })
+
+  it('lets only stop and start again wait for each other', () => {
+    expect(goalLoopActionWaits({ kind: 'stop', loopId })).toBe(true)
+    expect(goalLoopActionWaits({ kind: 'revive', loopId })).toBe(true)
+    expect(goalLoopActionWaits({ kind: 'go-on', loopId })).toBe(false)
+    expect(goalLoopActionWaits(signOff())).toBe(false)
   })
 })

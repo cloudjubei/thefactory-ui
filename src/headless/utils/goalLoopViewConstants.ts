@@ -17,6 +17,9 @@ export const GOAL_LOOP_ROUNDS_SHOWN = 8
 /** What the budget banner offers to add, in dollars; the first one leads. */
 export const GOAL_LOOP_BUDGET_STEPS: readonly number[] = [250, 500]
 
+/** A budget as a person types it, its amount as the first group. */
+export const GOAL_LOOP_BUDGET_PATTERN = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{0,2})?)$/
+
 /** The budget field's example, in dollars. */
 export const GOAL_LOOP_BUDGET_PLACEHOLDER = '250'
 
@@ -65,13 +68,17 @@ export const GOAL_LOOP_CHART_MARGINS = {
 
 /** The chart's height in pixels, wide and on a phone, and the width it is drawn as on a phone below. */
 export const GOAL_LOOP_CHART_HEIGHTS = { wide: 262, compact: 210 } as const
-export const GOAL_LOOP_CHART_COMPACT_BELOW = 440
+export const GOAL_LOOP_CHART_COMPACT_BELOW = 400
 
 /** The narrowest the chart's own plot gets, and the least room between two of its words. */
 export const GOAL_LOOP_CHART_MIN_PLOT = 60
 export const GOAL_LOOP_CHART_DAY_GAP = 48
 export const GOAL_LOOP_CHART_HOUR_GAP = 48
 export const GOAL_LOOP_CHART_END_GAP = 14
+
+/** From the plot's right edge to its words, and from a mark that stands on that edge. */
+export const GOAL_LOOP_CHART_END_ROOM = 8
+export const GOAL_LOOP_CHART_END_ROOM_AT_MARK = 14
 
 /** Every word of the Loop tab that is not in the loop's own record. */
 export const GOAL_LOOP_COPY = {
@@ -142,7 +149,7 @@ export const GOAL_LOOP_COPY = {
     afterSignOff: 'Nothing. It goes on after your sign-off.',
     notRunning: 'Nothing. The loop is not running.',
     before: 'Nothing yet. The first round is being prepared.',
-    between: 'Nothing yet. The next round is being prepared.',
+    between: 'Nothing yet. It goes on by itself.',
     at: (step: string, detail: string) => (detail ? `${step} · ${detail}` : step),
   },
 
@@ -171,6 +178,7 @@ export const GOAL_LOOP_COPY = {
     notMeasured: 'The last round could not be measured, twice',
     couldNotRun: 'The loop could not go on, twice',
     faultBody: (why: string) => `${why} The round’s work is safe and nothing was decided.`,
+    faultBodyNoWork: (why: string) => `${why} Nothing kept was lost.`,
     moved: 'The kept changes no longer hold',
     movedBody: (why: string) =>
       `The project changed since they were measured: ${why}. Going on drops these changes and starts from the project as it is now.`,
@@ -211,6 +219,8 @@ export const GOAL_LOOP_COPY = {
     onlyAllowed: 'Only allowed files changed',
     lookAt: (count: number) => `${counted(count, 'thing')} to look at`,
     whole: 'The one change you approve',
+    tooLarge: (paths: readonly string[]) =>
+      `${counted(paths.length, 'file')} ${paths.length === 1 ? 'is' : 'are'} too large to show: ${paths.join(', ')}`,
     compared: 'Maps of real projects',
     unstable: (count: number) => `${counted(count, 'test')} passed only sometimes`,
     notKept: (count: number) => `${counted(count, 'round')} not kept`,

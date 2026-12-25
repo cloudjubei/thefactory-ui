@@ -20,7 +20,10 @@ import GoalRoundProof from './GoalRoundProof'
 
 export type GoalSignOffPanelViewProps = {
   signOff: GoalSignOffPanel
-} & Pick<UseGoalLoop, 'closePanel' | 'diffOf' | 'readDiff' | 'canApprove' | 'approve' | 'reject'>
+} & Pick<
+  UseGoalLoop,
+  'closePanel' | 'diffOf' | 'readDiff' | 'canApprove' | 'tooLarge' | 'approve' | 'reject'
+>
 
 /** What is open for reading: one kept round, or the one change an approval brings in. */
 type Reading = number | 'whole'
@@ -76,6 +79,7 @@ function Decision({
   diffOf,
   readDiff,
   canApprove,
+  tooLarge,
   approve,
   reject,
 }: Omit<GoalSignOffPanelViewProps, 'closePanel'>) {
@@ -109,7 +113,13 @@ function Decision({
       <Button size="sm" variant="secondary" onClick={() => setRejecting(true)}>
         {WORDS.reject}
       </Button>
-      {canApprove ? null : failed.length > 0 ? (
+      {canApprove ? (
+        tooLarge ? (
+          <span className="min-w-0 flex-[1_1_260px] text-(--text-secondary) [overflow-wrap:anywhere]">
+            {tooLarge}
+          </span>
+        ) : null
+      ) : failed.length > 0 ? (
         <span role="alert" className="flex items-center gap-2 text-(--status-stuck-soft-fg)">
           {GOAL_LOOP_COPY.diffFailed}
           <button type="button" onClick={() => failed.forEach(readDiff)} className={LINK_CLASS}>

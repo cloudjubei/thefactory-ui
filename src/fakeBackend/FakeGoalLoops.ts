@@ -13,6 +13,7 @@ import {
   fakeFreshGoalLoop,
   fakeGoalLoopDiffOf,
   fakeGoalLoopScene,
+  fakeGoalLoopStopped,
   fakeGoalLoopWithRound,
   fakeGoalRoundRun,
   isFakeGoalLoopScene,
@@ -104,17 +105,7 @@ export class FakeGoalLoops {
     const loop = this._loop(loopId, refuse)
     if (this._isOver(loop)) return refuse(409, REFUSED.alreadyEnded)
     this._stoppedAt = { state: loop.state, waits: loop.waits }
-    const { live: _live, waits: _waits, ...rest } = loop
-    return this._put({
-      ...rest,
-      state: 'stopped',
-      line: TEXT.endedStopped,
-      rounds: loop.rounds.map((round) =>
-        round.result
-          ? round
-          : { ...round, result: 'dropped', why: TEXT.stopped, endedAt: this._now() },
-      ),
-    })
+    return this._put(fakeGoalLoopStopped(loop, this._now()))
   }
 
   revive(loopId: string, refuse: Refuse): GoalLoopAnswer {
@@ -130,21 +121,29 @@ export class FakeGoalLoops {
         waits: before.waits,
       })
     }
-    return this._put(this._nextRound(loop))
+    return this._put(
+      this._nextRound(loop, loop.state === 'stopped' ? this._openBatch(loop) : undefined),
+    )
   }
 
   goOn(loopId: string, refuse: Refuse): GoalLoopAnswer {
     const loop = this._loop(loopId, refuse)
     const { waits } = loop
     if (waits?.kind === 'host-fault') {
-      const open = loop.rounds.filter((round) => !round.result)
-      const rounds = loop.rounds.filter((round) => round.result)
-      const spent = open.reduce((sum, round) => sum + round.costUsd, 0)
+      const open = loop.rounds.find((round) => !round.result)
+      if (!open) return this._put(this._nextRound(loop, this._openBatch(loop)))
+      const rounds = loop.rounds.filter((round) => round !== open)
       return this._put(
         fakeGoalLoopWithRound(
-          { ...loop, rounds, spentUsd: loop.spentUsd - spent },
-          open[0]?.batch ?? this._nextBatch(loop),
-          { step: 'Measure', detail: TEXT.allTests, since: this._now(), costUsd: spent },
+          { ...loop, rounds, spentUsd: loop.spentUsd - open.costUsd },
+          open.batch,
+          {
+            step: 'Measure',
+            detail: TEXT.allTests,
+            startedAt: open.startedAt,
+            since: this._now(),
+            costUsd: open.costUsd,
+          },
         ),
       )
     }
@@ -186,7 +185,7 @@ export class FakeGoalLoops {
 
   /** The process run of the round at work. */
   run(): ProcessRun | undefined {
-    return this._answer.loop && fakeGoalRoundRun(this._answer.loop)
+    return this._answer.loop && fakeGoalRoundRun(this._answer.loop, this._now())
   }
 
   private _isOver({ state }: GoalLoopView): boolean {
@@ -198,12 +197,17 @@ export class FakeGoalLoops {
     return loop?.id === loopId ? loop : refuse(404, REFUSED.loopMissing)
   }
 
-  private _nextBatch(loop: GoalLoopView): number {
-    return Math.max(0, ...loop.rounds.map((round) => round.batch)) + 1
+  private _openBatch(loop: GoalLoopView): number {
+    return Math.max(1, ...loop.rounds.map((round) => round.batch))
   }
 
-  private _nextRound(loop: GoalLoopView): GoalLoopView {
-    return fakeGoalLoopWithRound(loop, this._nextBatch(loop), {
+  private _nextBatch(loop: GoalLoopView): number {
+    return loop.rounds.length > 0 ? this._openBatch(loop) + 1 : 1
+  }
+
+  /** The next round at work: in a new batch, unless the open one goes on. */
+  private _nextRound(loop: GoalLoopView, batch = this._nextBatch(loop)): GoalLoopView {
+    return fakeGoalLoopWithRound(loop, batch, {
       step: 'Build',
       detail: TEXT.attempt(1),
       since: this._now(),
@@ -218,7 +222,7 @@ export class FakeGoalLoops {
 
   /** The loop with its newest batch taken off again, back at the number it began with. */
   private _without(loop: GoalLoopView, why: string): GoalLoopView {
-    const batch = this._nextBatch(loop) - 1
+    const batch = this._openBatch(loop)
     const off = loop.rounds.filter((r) => r.batch === batch && r.result === 'kept')
     return {
       ...loop,

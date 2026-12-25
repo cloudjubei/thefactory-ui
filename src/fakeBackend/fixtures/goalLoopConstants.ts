@@ -1,13 +1,16 @@
 /** Every state of a goal loop the fake can show, by the id a scene and a browser run name it with. */
 export const FAKE_GOAL_LOOP_SCENES = [
   'working',
+  'between',
   'needs',
   'needs-pasted',
+  'not-brought-in',
   'budget',
   'reached',
   'stopped',
   'ended',
   'host-fault',
+  'not-started',
   'not-confirmed',
   'none',
 ] as const
@@ -84,6 +87,7 @@ export const FAKE_GOAL_LOOP_TEXT = {
   path: (path: string) => `changed a path it may not: ${path}`,
   notBuilt: (why: string) => `not built: ${why}`,
   reportMissing: 'the test report was missing',
+  agentNotStarted: 'its agent did not start',
   stopped: 'stopped by you',
   rejected: 'rejected by you',
   notConfirmed: (why: string) => `did not hold on the project as it is now: ${why}`,
@@ -96,6 +100,8 @@ export const FAKE_GOAL_LOOP_TEXT = {
   documentation: (path: string) => `Documentation changed: ${path}`,
   waitSignOff: (batch: number) => `Batch ${batch} is measured and waits for your sign-off.`,
   waitBudget: 'not enough for another round',
+  waitOverlap: (paths: readonly string[]) =>
+    `Nothing was brought in: your uncommitted work is in the same files: ${paths.join(', ')}. Commit or move it, then approve again.`,
   waitHostFault: (why: string) => `It could not go on, twice in a row: ${why}`,
   waitNotConfirmed: (why: string) =>
     `The kept changes do not hold on the project as it is now: ${why}`,

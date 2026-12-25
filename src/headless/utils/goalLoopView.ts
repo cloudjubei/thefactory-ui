@@ -5,6 +5,7 @@ import type {
   GoalLoopView,
   GoalLostTest,
   GoalRoundView,
+  GoalShownItem,
   GoalSummary,
 } from 'thefactory-tools/types'
 import {
@@ -14,11 +15,13 @@ import {
   goalDay,
   goalDuration,
   goalNumber,
+  goalRoundTried,
   goalSpent,
   goalStamp,
 } from './goalLoopFormat'
 import { goalLoopChart } from './goalLoopChart'
 import {
+  GOAL_LOOP_BUDGET_PATTERN,
   GOAL_LOOP_BUDGET_STEPS,
   GOAL_LOOP_COPY,
   GOAL_LOOP_ROUNDS_SHOWN,
@@ -40,6 +43,7 @@ import type {
   GoalLoopStartView,
   GoalLoopTile,
   GoalLoopToneKey,
+  GoalLookLine,
   GoalRoundEvidence,
   GoalRoundPanel,
   GoalRoundResult,
@@ -95,14 +99,21 @@ const withStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text
 const withoutStop = (text: string): string => text.replace(/\.$/, '')
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** What stopped it, twice: a round that could not be measured, or something before that. */
-function faultTitle(loop: GoalLoopView): string {
+/**
+ * What stopped it, twice: a round that could not be measured, or something before
+ * that. Only a round still open keeps its work: one that ended void was taken off.
+ */
+function faultOf(loop: GoalLoopView, why: string): Pick<GoalLoopBanner, 'title' | 'body'> {
+  const { banner } = COPY
   const last = [...loop.rounds].sort((a, b) => b.n - a.n)[0]
   const measuring = last?.steps.some(
     (step) =>
       step.name === GOAL_ROUND_MEASURE_STEP && (step.state === 'bad' || step.state === 'now'),
   )
-  return measuring ? COPY.banner.notMeasured : COPY.banner.couldNotRun
+  return {
+    title: measuring ? banner.notMeasured : banner.couldNotRun,
+    body: measuring && !last?.result ? banner.faultBody(why) : banner.faultBodyNoWork(why),
+  }
 }
 
 function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
@@ -136,8 +147,7 @@ function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
     return {
       kind: 'fault',
       tone: 'stuck',
-      title: faultTitle(loop),
-      body: banner.faultBody(withStop(capital(why))),
+      ...faultOf(loop, withStop(capital(why))),
       actions: goOn,
     }
   }
@@ -161,7 +171,10 @@ function sinceOf(
 ): GoalLoopSinceView | undefined {
   if (!look) return undefined
   const fresh = goalEndedRounds(loop).filter((round) => endOf(round) > look.at)
-  const costUsd = fresh.reduce((sum, round) => sum + round.costUsd, 0) + (loop.live?.costUsd ?? 0)
+  const costUsd = [...fresh, ...loop.rounds.filter((round) => !isEnded(round))].reduce(
+    (sum, round) => sum + round.costUsd,
+    0,
+  )
   return {
     title: COPY.look.title,
     ago: goalAgo(now, look.at),
@@ -178,7 +191,11 @@ function sinceOf(
     costUsd,
     cost: goalCost(costUsd),
     name: loop.name,
-    lines: fresh.map(({ n, result, tried }) => ({ n, result, tried })),
+    lines: fresh.map((round) => ({
+      n: round.n,
+      result: round.result,
+      tried: goalRoundTried(round),
+    })),
   }
 }
 
@@ -239,6 +256,18 @@ function quietOf(loop: GoalLoopView): string {
   return loop.state === 'ended' && loop.line ? loop.line : COPY.now.notRunning
 }
 
+/** What the host says of a sign-off beyond that it waits: nothing was brought in, and why. */
+function noticeOf({ waits }: GoalLoopView): string | undefined {
+  if (!waits?.signOff || waits.text === GOAL_LOOP_TEXT.wait.signOff(waits.signOff.batch)) {
+    return undefined
+  }
+  return waits.text || undefined
+}
+
+/** When the round at work began: its present step may have begun long after it. */
+const beganAt = (loop: GoalLoopView, live: NonNullable<GoalLoopView['live']>): number =>
+  loop.rounds.find((round) => round.n === live.round)?.startedAt ?? live.since
+
 /** The page of a loop: everything but its rounds' list and the panels. Pure. */
 export function goalLoopDashboard(
   loop: GoalLoopView,
@@ -253,6 +282,7 @@ export function goalLoopDashboard(
   const { signOff } = loop.waits ?? {}
   const canStop = goalLoopCanStop(loop)
   const { live } = loop
+  const notice = noticeOf(loop)
   return {
     id: loop.id,
     header: {
@@ -278,6 +308,7 @@ export function goalLoopDashboard(
           needs: {
             title: COPY.needs.signOff(signOff.rounds.length),
             line: COPY.needs.line(loop.name, goalNumber(signOff.before), goalNumber(signOff.after)),
+            ...(notice ? { notice } : {}),
           },
         }
       : {}),
@@ -287,7 +318,7 @@ export function goalLoopDashboard(
             title: COPY.roundName(live.round),
             tried: live.tried ?? '',
             step: COPY.now.at(live.step, live.detail),
-            duration: goalDuration(now - live.since),
+            duration: goalDuration(now - beganAt(loop, live)),
             costUsd: live.costUsd,
             cost: goalCost(live.costUsd),
             runId: live.runId,
@@ -328,7 +359,7 @@ export function goalRoundRows(
       n: round.n,
       result: round.result,
       resultLabel: GOAL_ROUND_RESULTS[round.result].label,
-      tried: round.tried,
+      tried: goalRoundTried(round),
       line: roundLine(round),
       when: goalAgo(now, endOf(round)),
       duration: goalDuration(endOf(round) - round.startedAt),
@@ -361,10 +392,20 @@ const testsOf = (
 ): { title: string; tests: GoalTestLine[] } | undefined =>
   tests.length > 0 ? { title: title(tests.length), tests } : undefined
 
+function lookLine({ text, path, line }: GoalShownItem, round?: number): GoalLookLine {
+  return {
+    text,
+    ...(path && !text.includes(path)
+      ? { where: line === undefined ? path : `${path}:${line}` }
+      : {}),
+    ...(round === undefined ? {} : { round }),
+  }
+}
+
 function evidenceOf(round: GoalRoundView): GoalRoundEvidence {
-  const base = { n: round.n, tried: round.tried, line: roundLine(round) }
+  const base = { n: round.n, tried: goalRoundTried(round), line: roundLine(round) }
   if (round.after === undefined) return base
-  const lines = round.shownFirst.map((item) => item.text)
+  const lines = round.shownFirst.map((item) => lookLine(item))
   const repaired = testsOf(
     COPY.round.repaired,
     round.repaired.map((id) => goalTestLine(id)),
@@ -383,13 +424,19 @@ function evidenceOf(round: GoalRoundView): GoalRoundEvidence {
   }
 }
 
+const { ended: ENDED } = GOAL_LOOP_TEXT
+const [GOAL_CHANGED = ''] = ENDED.goalChanged(['\n']).split('\n')
+
 /**
  * Whether a kept round is in the project already. A loop's answer does not say
- * so of a round: a batch after it, a reached target and an empty budget each
- * mean that its own batch was signed off.
+ * so of a round: a batch after it, a reached target, an empty budget and an end
+ * by its own limit each mean that its own batch was signed off. A loop that ended
+ * because its goal changed brought nothing more in.
  */
 function isSignedOff(loop: GoalLoopView, round: GoalRoundView): boolean {
-  if (loop.state === 'reached' || loop.state === 'budget') return true
+  const { state, line = '' } = loop
+  if (state === 'reached' || state === 'budget') return true
+  if (state === 'ended' && line !== ENDED.specChanged && !line.startsWith(GOAL_CHANGED)) return true
   return loop.rounds.some((other) => other.batch > round.batch)
 }
 
@@ -474,9 +521,11 @@ export function goalSignOffPanel(loop: GoalLoopView): GoalSignOffPanel | undefin
   const notKept = pack.dropped.flatMap((n) => roundOf(n) ?? [])
   const first = pack.shownFirst.map((item) => {
     const round = kept.find((r) =>
-      r.shownFirst.some((own) => own.text === item.text && own.path === item.path),
+      r.shownFirst.some(
+        (own) => own.text === item.text && own.path === item.path && own.line === item.line,
+      ),
     )
-    return { text: item.text, ...(round ? { round: round.n } : {}) }
+    return lookLine(item, round?.n)
   })
   const whole = { from: pack.confirmation.devSha, commit: pack.confirmation.commit }
   const rounds = kept.map((round) => {
@@ -495,7 +544,7 @@ export function goalSignOffPanel(loop: GoalLoopView): GoalSignOffPanel | undefin
     signOff.ignored,
     pack.ignored.map((id) => goalTestLine(id)),
   )
-  const expected = GOAL_LOOP_TEXT.wait.signOff(pack.batch)
+  const notice = noticeOf(loop)
   return {
     kind: 'sign-off',
     title: signOff.title(kept.length),
@@ -505,7 +554,7 @@ export function goalSignOffPanel(loop: GoalLoopView): GoalSignOffPanel | undefin
       goalNumber(pack.after),
       loop.measure.toLowerCase(),
     ),
-    ...(waits.text && waits.text !== expected ? { notice: waits.text } : {}),
+    ...(notice ? { notice } : {}),
     checks: [
       signOff.measuredAgain(goalNumber(pack.after)),
       signOff.nothingBroken,
@@ -523,7 +572,7 @@ export function goalSignOffPanel(loop: GoalLoopView): GoalSignOffPanel | undefin
       ? {
           notKept: {
             title: signOff.notKept(notKept.length),
-            lines: notKept.map((round) => signOff.notKeptLine(round.tried, round.why)),
+            lines: notKept.map((round) => signOff.notKeptLine(goalRoundTried(round), round.why)),
           },
         }
       : {}),
@@ -542,6 +591,19 @@ export function goalSignOffReady(
   return panel.diffs.every((ref) => diffs[goalLoopDiffKey(ref)]?.state === 'read')
 }
 
+/** The files of a sign-off's changes that are too large to be shown, said once each. Pure. */
+export function goalSignOffTooLarge(
+  panel: Pick<GoalSignOffPanel, 'diffs'>,
+  diffs: Readonly<Record<string, GoalLoopDiffState>>,
+): string | undefined {
+  const paths = panel.diffs.flatMap((ref) => {
+    const held = diffs[goalLoopDiffKey(ref)]
+    if (held?.state !== 'read') return []
+    return held.diff.files.filter((file) => file.patchSuppressed === 'size').map(({ path }) => path)
+  })
+  return paths.length > 0 ? COPY.signOff.tooLarge([...new Set(paths)]) : undefined
+}
+
 /** The goals a start offers; the first one is chosen until the person picks. Pure. */
 export function goalLoopStartView(
   goals: readonly GoalSummary[],
@@ -551,11 +613,11 @@ export function goalLoopStartView(
   return { goals: goals.map((goal) => ({ ...goal, chosen: goal.id === pick })), busy }
 }
 
-/** A typed budget as dollars: digits only, above 0. Pure. */
+/** A typed budget in dollars, its cents and thousands commas read: `$1,250.50`. Anything else is none. Pure. */
 export function goalBudgetOf(text: string): number | undefined {
-  const digits = text.replace(/\D/g, '')
-  const usd = Number(digits)
-  return digits !== '' && usd > 0 ? usd : undefined
+  const [, amount] = GOAL_LOOP_BUDGET_PATTERN.exec(text.trim()) ?? []
+  const usd = Number(amount?.replace(/,/g, ''))
+  return usd > 0 ? usd : undefined
 }
 
 /** What the Loop tab's nav row shows of a project's loop. Pure. */

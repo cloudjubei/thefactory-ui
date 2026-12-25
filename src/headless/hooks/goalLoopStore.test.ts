@@ -78,6 +78,40 @@ describe('reading', () => {
   })
 })
 
+describe('an error', () => {
+  it('of a read ends with the next answer, one of a refused action only when it is put away', async () => {
+    const store = await storeOf(AT_WORK)
+    api.readGoalLoop.mockRejectedValue(new Error('down'))
+    await store.refresh()
+    store.onAnswer(AT_WORK)
+    expect(store.getState().error).toBeNull()
+
+    api.stopGoalLoop.mockRejectedValue(new Error('no'))
+    store.requestStop()
+    await store.confirmStop()
+    await store.refresh()
+    expect(store.getState().error).toBe('no')
+    api.readGoalLoop.mockResolvedValue(AT_WORK)
+    await store.refresh()
+    store.onAnswer(AT_WORK)
+    expect(store.getState().error).toBe('no')
+    store.dismissError()
+    expect(store.getState().error).toBeNull()
+  })
+
+  it('of a first read gives way to reading again, which shows at once', async () => {
+    api.readGoalLoop.mockRejectedValue(new Error('down'))
+    const store = new GoalLoopStore('shop', () => 'web')
+    await store.refresh()
+    expect(store.getState()).toMatchObject({ loaded: true, error: 'down' })
+    api.readGoalLoop.mockResolvedValue(AT_WORK)
+    const reading = store.readAgain()
+    expect(store.getState()).toMatchObject({ loaded: false, error: null })
+    await reading
+    expect(store.getState()).toMatchObject({ loaded: true, error: null, answer: AT_WORK })
+  })
+})
+
 describe('the look it counts from', () => {
   it('stays as it was on opening once this look is noted', async () => {
     const store = await storeOf(AT_WORK)
@@ -152,6 +186,55 @@ describe('stop', () => {
     expect(await sent).toBe(true)
     expect(api.reviveGoalLoop).toHaveBeenCalledWith('loop-1', VIA)
     expect(await store.revive()).toBe(false)
+  })
+})
+
+describe('stop and start again in a row', () => {
+  const stopIt = (store: GoalLoopStore) => {
+    store.requestStop()
+    return store.confirmStop()
+  }
+
+  it('show at once, and each is sent only once the one before has settled', async () => {
+    const store = await storeOf(AT_WORK)
+    const [first, again, second] = [
+      deferred<GoalLoopAnswer>(),
+      deferred<GoalLoopAnswer>(),
+      deferred<GoalLoopAnswer>(),
+    ]
+    api.stopGoalLoop.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    api.reviveGoalLoop.mockReturnValue(again.promise)
+    const stopped = stopIt(store)
+    const revived = store.revive()
+    expect(stateOf(store)).toBe('working')
+    const stoppedAgain = stopIt(store)
+    expect(stateOf(store)).toBe('stopped')
+    await vi.waitFor(() => expect(api.stopGoalLoop).toHaveBeenCalledTimes(1))
+    expect(api.reviveGoalLoop).not.toHaveBeenCalled()
+    first.resolve(STOPPED)
+    expect(await stopped).toBe(true)
+    await vi.waitFor(() => expect(api.reviveGoalLoop).toHaveBeenCalledTimes(1))
+    expect(api.stopGoalLoop).toHaveBeenCalledTimes(1)
+    again.resolve(AT_WORK)
+    expect(await revived).toBe(true)
+    await vi.waitFor(() => expect(api.stopGoalLoop).toHaveBeenCalledTimes(2))
+    second.resolve(STOPPED)
+    expect(await stoppedAgain).toBe(true)
+    expect(store.getState()).toMatchObject({ pending: [], error: null, answer: STOPPED })
+  })
+
+  it('send no start again when the stop was refused, and leave its reason standing', async () => {
+    const store = await storeOf(AT_WORK)
+    const answer = deferred<GoalLoopAnswer>()
+    api.stopGoalLoop.mockReturnValue(answer.promise)
+    const stopped = stopIt(store)
+    const revived = store.revive()
+    answer.reject(new Error('no'))
+    expect(await stopped).toBe(false)
+    expect(await revived).toBe(false)
+    expect(api.reviveGoalLoop).not.toHaveBeenCalled()
+    expect(store.getState()).toMatchObject({ pending: [], error: 'no' })
+    expect(stateOf(store)).toBe('working')
   })
 })
 

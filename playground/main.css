@@ -10,6 +10,11 @@ body {
   font-family: var(--font-sans);
 }
 
+/* The apps draw every heading in their accent colour (their own app.css), React Native's texts not. */
+html[data-showcase='state'] :is(h1, h2, h3):not([dir='auto']) {
+  color: var(--accent-primary);
+}
+
 /* A state's own URL is screenshotted for proof: no motion and no blinking caret, so every load of
    one build captures the same frame. */
 html[data-showcase='state'] *,

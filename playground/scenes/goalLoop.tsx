@@ -1,5 +1,5 @@
 import { LoopView } from 'thefactory-ui/web'
-import type { GoalLoopAnswer, GoalLoopView } from 'thefactory-tools/types'
+import type { GoalLoopAnswer } from 'thefactory-tools/types'
 import {
   fakeGoalLoopDiffOf,
   fakeGoalLoopScene,
@@ -13,6 +13,7 @@ import { Acted, FixtureRefusal, OnFixtures, type FixtureRoutes, type SceneStep }
 
 const LOOP_ROUTE = '/api/v1/projects/{projectId}/goal-loop'
 const DIFF_ROUTE = 'POST /api/v1/projects/{projectId}/git/diff-summary'
+const GO_ON_ROUTE = 'POST /api/v1/goal-loops/{loopId}/go-on'
 const SIGN_OFF_ROUTE = 'POST /api/v1/goal-loops/{loopId}/sign-off'
 const NOW = () => FAKE_GOAL_LOOP_NOW
 const noop = () => {}
@@ -64,19 +65,26 @@ const NOT_THIS_COMMIT = () => {
   })
 }
 
-/** The sign-off after an approval the person's own uncommitted work stood in the way of. */
-const heldBack = (): GoalLoopAnswer => {
-  const answer = at('needs')()
-  const loop = answer.loop as GoalLoopView
+const NOT_WAITING = () => {
+  throw new FixtureRefusal(409, { error: 'This loop is not waiting to go on.' })
+}
+
+/** Every change of the sign-off with one file whose lines the backend left out for their size. */
+const TOO_LARGE: FixtureRoutes[string] = (_params, _query, body) => {
+  const diff = fakeGoalLoopDiffOf(at('needs')().loop, body as { baseRef: string; headRef: string })!
   return {
-    ...answer,
-    loop: {
-      ...loop,
-      waits: {
-        ...loop.waits!,
-        text: 'Nothing was brought in: you have uncommitted work in src/graph/links.ts.',
+    ...diff,
+    insertions: diff.insertions + 9000,
+    files: [
+      ...diff.files,
+      {
+        path: 'docs/languages.json',
+        status: 'M',
+        additions: 9000,
+        deletions: 0,
+        patchSuppressed: 'size',
       },
-    },
+    ],
   }
 }
 
@@ -122,6 +130,13 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('working')} steps={[{ press: 'Stop the loop' }]} />,
       },
       {
+        id: 'between',
+        title: 'Working between rounds',
+        description:
+          'The kept changes are measured together, or brought in: no round is at work, and nothing is asked.',
+        render: () => <Loop answer={at('between')} />,
+      },
+      {
         id: 'needs',
         title: 'Needs you',
         description:
@@ -129,11 +144,37 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('needs')} />,
       },
       {
+        id: 'not-brought-in',
+        title: 'Nothing was brought in',
+        description:
+          'An approval met the person’s own uncommitted work: it waits again, and says which files.',
+        render: () => <Loop answer={at('not-brought-in')} />,
+      },
+      {
         id: 'host-fault',
         title: 'Could not run',
         description:
           'Something of the host stopped it twice: why, that nothing is lost, and Go on.',
         render: () => <Loop answer={at('host-fault')} />,
+      },
+      {
+        id: 'not-started',
+        title: 'Could not run, no round to save',
+        description: 'Its agent did not start, twice: nothing kept is lost, and Go on tries again.',
+        render: () => <Loop answer={at('not-started')} />,
+      },
+      {
+        id: 'action-refused',
+        title: 'An action refused',
+        description:
+          'The loop is as it was, and the reason stands in the header, in sight wherever the page is scrolled to.',
+        render: () => (
+          <Loop
+            answer={at('host-fault')}
+            steps={[{ press: 'Go on' }]}
+            routes={{ [GO_ON_ROUTE]: NOT_WAITING }}
+          />
+        ),
       },
       {
         id: 'not-confirmed',
@@ -195,7 +236,8 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       {
         id: 'not-read',
         title: 'Could not be read',
-        description: 'The backend did not answer: its reason, and no start card in its place.',
+        description:
+          'The backend did not answer: its reason and Try again, and no start card in its place.',
         render: () => <Loop answer={NOT_READ} />,
       },
     ],
@@ -232,6 +274,12 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         title: 'Not built',
         description: 'It ended before it was measured: the steps it never reached, and no tests.',
         steps: [{ press: 'Show all' }, { press: 'Parse decorators' }],
+      }),
+      panelState({
+        id: 'path',
+        title: 'A path it may not change',
+        description: 'Taken off before its review: Measure was never reached.',
+        steps: [{ press: 'Accept symbol names' }],
       }),
       panelState({
         id: 'void',
@@ -277,6 +325,13 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         routes: { [DIFF_ROUTE]: DIFF_REFUSED },
       }),
       panelState({
+        id: 'too-large',
+        title: 'A file too large to show',
+        description: 'Approve works, and beside it stands which file was not shown.',
+        steps: [{ press: 'Review' }],
+        routes: { [DIFF_ROUTE]: TOO_LARGE },
+      }),
+      panelState({
         id: 'reject',
         title: 'Reject asks why',
         description: 'The answer goes to the next rounds.',
@@ -294,7 +349,7 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         title: 'Nothing was brought in',
         description: 'The host’s own reason, above everything else.',
         steps: [{ press: 'Review' }],
-        answer: heldBack,
+        answer: at('not-brought-in'),
       }),
       panelState({
         id: 'approved',
@@ -306,7 +361,7 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       panelState({
         id: 'approval-refused',
         title: 'Approval refused',
-        description: 'The sign-off waits again, with the backend’s reason above the page.',
+        description: 'The sign-off waits again, with the backend’s reason in the header.',
         steps: [{ press: 'Review' }, { press: 'Approve' }],
         routes: { [SIGN_OFF_ROUTE]: NOT_THIS_COMMIT },
       }),

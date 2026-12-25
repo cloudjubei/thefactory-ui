@@ -61,7 +61,7 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
             $
             <Input
               className="w-[110px]"
-              inputMode="numeric"
+              inputMode="decimal"
               required
               aria-label={WORDS.budget}
               value={start.budget}

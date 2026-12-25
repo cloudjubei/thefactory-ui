@@ -30,6 +30,22 @@ describe('goalLoopChart', () => {
     ])
   })
 
+  it('stands an unmeasured round on the line as it is now, once earlier keeps were taken off', () => {
+    const rounds = [
+      goalRound(1, { before: 20, after: 17 }),
+      goalRound(2, { before: 17, after: undefined }),
+      goalRound(3, { result: 'kept', before: 20, after: 18 }),
+      goalRound(4, { before: 18, after: undefined, result: 'void' }),
+    ]
+    const { points } = chartOf({ rounds, now: 18 })
+    expect(points.map(({ value, level }) => [value, level])).toEqual([
+      [17, 20],
+      [20, 20],
+      [18, 18],
+      [18, 18],
+    ])
+  })
+
   it('says a round in words, dated where it ended', () => {
     expect(chartOf().points[0]).toMatchObject({
       title: 'Round 1 · Kept',
@@ -147,6 +163,17 @@ describe('goalLoopChartLayout', () => {
     }
     const phone = goalLoopChartLayout(chartOf(), { width: 330, height: 210, compact: true })
     expect(phone.ends.map((end) => end.text)).toEqual(['15', 'Target 5'])
+  })
+
+  it('keeps its words clear of a mark on the right edge', () => {
+    const roomOf = (over: Parameters<typeof goalLoop>[0]) => {
+      const { ends, plot } = goalLoopChartLayout(chartOf(over), SIZE)
+      expect(new Set(ends.map((end) => end.x)).size).toBe(1)
+      return ends[0]!.x - plot.right
+    }
+    expect(roomOf({})).toBe(8)
+    expect(roomOf({ rounds: [] })).toBe(8)
+    expect(roomOf({ state: 'stopped' })).toBe(14)
   })
 
   it('finds the round nearest to a place', () => {

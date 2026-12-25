@@ -18,17 +18,17 @@ function RoundRow({ row, onOpen }: { row: GoalRoundRow; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full grid-cols-[22px_minmax(0,1fr)_auto_auto_auto] items-center gap-3 border-t border-(--border-subtle) px-4 py-2 text-left hover:bg-(--surface-muted) @max-[520px]:grid-cols-[22px_minmax(0,1fr)_auto] @max-[520px]:gap-x-2.5 @max-[520px]:gap-y-1"
+      className="grid w-full grid-cols-[22px_minmax(0,1fr)_auto_auto_auto] items-center gap-3 border-t border-(--border-subtle) px-4 py-2 text-left hover:bg-(--surface-muted) @max-[521px]:grid-cols-[22px_minmax(0,1fr)_auto] @max-[521px]:gap-x-2.5 @max-[521px]:gap-y-1"
     >
       <GoalRoundMark result={row.result} />
       <span className="flex min-w-0 flex-col">
-        <b className="truncate font-semibold @max-[520px]:whitespace-normal">{row.tried}</b>
+        <b className="truncate font-semibold @max-[521px]:whitespace-normal">{row.tried}</b>
         <span className="text-[12px] text-(--text-secondary)">{row.line}</span>
       </span>
-      <span className="text-[12px] text-(--text-muted) tabular-nums @max-[520px]:hidden">
+      <span className="text-[12px] text-(--text-muted) tabular-nums @max-[521px]:hidden">
         {row.when}
       </span>
-      <span className="flex min-w-14 [&>span]:grow [&>span]:justify-center @max-[520px]:hidden">
+      <span className="flex min-w-14 [&>span]:grow [&>span]:justify-center @max-[521px]:hidden">
         <DurationChip label={row.duration} />
       </span>
       <CostChip label={row.cost} />

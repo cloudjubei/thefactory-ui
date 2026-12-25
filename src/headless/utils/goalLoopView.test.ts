@@ -16,6 +16,7 @@ import {
   goalRoundRows,
   goalSignOffPanel,
   goalSignOffReady,
+  goalSignOffTooLarge,
   goalTestLine,
 } from './goalLoopView'
 import {
@@ -94,6 +95,14 @@ describe('since your last look', () => {
         { n: 3, result: 'kept', tried: 'Try 3' },
         { n: 4, result: 'void', tried: 'Try 4' },
       ],
+    })
+  })
+
+  it('counts the cost of a round that stands still, unfinished, as the budget does', () => {
+    const { live: _live, ...still } = goalLoopAtWork()
+    expect(page({ ...still, state: 'needs' }).since).toMatchObject({
+      rounds: '2 rounds',
+      cost: '$24.00',
     })
   })
 
@@ -190,7 +199,13 @@ describe('the banner', () => {
     const building = goalRound(5, { result: undefined, steps: [{ name: 'Build', state: 'now' }] })
     const { banner } = page(waiting('host-fault', 'the disk is full', { rounds: [building] }))
     expect(banner!.title).toBe('The loop could not go on, twice')
-    expect(banner!.body).toMatch(/^The disk is full\. The round/)
+    expect(banner!.body).toBe('The disk is full. Nothing kept was lost.')
+  })
+
+  it('claims no saved work of a round that was taken off', () => {
+    const { banner } = page(waiting('host-fault', 'the test report was missing'))
+    expect(banner!.title).toBe('The last round could not be measured, twice')
+    expect(banner!.body).toBe('The test report was missing. Nothing kept was lost.')
   })
 
   it('says why the kept changes no longer hold, and what going on does', () => {
@@ -229,7 +244,13 @@ describe('needs you and working now', () => {
     expect(page(waiting('host-fault', 'x'))).not.toHaveProperty('needs')
   })
 
-  it('shows the round at work with its running time', () => {
+  it('says why an approval brought nothing in, on the page itself', () => {
+    const loop = goalLoopAtSignOff()
+    const text = GOAL_LOOP_TEXT.wait.overlap(['src/a.ts'])
+    expect(page({ ...loop, waits: { ...loop.waits!, text } }).needs?.notice).toBe(text)
+  })
+
+  it('shows the round at work with the time since it began, not since its present step', () => {
     expect(page(goalLoopAtWork()).live).toEqual({
       title: 'Round 5',
       tried: 'Try 5',
@@ -247,7 +268,7 @@ describe('needs you and working now', () => {
     expect(page(goalLoopAtSignOff()).quiet).toBe(now.afterSignOff)
     expect(page(waiting('host-fault', 'x')).quiet).toBe(now.notRunning)
     expect(page(goalLoop({ state: 'budget' })).quiet).toBe(now.notRunning)
-    expect(page(goalLoop()).quiet).toBe(now.between)
+    expect(page(goalLoop()).quiet).toBe('Nothing yet. It goes on by itself.')
     expect(page(goalLoop({ rounds: [] })).quiet).toBe(now.before)
     const ended = goalLoop({ state: 'ended', line: 'Stopped: 3 rounds without a keep' })
     expect(page(ended).quiet).toBe('Stopped: 3 rounds without a keep')
@@ -349,6 +370,32 @@ describe('a round opened', () => {
       expect(panel).not.toHaveProperty(part)
   })
 
+  it('is called by its number while it never said what it tried', () => {
+    const rounds = [goalRound(1, { result: 'void', tried: '', why: 'its agent did not start' })]
+    const loop = goalLoop({ rounds, look: { at: GOAL_T0, value: 20 } })
+    expect(goalRoundPanel(loop, 1)!.tried).toBe('Round 1')
+    expect(page(loop).since!.lines[0]!.tried).toBe('Round 1')
+    expect(page(loop).chart.data.points[0]!.tried).toBe('Round 1')
+    const list = goalRoundRows(loop, { now: GOAL_NOW, only: 'all', all: false })
+    expect(list.rows[0]!.tried).toBe('Round 1')
+  })
+
+  it('names the file and line of what to look at first, unless its text does', () => {
+    const shownFirst = [
+      { kind: 'expected-value', path: 'src/a.ts', line: 7, text: 'Holds a value: b.ts' },
+      { kind: 'limit', path: 'src/a.ts', text: 'A limit changed: 1 → 2' },
+      { kind: 'documentation', path: 'docs/a.md', line: 3, text: 'Changed: docs/a.md' },
+      { kind: 'not-listed', text: 'names could not be listed' },
+    ] satisfies GoalLoopView['rounds'][number]['shownFirst']
+    const panel = goalRoundPanel(goalLoop({ rounds: [goalRound(1, { shownFirst })] }), 1)!
+    expect(panel.first!.lines).toEqual([
+      { text: 'Holds a value: b.ts', where: 'src/a.ts:7' },
+      { text: 'A limit changed: 1 → 2', where: 'src/a.ts' },
+      { text: 'Changed: docs/a.md' },
+      { text: 'names could not be listed' },
+    ])
+  })
+
   it('names the tests it broke, and which of them are gone', () => {
     const rounds = [
       goalRound(1, {
@@ -376,6 +423,11 @@ describe('a round opened', () => {
     expect(note(goalLoop({ state: 'stopped' }))).toBe(keptOnly)
     expect(note(goalLoop({ state: 'reached' }))).toBe(signedOff)
     expect(note(goalLoop({ state: 'budget' }))).toBe(signedOff)
+    const { ended } = GOAL_LOOP_TEXT
+    const over = (line: string) => note(goalLoop({ state: 'ended', line }))
+    expect(over(ended.noKeep(3))).toBe(signedOff)
+    expect(over(ended.goalChanged(['test/a.test.ts']))).toBe(keptOnly)
+    expect(over(ended.specChanged)).toBe(keptOnly)
     const next = goalRound(5, { batch: 3, result: undefined })
     expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, next] }))).toBe(signedOff)
   })
@@ -420,7 +472,7 @@ describe('the sign-off opened', () => {
       unstable: ['a', 'b'],
     }
     const panel = goalSignOffPanel(loop)!
-    expect(panel.first!.lines).toEqual([{ text: 'A limit changed: 1 → 2' }])
+    expect(panel.first!.lines).toEqual([{ text: 'A limit changed: 1 → 2', where: 'src/a.ts' }])
     expect(panel.notKept).toEqual({ title: '1 round not kept', lines: ['Try 2: no gain'] })
     expect(panel.unstable!.title).toBe('2 tests passed only sometimes')
   })
@@ -472,6 +524,31 @@ describe('the sign-off opened', () => {
   })
 })
 
+describe('what a sign-off leaves out', () => {
+  const file = (path: string, over = {}) =>
+    ({ path, status: 'M', additions: 1, deletions: 0, ...over }) as const
+  const read = (...files: ReturnType<typeof file>[]) =>
+    ({
+      state: 'read',
+      diff: { baseRef: '', headRef: '', files, insertions: 0, deletions: 0 },
+    }) as const
+
+  it('names each file too large to show once, and nothing while all of them are shown', () => {
+    const panel = goalSignOffPanel(goalLoopAtSignOff())!
+    const [round, whole] = panel.diffs.map(goalLoopDiffKey) as [string, string]
+    const big = file('big.json', { patchSuppressed: 'size' })
+    expect(goalSignOffTooLarge(panel, {})).toBeUndefined()
+    expect(goalSignOffTooLarge(panel, { [round]: read(file('a.ts')) })).toBeUndefined()
+    expect(goalSignOffTooLarge(panel, { [round]: read(big), [whole]: read(big) })).toBe(
+      '1 file is too large to show: big.json',
+    )
+    const more = read(big, file('b.txt', { patchSuppressed: 'size' }))
+    expect(goalSignOffTooLarge(panel, { [round]: read(big), [whole]: more })).toBe(
+      '2 files are too large to show: big.json, b.txt',
+    )
+  })
+})
+
 describe('the start card and the nav row', () => {
   it('chooses the first goal until the person picks one that is there', () => {
     const { goals } = goalAnswer()
@@ -490,6 +567,16 @@ describe('the start card and the nav row', () => {
     ['0', undefined],
     ['250', 250],
     ['$1,250', 1250],
+    [' 1,000 ', 1000],
+    ['1,250,000.5', 1250000.5],
+    ['99.50', 99.5],
+    ['99.', 99],
+    ['0.00', undefined],
+    ['99.505', undefined],
+    ['99,50', undefined],
+    ['1.2.3', undefined],
+    ['1e3', undefined],
+    ['-5', undefined],
     ['abc', undefined],
   ])('reads a budget typed as “%s” as %s', (text, usd) => expect(goalBudgetOf(text)).toBe(usd))
 

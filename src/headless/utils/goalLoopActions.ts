@@ -1,5 +1,5 @@
 import type { GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
-import { GOAL_LOOP_COPY } from './goalLoopViewConstants'
+import { GOAL_LOOP_COPY, GOAL_ROUND_MEASURE_STEP } from './goalLoopViewConstants'
 import { goalLoopCanStop } from './goalLoopView'
 import type { GoalLoopAction } from './goalLoopViewTypes'
 
@@ -29,11 +29,27 @@ function openBatch(loop: GoalLoopView): number[] {
   return loop.rounds.filter((round) => round.batch === batch).map((round) => round.n)
 }
 
+/** The steps of a round dropped where it stood: it has its verdict, and was not measured. */
+const droppedSteps = (steps: GoalRoundView['steps']): GoalRoundView['steps'] =>
+  steps.map((step, at) => {
+    if (at === steps.length - 1) return { ...step, state: 'done' }
+    if (step.state !== 'now') return step
+    return { ...step, state: step.name === GOAL_ROUND_MEASURE_STEP ? 'off' : 'done' }
+  })
+
 function stopped(loop: GoalLoopView, now: number): GoalLoopView {
   if (!goalLoopCanStop(loop)) return loop
   const { live: _live, waits: _waits, ...rest } = loop
   const drop = (round: GoalRoundView): GoalRoundView =>
-    round.result ? round : { ...round, result: 'dropped', why: stop.roundWhy, endedAt: now }
+    round.result
+      ? round
+      : {
+          ...round,
+          result: 'dropped',
+          why: stop.roundWhy,
+          endedAt: now,
+          steps: droppedSteps(round.steps),
+        }
   return { ...rest, state: 'stopped', line: stop.line, rounds: loop.rounds.map(drop) }
 }
 
@@ -78,4 +94,9 @@ export function applyGoalLoopAction(
 /** Whether two actions are the same one, asked twice. Pure. */
 export function sameGoalLoopAction(a: GoalLoopAction, b: GoalLoopAction): boolean {
   return a.kind === b.kind && a.loopId === b.loopId
+}
+
+/** Stop and start again undo each other: one is sent only once the other has settled. Pure. */
+export function goalLoopActionWaits(action: GoalLoopAction): boolean {
+  return action.kind === 'stop' || action.kind === 'revive'
 }

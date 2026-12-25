@@ -82,6 +82,7 @@ describe('FakeGoalLoops', () => {
     expect(() => fake.stop(ID, refuse)).toThrow(/^409 /)
     fake.revive(ID, refuse)
     expect(loop()).toMatchObject({ state: 'working', live: { round: 17 } })
+    expect(loop().rounds.at(-1)!.batch).toBe(3)
     expect(() => fake.revive(ID, refuse)).toThrow(/^409 /)
   })
 
@@ -102,6 +103,18 @@ describe('FakeGoalLoops', () => {
     expect(fault.loop()).toMatchObject({ state: 'working', live: { round: 16, step: 'Measure' } })
     expect(fault.loop().rounds).toHaveLength(16)
     expect(fault.loop().spentUsd).toBeCloseTo(loops('host-fault').loop().spentUsd)
+
+    expect(fault.loop().rounds[15]!.startedAt).toBe(
+      loops('host-fault').loop().rounds[15]!.startedAt,
+    )
+
+    const notStarted = loops('not-started')
+    notStarted.fake.goOn(ID, refuse)
+    expect(notStarted.loop()).toMatchObject({
+      state: 'working',
+      live: { round: 18, step: 'Build' },
+    })
+    expect(notStarted.loop().rounds.at(-1)!.batch).toBe(3)
 
     const moved = loops('not-confirmed')
     moved.fake.goOn(ID, refuse)

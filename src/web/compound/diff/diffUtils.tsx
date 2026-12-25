@@ -73,7 +73,36 @@ export type StructuredUnifiedDiffProps = {
   onStageLines?: (hunkIndex: number) => void
   onUnstageLines?: (hunkIndex: number) => void
   onDiscardLines?: (hunkIndex: number) => void
+  /**
+   * For a change that is read in full before it is decided on: the code in the
+   * text's own colour and at 12px, with green and red only in the lines' tint
+   * and their signs, and line numbers that can be read. Unified view only.
+   */
+  legible?: boolean
 }
+
+const LINE_CLASS = {
+  coloured: {
+    size: 'text-[10px]',
+    range: 'text-neutral-500 dark:text-neutral-400',
+    add: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300',
+    del: 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300',
+    numbers: 'w-[60px] text-neutral-400 dark:text-neutral-600',
+    sign: { add: 'opacity-50', del: 'opacity-50', ctx: 'opacity-50' },
+  },
+  legible: {
+    size: 'text-[12px]',
+    range: 'text-(--text-secondary)',
+    add: 'bg-[color-mix(in_srgb,var(--status-done-bg)_16%,transparent)]',
+    del: 'bg-[color-mix(in_srgb,var(--status-stuck-bg)_14%,transparent)]',
+    numbers: 'w-[72px] text-(--text-muted)',
+    sign: {
+      add: 'font-bold text-(--status-done-soft-fg)',
+      del: 'font-bold text-(--status-stuck-soft-fg) dark:text-red-300',
+      ctx: '',
+    },
+  },
+} as const
 
 type DiffLineMarkup = NonNullable<ParsedHunk['lines'][number]['_markup']>
 type RenderableLine = ParsedHunk['lines'][number]
@@ -271,7 +300,9 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
     onStageLines,
     onUnstageLines,
     onDiscardLines,
+    legible = false,
   } = props
+  const look = LINE_CLASS[legible ? 'legible' : 'coloured']
   const dragMode = selectionMode === 'drag'
   // While a line is in in-line text-select mode, suspend row-drag so the click
   // that lands in that line edits the native selection rather than dragging rows.
@@ -333,7 +364,9 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
   // scroll on the header). The lines body scrolls horizontally independently per-hunk via
   // overflow-x-auto on a min-w-max inner div. The parent DiffViewer container owns vertical scroll.
   return (
-    <div className="font-mono text-xs text-neutral-800 dark:text-neutral-200 bg-white dark:bg-[#1e1e1e]">
+    <div
+      className={`font-mono text-xs bg-white dark:bg-[#1e1e1e] ${legible ? 'text-(--text-primary)' : 'text-neutral-800 dark:text-neutral-200'}`}
+    >
       {hunks.map((h, i) => {
         const modLines = h.lines.filter((l) => l.type === 'add' || l.type === 'del')
         const isHunkFullySelected =
@@ -385,7 +418,7 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
               <span className="font-semibold text-neutral-600 dark:text-neutral-300 text-[10px] flex-none">
                 Hunk {i + 1}:
               </span>
-              <span className="text-neutral-500 dark:text-neutral-400 text-[10px] flex-none">
+              <span className={`${look.range} text-[10px] flex-none`}>
                 Lines {start}–{end}
               </span>
               {/* Spacer pushes buttons to the right */}
@@ -442,7 +475,7 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                     drag mode so a drag picks rows, not text. Double-clicking a
                     line boxes it and overrides to `select-text` for that one row. */}
                 <div
-                  className={`text-[10px] leading-relaxed divide-y divide-neutral-100 dark:divide-neutral-800/50 ${
+                  className={`${look.size} leading-relaxed divide-y divide-neutral-100 dark:divide-neutral-800/50 ${
                     dragMode ? 'select-none' : ''
                   }`}
                 >
@@ -451,10 +484,10 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                     let bgCls = ''
                     let marker = ' '
                     if (ln.type === 'add') {
-                      bgCls = 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
+                      bgCls = look.add
                       marker = '+'
                     } else if (ln.type === 'del') {
-                      bgCls = 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'
+                      bgCls = look.del
                       marker = '-'
                     }
 
@@ -523,7 +556,9 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                             </div>
                           )}
                           {/* Line numbers */}
-                          <div className="w-[60px] flex-none flex text-right select-none text-neutral-400 dark:text-neutral-600 border-r border-neutral-200/50 dark:border-neutral-800/50 text-[10px]">
+                          <div
+                            className={`flex-none flex text-right select-none border-r border-neutral-200/50 dark:border-neutral-800/50 ${look.size} ${look.numbers}`}
+                          >
                             <span className="w-1/2 pr-1">
                               {ln.oldLine !== undefined ? ln.oldLine : ''}
                             </span>
@@ -532,7 +567,9 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                             </span>
                           </div>
 
-                          <div className="w-4 flex-none text-center select-none opacity-50 text-[10px]">
+                          <div
+                            className={`w-4 flex-none text-center select-none ${look.size} ${look.sign[ln.type]}`}
+                          >
                             {marker}
                           </div>
                         </div>

@@ -35,6 +35,8 @@ const SEEN_ON_DAY = 10.58
 const BEGAN_ON_DAY = 0.4
 const LOOKED_ON_DAY = 9.67
 const LIVE_FOR_MS = 37 * 60_000
+/** The round at work got to its present step this long ago: the rest went into the steps before. */
+const AT_STEP_FOR_MS = 9 * 60_000
 
 const MEASURE = 'Counted tests failing'
 const NAME = 'What breaks?'
@@ -54,6 +56,8 @@ type Sample = {
   usd: number
   /** Where it got to when it was never measured. */
   reached?: GoalRoundStepName
+  /** Taken off for the host's own fault: that step is the one that failed. */
+  failed?: true
   /** How many tests that passed it broke. */
   broken?: number
 }
@@ -105,6 +109,7 @@ const SAMPLES: readonly Sample[] = [
     hours: 1,
     usd: 15.3,
     reached: 'Measure',
+    failed: true,
   },
   kept(7.7, 17, 2, 'Follow calls through object spread', 1.2, 18.6),
   {
@@ -135,6 +140,23 @@ const WITHOUT_A_KEEP: readonly Sample[] = [
     broken: 4,
   },
 ]
+
+const NOT_STARTED: readonly Sample[] = [10.48, 10.5].map((day) => ({
+  day,
+  result: 'void',
+  tried: '',
+  why: TEXT.agentNotStarted,
+  hours: 0.02,
+  usd: 0,
+  reached: 'Build',
+  failed: true,
+}))
+
+const AFTER_THE_SAMPLES: Partial<Record<FakeGoalLoopSceneId, readonly Sample[]>> = {
+  reached: TO_THE_TARGET,
+  ended: WITHOUT_A_KEEP,
+  'not-started': NOT_STARTED,
+}
 
 /** What the rounds after the sample ones try, by number; the later ones go round again. */
 const NEXT_TRIED: readonly string[] = [
@@ -201,12 +223,19 @@ const PASTED_SHOWN: readonly GoalShownItem[] = [
 ]
 
 /** The scenes whose newest batch waits for its sign-off, or no longer holds: rounds 11 to 15. */
-const WITH_OPEN_BATCH: readonly FakeGoalLoopSceneId[] = ['needs', 'needs-pasted', 'not-confirmed']
+const WITH_OPEN_BATCH: readonly FakeGoalLoopSceneId[] = [
+  'between',
+  'needs',
+  'needs-pasted',
+  'not-brought-in',
+  'not-confirmed',
+]
 
+/** Three kept rounds end a batch: 1 to 5, 6 to 11, 12 to 16. An open one from round 11 on had its budget raised at round 10. */
 function batchOf(scene: FakeGoalLoopSceneId, n: number): number {
   if (n <= 5) return 1
   if (n <= (WITH_OPEN_BATCH.includes(scene) ? 10 : 11)) return 2
-  return n <= 15 ? 3 : 4
+  return scene === 'reached' && n > 16 ? 4 : 3
 }
 
 const testId = (name: string): string => `${FAKE_GOAL_TEST_FILE} › ${name}`
@@ -225,21 +254,43 @@ function keptBefore(rounds: readonly GoalRoundView[], n: number): string {
 
 const at = (now: number, day: number): number => Math.round(now - (SEEN_ON_DAY - day) * DAY)
 
-function stepsOf(sample: Sample): GoalRoundView['steps'] {
-  const { reached } = sample
-  if (!reached) return STEP_NAMES.map((name) => ({ name, state: 'done' }))
-  const stop = STEP_NAMES.indexOf(reached)
-  return STEP_NAMES.map((name, i) => ({
-    name,
-    state: i < stop ? 'done' : i === stop ? 'bad' : 'off',
-  }))
+/**
+ * The steps of a round that ended, as the tools give them: whatever ended has
+ * its verdict, one dropped before it was measured never reached its
+ * measurement, and only a step that itself failed is bad.
+ */
+function endedSteps(reached?: GoalRoundStepName, failed = false): GoalRoundView['steps'] {
+  const stop = reached ? STEP_NAMES.indexOf(reached) : STEP_NAMES.length
+  return STEP_NAMES.map((name, i) => {
+    if (name === 'Verdict' || i < stop) return { name, state: 'done' }
+    if (i > stop) return { name, state: 'off' }
+    return { name, state: failed ? 'bad' : name === 'Measure' ? 'off' : 'done' }
+  })
+}
+
+/** A loop with its round at work dropped by the person. */
+export function fakeGoalLoopStopped(loop: GoalLoopView, now: number): GoalLoopView {
+  const { live: _live, waits: _waits, ...rest } = loop
+  return {
+    ...rest,
+    state: 'stopped',
+    line: TEXT.endedStopped,
+    rounds: loop.rounds.map((round) =>
+      round.result
+        ? round
+        : {
+            ...round,
+            result: 'dropped',
+            why: TEXT.stopped,
+            endedAt: now,
+            steps: endedSteps(round.steps.find((step) => step.state === 'now')?.name),
+          },
+    ),
+  }
 }
 
 function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] {
-  const samples = [
-    ...SAMPLES,
-    ...(scene === 'reached' ? TO_THE_TARGET : scene === 'ended' ? WITHOUT_A_KEEP : []),
-  ]
+  const samples = [...SAMPLES, ...(AFTER_THE_SAMPLES[scene] ?? [])]
   const rounds: GoalRoundView[] = []
   let before = START
   for (const [i, sample] of samples.entries()) {
@@ -258,7 +309,7 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
       costUsd: sample.usd,
       before,
       ...(after !== undefined ? { after } : {}),
-      steps: stepsOf(sample),
+      steps: endedSteps(sample.reached, sample.failed),
       repaired:
         after === undefined ? [] : FAKE_GOAL_TESTS.slice(START - before, START - after).map(testId),
       lost: FAKE_GOAL_GUARD_TESTS.slice(0, sample.broken ?? 0).map((id, j) => ({
@@ -287,11 +338,20 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
   return rounds
 }
 
-/** A loop with its next round at work, in the batch given. */
+/** A loop with its next round at work, in the batch given; it began with its step unless `startedAt` says earlier. */
 export function fakeGoalLoopWithRound(
   loop: GoalLoopView,
   batch: number,
-  live: { step: GoalRoundStepName; detail: string; since: number; costUsd: number },
+  {
+    startedAt,
+    ...live
+  }: {
+    step: GoalRoundStepName
+    detail: string
+    since: number
+    costUsd: number
+    startedAt?: number
+  },
 ): GoalLoopView {
   const n = Math.max(0, ...loop.rounds.map((round) => round.n)) + 1
   const tried = NEXT_TRIED[(n - SAMPLES.length - 1 + NEXT_TRIED.length * 4) % NEXT_TRIED.length]!
@@ -310,7 +370,7 @@ export function fakeGoalLoopWithRound(
         runId,
         tried,
         why: '',
-        startedAt: live.since,
+        startedAt: startedAt ?? live.since,
         costUsd: live.costUsd,
         before: loop.now ?? START,
         steps: STEP_NAMES.map((name, i) => ({
@@ -410,6 +470,7 @@ export function fakeFreshGoalLoop(
 
 /** Why the sample loop could not go on: in the words of the tools. */
 const FAULT = TEXT.waitHostFault(TEXT.dockerAway)
+const NOT_STARTED_FAULT = TEXT.waitHostFault(TEXT.agentNotStarted)
 const MOVED = TEXT.waitNotConfirmed(TEXT.damage(2))
 
 function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): GoalLoopView {
@@ -434,18 +495,25 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
   const measuring = {
     step: 'Measure',
     detail: TEXT.allTests,
-    since: now - LIVE_FOR_MS,
+    startedAt: now - LIVE_FOR_MS,
+    since: now - AT_STEP_FOR_MS,
     costUsd: 9.5,
   } as const
   const since = at(now, 10.5)
   switch (scene) {
     case 'working':
     case 'none':
-      return fakeGoalLoopWithRound(base, 4, measuring)
+      return fakeGoalLoopWithRound(base, 3, measuring)
+    case 'between':
+      return base
     case 'needs':
-    case 'needs-pasted': {
+    case 'needs-pasted':
+    case 'not-brought-in': {
       const signOff = signOffOf(rounds, now)
-      const text = TEXT.waitSignOff(signOff.batch)
+      const text =
+        scene === 'not-brought-in'
+          ? TEXT.waitOverlap(['src/graph/affectedSubgraph.ts'])
+          : TEXT.waitSignOff(signOff.batch)
       return {
         ...base,
         state: 'needs',
@@ -465,31 +533,13 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       return { ...base, state: 'reached', line: TEXT.endedTarget }
     case 'ended':
       return { ...base, state: 'ended', line: TEXT.endedNoKeep(3) }
-    case 'stopped': {
-      const { live: _live, ...loop } = fakeGoalLoopWithRound(base, 4, measuring)
-      return {
-        ...loop,
-        state: 'stopped',
-        line: TEXT.endedStopped,
-        rounds: loop.rounds.map((round) =>
-          round.result
-            ? round
-            : {
-                ...round,
-                result: 'dropped',
-                why: TEXT.stopped,
-                endedAt: now,
-                steps: round.steps.map((step) =>
-                  step.state === 'now' ? { ...step, state: 'off' } : step,
-                ),
-              },
-        ),
-      }
-    }
+    case 'stopped':
+      return fakeGoalLoopStopped(fakeGoalLoopWithRound(base, 3, measuring), now)
     case 'host-fault': {
-      const { live: _live, ...loop } = fakeGoalLoopWithRound(base, 4, {
+      const { live: _live, ...loop } = fakeGoalLoopWithRound(base, 3, {
         ...measuring,
-        since: at(now, 10.4),
+        startedAt: at(now, 10.4),
+        since: at(now, 10.45),
       })
       return {
         ...loop,
@@ -498,6 +548,13 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
         waits: { kind: 'host-fault', text: FAULT, since },
       }
     }
+    case 'not-started':
+      return {
+        ...base,
+        state: 'needs',
+        line: NOT_STARTED_FAULT,
+        waits: { kind: 'host-fault', text: NOT_STARTED_FAULT, since },
+      }
     case 'not-confirmed':
       return {
         ...base,
@@ -552,10 +609,12 @@ const ROUND_STEPS: ProcessRun['plan']['steps'] = [
   { id: 'review', name: 'Review', kind: 'judge' },
 ]
 
-/** The process run of the round at work, marked as a round of its loop. */
-export function fakeGoalRoundRun(loop: GoalLoopView): ProcessRun | undefined {
+/** The process run of the round at work, marked as a round of its loop, with the round's own time and cost. */
+export function fakeGoalRoundRun(loop: GoalLoopView, now: number): ProcessRun | undefined {
   const { live } = loop
   if (!live) return undefined
+  const startedAt = loop.rounds.find((round) => round.n === live.round)?.startedAt ?? live.since
+  const workMs = Math.max(0, now - startedAt)
   const at = ROUND_STEPS.findIndex((step) => step.name === live.step)
   const done = at < 0 ? ROUND_STEPS.length : at
   return {
@@ -570,11 +629,27 @@ export function fakeGoalRoundRun(loop: GoalLoopView): ProcessRun | undefined {
       id: `${live.runId}-${step.id}`,
       stepId: step.id,
       iteration: 1,
-      startedAt: live.since,
+      startedAt,
       ...(i < done ? { status: 'done', outcome: 'passed' } : { status: 'running' }),
     })),
-    startedAt: live.since,
+    startedAt,
     updatedAt: live.since,
+    totals: {
+      costUsd: live.costUsd,
+      workMs,
+      time: {
+        thinkingMs: workMs,
+        toolMs: 0,
+        systemMs: 0,
+        otherMs: 0,
+        runningMs: workMs,
+        waitingMs: 0,
+        tools: [],
+      },
+      ticking: false,
+      at: now,
+      steps: {},
+    },
     goalRound: {
       goalId: loop.goalId,
       goalVersion: loop.goalVersion,
@@ -589,7 +664,7 @@ export function fakeGoalRoundRun(loop: GoalLoopView): ProcessRun | undefined {
       name: 'Goal round: repair, check, review',
       steps: ROUND_STEPS,
       loops: [],
-      frozenAt: live.since,
+      frozenAt: startedAt,
     },
   }
 }
