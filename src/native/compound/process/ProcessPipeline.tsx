@@ -5,17 +5,7 @@ import { runStoryRef } from '../../../headless/utils/runStoryRef'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
 import { chatNotifyLevel } from '../../../headless/utils/chatNotify'
-import {
-  AccessibilityInfo,
-  Animated,
-  BackHandler,
-  Easing,
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  View,
-} from 'react-native'
+import { BackHandler, Pressable, ScrollView, Switch, Text, View } from 'react-native'
 
 import type { ProcessGroupRun, ProcessStepRecovery } from 'thefactory-tools/types'
 import {
@@ -74,7 +64,6 @@ import {
   processNodeBadge,
   processNodeLook,
   processNodeState,
-  type ProcessNodeLook,
   processRetryAnswerPick,
   processRetryChoiceOf,
   processRetryPickStart,
@@ -251,10 +240,12 @@ import StepPreview from './pipeline/StepPreview'
 import StepScreen, { type StepPanelTarget } from './pipeline/StepScreen'
 import { RunModelChip, VerdictBadge, type SaveFileHandler } from '../chat/signoff'
 import CostChip from '../chips/CostChip'
+import LoopChip from '../chips/LoopChip'
 import ProjectChip from '../chips/ProjectChip'
 import ToneBadge from '../chips/ToneBadge'
 import ChatKindTile from '../chat/ChatKindTile'
 import { ReviewRunClose } from '../groupStories/ReviewCloseControl'
+import StatusMarker from './StatusMarker'
 import StepsStrip from './StepsStrip'
 import DurationChip from '../chips/DurationChip'
 import DependencyRef from '../stories/DependencyRef'
@@ -329,6 +320,8 @@ export type ProcessPipelineProps = {
   onOpenChat?: (context: ChatContext) => void
   /** Open the group run a project's run is a leg of. */
   onOpenGroupRun?: (groupRunId: string) => void
+  /** Open the project's goal loop from a run that is one of its rounds: its Loop chip goes there. */
+  onOpenLoop?: () => void
   /** The app's clipboard, for an output's Copy; without it the text stays selectable. */
   onCopy?: (text: string) => unknown
   /**
@@ -402,6 +395,7 @@ function ProcessPipelineAt({
   onCopy,
   onOpenChat,
   onOpenGroupRun,
+  onOpenLoop,
   onOpenRunChat,
   chatsSeen,
   isFocused = true,
@@ -945,6 +939,7 @@ function ProcessPipelineAt({
             {...(run.groupRunId && onOpenGroupRun
               ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
               : {})}
+            {...(onOpenLoop ? { onOpenLoop } : {})}
             {...(chatButton ? { chat: chatButton } : {})}
           />
           <>
@@ -1530,6 +1525,7 @@ function RunHead({
   model,
   manager,
   chat,
+  onOpenLoop,
 }: {
   run: ProcessRun
   /** The run's title as the header says it; the run's own when left out. */
@@ -1562,6 +1558,8 @@ function RunHead({
   }
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
+  /** Opens the goal loop the run is a round of. */
+  onOpenLoop?: () => void
 }) {
   const { theme, status } = useNativeTheme()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -1655,6 +1653,7 @@ function RunHead({
             {projectTools && !storyRef && projectName ? (
               <ProjectChip label={projectName} tools nonActionable />
             ) : null}
+            {run.goalRound ? <LoopChip {...(onOpenLoop ? { onOpen: onOpenLoop } : {})} /> : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? (
               <Text
@@ -1732,90 +1731,6 @@ function RunHead({
         <ActionMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} actions={actions} />
       </View>
       <StepsStrip model={{ label: STEPS_STRIP_LABELS.steps, entries: steps }} />
-    </View>
-  )
-}
-
-/**
- * Native peer of the web Marker: a filled mark for a verdict, a dashed outline
- * for what has not run or was skipped, and — only for running work — a ring
- * that spins (held still when the device asks for reduced motion).
- */
-function Marker({ look }: { look: ProcessNodeLook }) {
-  const { status, theme } = useNativeTheme()
-  const variant = status[look.tone]
-  const box = 22
-  const rotation = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    if (!look.spin) return
-    let loop: Animated.CompositeAnimation | undefined
-    let cancelled = false
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (cancelled || reduced) return
-      loop = Animated.loop(
-        Animated.timing(rotation, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.linear,
-          useNativeDriver: false,
-        }),
-      )
-      loop.start()
-    })
-    return () => {
-      cancelled = true
-      loop?.stop()
-      rotation.setValue(0)
-    }
-  }, [look.spin, rotation])
-  const spin = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
-  return (
-    <View
-      style={{
-        width: box,
-        height: box,
-        borderRadius: 999,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: look.shape === 'solid' ? variant.bg : theme.surface.base,
-        borderWidth: 1.5,
-        borderColor:
-          look.shape === 'dashed'
-            ? theme.border.strong
-            : look.shape === 'ring'
-              ? variant.softBorder
-              : variant.bg,
-        borderStyle: look.shape === 'dashed' ? 'dashed' : 'solid',
-      }}
-    >
-      {look.spin ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: -1.5,
-            left: -1.5,
-            right: -1.5,
-            bottom: -1.5,
-            borderRadius: 999,
-            borderWidth: 1.5,
-            borderColor: variant.bg,
-            borderTopColor: 'transparent',
-            transform: [{ rotate: spin }],
-          }}
-        />
-      ) : null}
-      {look.shape !== 'dashed' && look.glyph ? (
-        <Text
-          style={{
-            fontSize: 10,
-            fontWeight: '700',
-            color: look.shape === 'ring' ? variant.bg : variant.fg,
-          }}
-        >
-          {look.glyph}
-        </Text>
-      ) : null}
     </View>
   )
 }
@@ -1915,7 +1830,22 @@ function PipelineNode({
           paddingVertical: 10,
         }}
       >
-        {paused ? <AgentPauseMarker /> : <Marker look={look} />}
+        {paused ? (
+          <AgentPauseMarker />
+        ) : (
+          <StatusMarker
+            shape={look.shape}
+            tone={look.tone}
+            spin={look.spin}
+            renderGlyph={
+              look.glyph
+                ? (color) => (
+                    <Text style={{ fontSize: 10, fontWeight: '700', color }}>{look.glyph}</Text>
+                  )
+                : undefined
+            }
+          />
+        )}
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
             {featureRef && resolves ? (

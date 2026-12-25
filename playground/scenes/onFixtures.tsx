@@ -363,6 +363,13 @@ export type SceneStep = { fill: string; value: string } | { press: string }
 
 const STEP_GAP_MS = 60
 
+/** What can be pressed: the native panels draw their buttons and choices without a `<button>`. */
+const PRESSABLE = [
+  'button:not(:disabled)',
+  '[role="button"]:not([aria-disabled="true"])',
+  '[role="radio"]:not([aria-disabled="true"])',
+].join(', ')
+
 function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const prototype =
     input instanceof HTMLTextAreaElement
@@ -380,9 +387,7 @@ function doStepIn(element: HTMLElement, step: SceneStep): boolean {
     if (input) fill(input, step.value)
     return input !== null
   }
-  const button = [
-    ...element.querySelectorAll<HTMLElement>('button:not(:disabled), [role="button"]'),
-  ].find((candidate) =>
+  const button = [...element.querySelectorAll<HTMLElement>(PRESSABLE)].find((candidate) =>
     (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(step.press),
   )
   button?.click()

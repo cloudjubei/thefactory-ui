@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('react-native', () => vi.importActual('react-native-web'))
+vi.mock('react-native-markdown-display', () => vi.importActual('./stubs/markdown.tsx'))
+vi.mock('react-native-gesture-handler', () => vi.importActual('./stubs/gestureHandler.tsx'))
+vi.mock('react-native-reanimated', () => vi.importActual('./stubs/reanimated.tsx'))
+vi.mock('react-native-webview', () => vi.importActual('./stubs/webview.tsx'))
+vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
+vi.mock('react-native-svg', () => ({
+  default: 'svg',
+  Circle: 'circle',
+  G: 'g',
+  Line: 'line',
+  Path: 'path',
+  Polygon: 'polygon',
+  Polyline: 'polyline',
+  Rect: 'rect',
+  Text: 'text',
+}))
+
+vi.mock('../scenes/deployment', () => ({ Chip: () => null }))
+
+import { DESIGN_PLAYGROUND_BUSY_ATTRIBUTE } from 'thefactory-tools/constants'
+import { GOAL_LOOP_SCENES } from '../scenes/goalLoop'
+import { GOAL_LOOP_NATIVE_STATES, GOAL_LOOP_VIEWS } from './goalLoopViews'
+
+const PHONE = 366
+
+class MeasuringObserver {
+  private readonly _onResize: ResizeObserverCallback
+  constructor(onResize: ResizeObserverCallback) {
+    this._onResize = onResize
+  }
+  observe(target: Element) {
+    const contentRect = { width: PHONE, height: 200 } as DOMRectReadOnly
+    const entry = { target, contentRect } as ResizeObserverEntry
+    this._onResize([entry], this)
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', MeasuringObserver)
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }))
+  for (const size of ['clientWidth', 'offsetWidth'] as const) {
+    vi.spyOn(HTMLElement.prototype, size, 'get').mockReturnValue(PHONE)
+  }
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    ...{ x: 0, y: 0, top: 0, left: 0, right: PHONE, bottom: 200 },
+    ...{ width: PHONE, height: 200, toJSON: () => ({}) },
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** What the web page hides at a phone's width, and the app's own model chooser, which each client brings. */
+const NOT_COMPARED = '[class*="@max-[521px]:hidden"], [data-testid="app-model-chip"]'
+
+/** Every word on the screen, in an order of its own: the web page moves "Needs you" up by its styles. */
+function wordsShown(): string[] {
+  const page = document.body.cloneNode(true) as HTMLElement
+  for (const hidden of page.querySelectorAll(NOT_COMPARED)) hidden.remove()
+  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
+  const words: string[] = []
+  while (walker.nextNode()) words.push(...(walker.currentNode.textContent ?? '').split(/\s+/))
+  return words.filter(Boolean).sort()
+}
+
+async function settled(): Promise<string> {
+  let last = ''
+  let same = 0
+  await waitFor(
+    () => {
+      expect(document.documentElement.hasAttribute(DESIGN_PLAYGROUND_BUSY_ATTRIBUTE)).toBe(false)
+      const now = wordsShown().join(' ')
+      same = now && now === last ? same + 1 : 0
+      last = now
+      expect(same).toBeGreaterThan(3)
+    },
+    { timeout: 10000, interval: 40 },
+  )
+  return last
+}
+
+/**
+ * The words of a scene once it stands still. react-native-web hears a press only
+ * after the effects of the render that turned the button on, and jsdom is slow
+ * enough for the scene's own press on Approve to come before them: it is made again.
+ */
+async function wordsOf(scene: ReactNode, again?: string): Promise<string[]> {
+  render(<>{scene}</>)
+  let words = await settled()
+  const missed = again && screen.queryByRole('button', { name: again })
+  if (missed) {
+    fireEvent.click(missed)
+    words = await settled()
+  }
+  cleanup()
+  return words.split(' ')
+}
+
+describe('the Loop tab on a phone', () => {
+  it.each(GOAL_LOOP_SCENES.map((scene) => [scene.id, scene] as const))(
+    'has every state of the web scene %s',
+    (id, scene) => {
+      expect(Object.keys(GOAL_LOOP_NATIVE_STATES[id] ?? {})).toEqual(scene.states.map((s) => s.id))
+    },
+  )
+
+  it.each(
+    GOAL_LOOP_SCENES.flatMap((scene) =>
+      scene.states.map((state) => [scene.id, state.id, state] as const),
+    ),
+  )(
+    'says word for word what the web page says: %s, %s',
+    async (id, stateId, state) => {
+      const view = GOAL_LOOP_VIEWS.find((v) => v.id === id)!
+      const web = await wordsOf(state.render())
+      const native = await wordsOf(
+        view.render(new URLSearchParams({ state: stateId })),
+        stateId.startsWith('approv') ? 'Approve' : undefined,
+      )
+      expect(native.length).toBeGreaterThan(5)
+      expect(native).toEqual(web)
+    },
+    30000,
+  )
+})

@@ -85,6 +85,8 @@ export {
   type ProcessRunChipProps,
 } from './compound/process/ProcessRunChip'
 export { default as ProcessesView } from './screens/ProcessesView'
+export { default as LoopView, type LoopViewProps } from './screens/LoopView'
+export { default as GoalLoopPage, type GoalLoopPageProps } from './compound/goalLoop/GoalLoopPage'
 export {
   default as ProcessRunsView,
   RunRow,
@@ -272,6 +274,7 @@ export {
   type PlanWindowChipProps,
 } from './compound/chips/PlanWindowChip'
 export { default as ToneBadge, type ToneBadgeProps } from './compound/chips/ToneBadge'
+export { default as LoopChip, type LoopChipProps } from './compound/chips/LoopChip'
 export { default as DurationChip, type DurationChipProps } from './compound/chips/DurationChip'
 export { default as ProjectChip, type ProjectChipProps } from './compound/chips/ProjectChip'
 export { default as ToolsFileChip, type ToolsFileChipProps } from './compound/chips/ToolsFileChip'

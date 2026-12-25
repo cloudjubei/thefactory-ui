@@ -9,7 +9,7 @@ import {
   type ParsedDiffHunk,
   type ParsedDiffLine,
 } from '../../../headless/utils/diffAnnotate'
-import { nativePalette, nativeRadii, nativeSpace } from '../../../tokens/native'
+import { nativeAlpha, nativePalette, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import BinaryDiffView, { type BinaryDiffRecovery } from './BinaryDiffView'
 
@@ -78,6 +78,13 @@ export interface UnifiedDiffProps {
    * user reach every hunk. Default `false` (Git pane behaviour).
    */
   inline?: boolean
+
+  /**
+   * For a change that is read in full before it is decided on: the code in the
+   * text's own colour and at 12pt, with green and red only in the lines' tint
+   * and their signs, and line numbers that can be read. Web's `legible`.
+   */
+  legible?: boolean
 }
 
 const LINE_BG: Record<ParsedDiffLine['type'], string> = {
@@ -93,8 +100,11 @@ const GUTTER: Record<ParsedDiffLine['type'], string> = {
   meta: ' ',
 }
 
-const LINE_HEIGHT = 18
-const LINE_NUM_COL_W = 30
+/** The two looks of the lines: `legible` is read, the other one is glanced at. */
+const LOOK = {
+  coloured: { lineHeight: 18, numberWidth: 30, numberSize: 10, textSize: 11 },
+  legible: { lineHeight: 22, numberWidth: 36, numberSize: 12, textSize: 12 },
+} as const
 const MARKER_COL_W = 14
 const CHECKBOX_COL_W = 22
 
@@ -132,6 +142,7 @@ export default function UnifiedDiff({
   onUnstageHunk,
   onDiscardHunk,
   inline = false,
+  legible = false,
 }: UnifiedDiffProps) {
   const { theme } = useNativeTheme()
   const hunksRaw = useMemo<ParsedDiffHunk[]>(
@@ -247,6 +258,7 @@ export default function UnifiedDiff({
         onStageHunk={onStageHunk}
         onUnstageHunk={onUnstageHunk}
         onDiscardHunk={onDiscardHunk}
+        legible={legible}
       />,
     )
     children.push(
@@ -258,6 +270,7 @@ export default function UnifiedDiff({
         selectable={selectable}
         selectedLines={selectedLines}
         onToggleLineSelection={onToggleLineSelection}
+        legible={legible}
       />,
     )
   })
@@ -293,6 +306,7 @@ function HunkHeader({
   onStageHunk,
   onUnstageHunk,
   onDiscardHunk,
+  legible,
 }: {
   hunk: ParsedDiffHunk
   hunkIndex: number
@@ -304,6 +318,7 @@ function HunkHeader({
   onStageHunk?: (hunkIndex: number) => void
   onUnstageHunk?: (hunkIndex: number) => void
   onDiscardHunk?: (hunkIndex: number) => void
+  legible: boolean
 }) {
   const { theme } = useNativeTheme()
   const range = useMemo(() => hunkLineRange(hunk), [hunk])
@@ -349,7 +364,7 @@ function HunkHeader({
       >
         Hunk {hunkIndex + 1}:
       </Text>
-      <Text style={{ fontSize: 10, color: theme.text.muted }}>
+      <Text style={{ fontSize: 10, color: legible ? theme.text.secondary : theme.text.muted }}>
         Lines {range.start}–{range.end}
       </Text>
       <View style={{ flex: 1 }} />
@@ -374,6 +389,7 @@ function HunkBody({
   selectable,
   selectedLines,
   onToggleLineSelection,
+  legible,
 }: {
   hunk: ParsedDiffHunk
   hunkIndex: number
@@ -381,14 +397,28 @@ function HunkBody({
   selectable: boolean
   selectedLines?: Set<string>
   onToggleLineSelection?: (hunkIndex: number, lineIndex: number) => void
+  legible: boolean
 }) {
-  const { theme } = useNativeTheme()
-  const LINE_FG: Record<ParsedDiffLine['type'], string> = {
-    add: nativePalette.green[700],
-    del: nativePalette.red[700],
+  const { theme, status } = useNativeTheme()
+  const look = LOOK[legible ? 'legible' : 'coloured']
+  const signs: Record<ParsedDiffLine['type'], string> = {
+    add: legible ? status.done.softFg : nativePalette.green[700],
+    del: !legible
+      ? nativePalette.red[700]
+      : theme.colorScheme === 'dark'
+        ? nativePalette.red[300]
+        : status.stuck.softFg,
     ctx: theme.text.secondary,
     meta: theme.text.muted,
   }
+  const textColor = (type: ParsedDiffLine['type']) => (legible ? theme.text.primary : signs[type])
+  const background: Record<ParsedDiffLine['type'], string> = legible
+    ? {
+        ...LINE_BG,
+        add: nativeAlpha(status.done.bg, 0.16),
+        del: nativeAlpha(status.stuck.bg, 0.14),
+      }
+    : LINE_BG
   // Original (full) line indices for each visible line so selection keys
   // stay aligned with the unfiltered hunk model `generateSelectedPatch`
   // expects.
@@ -411,8 +441,8 @@ function HunkBody({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: LINE_HEIGHT,
-              backgroundColor: LINE_BG[l.type],
+              minHeight: look.lineHeight,
+              backgroundColor: background[l.type],
               borderRightWidth: 1,
               borderRightColor: theme.border.subtle,
             }}
@@ -436,11 +466,11 @@ function HunkBody({
             ) : null}
             <Text
               style={{
-                width: LINE_NUM_COL_W,
+                width: look.numberWidth,
                 textAlign: 'right',
                 paddingRight: 4,
                 fontFamily: 'Menlo',
-                fontSize: 10,
+                fontSize: look.numberSize,
                 color: theme.text.muted,
               }}
             >
@@ -448,11 +478,11 @@ function HunkBody({
             </Text>
             <Text
               style={{
-                width: LINE_NUM_COL_W,
+                width: look.numberWidth,
                 textAlign: 'right',
                 paddingRight: 4,
                 fontFamily: 'Menlo',
-                fontSize: 10,
+                fontSize: look.numberSize,
                 color: theme.text.muted,
               }}
             >
@@ -463,9 +493,9 @@ function HunkBody({
                 width: MARKER_COL_W,
                 textAlign: 'center',
                 fontFamily: 'Menlo',
-                fontSize: 10,
-                color: LINE_FG[l.type],
-                opacity: 0.7,
+                fontSize: look.numberSize,
+                color: signs[l.type],
+                ...(legible ? { fontWeight: '700' } : { opacity: 0.7 }),
               }}
             >
               {GUTTER[l.type]}
@@ -486,9 +516,9 @@ function HunkBody({
         <View
           key={`txt-${vi}`}
           style={{
-            minHeight: LINE_HEIGHT,
+            minHeight: look.lineHeight,
             justifyContent: 'center',
-            backgroundColor: LINE_BG[l.type],
+            backgroundColor: background[l.type],
             paddingHorizontal: 4,
             ...(wrap ? { flex: 1 } : {}),
           }}
@@ -496,8 +526,8 @@ function HunkBody({
           <Text
             style={{
               fontFamily: 'Menlo',
-              fontSize: 11,
-              color: LINE_FG[l.type],
+              fontSize: look.textSize,
+              color: textColor(l.type),
               ...(wrap ? { flexShrink: 1 } : {}),
             }}
           >

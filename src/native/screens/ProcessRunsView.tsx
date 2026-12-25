@@ -38,6 +38,7 @@ import SegmentedControl from '../primitives/SegmentedControl'
 import Spinner from '../primitives/Spinner'
 import { DurCostChips } from '../compound/chat/signoff'
 import CostChip from '../compound/chips/CostChip'
+import LoopChip from '../compound/chips/LoopChip'
 import ProjectChip from '../compound/chips/ProjectChip'
 import NotificationBadge from '../compound/NotificationBadge'
 import { IconSettings } from '../icons'
@@ -406,6 +407,7 @@ export function RunRow({
           </Text>
         )}
         {home ? <ProjectChip label={home.label} tools={home.tools} nonActionable /> : null}
+        {row.loop ? <LoopChip /> : null}
         {spend ? <CostChip label={spend.label} cost={run.totals} title={spend.title} /> : null}
       </View>
     </Pressable>

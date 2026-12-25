@@ -75,6 +75,7 @@ import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { DECISION_NOTE_VIEWS } from './decisionNotesViews'
 import { LIVE_BACKEND_VIEWS } from './liveBackendViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
+import { GOAL_LOOP_VIEWS } from './goalLoopViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
 import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
@@ -969,4 +970,5 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...MACHINE_CHECK_LIMITS_VIEWS,
   ...SHARED_RUN_VIEWS,
   ...RUN_CHAT_QUIET_VIEWS,
+  ...GOAL_LOOP_VIEWS,
 ]

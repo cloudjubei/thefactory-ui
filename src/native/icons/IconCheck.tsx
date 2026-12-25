@@ -1,6 +1,14 @@
 import Svg, { Polyline } from 'react-native-svg'
 
-export function IconCheck({ size = 24, color }: { size?: number; color?: string }) {
+export function IconCheck({
+  size = 24,
+  color,
+  strokeWidth = 2,
+}: {
+  size?: number
+  color?: string
+  strokeWidth?: number
+}) {
   return (
     <Svg
       width={size}
@@ -11,7 +19,7 @@ export function IconCheck({ size = 24, color }: { size?: number; color?: string 
       strokeLinecap="round"
       strokeLinejoin="round"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
     >
       <Polyline points="20 6 9 17 4 12" />
     </Svg>

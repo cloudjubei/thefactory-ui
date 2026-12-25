@@ -1,6 +1,14 @@
 import Svg, { Line } from 'react-native-svg'
 
-export function IconClose({ size = 24, color }: { size?: number; color?: string }) {
+export function IconClose({
+  size = 24,
+  color,
+  strokeWidth = 2,
+}: {
+  size?: number
+  color?: string
+  strokeWidth?: number
+}) {
   return (
     <Svg
       width={size}
@@ -9,7 +17,7 @@ export function IconClose({ size = 24, color }: { size?: number; color?: string 
       fill="none"
       color={color}
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
