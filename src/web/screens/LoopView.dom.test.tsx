@@ -18,8 +18,8 @@ import { fakeBackendRoutes } from '../../fakeBackend/fakeBackendRoutes'
 import { FakeBackendSocket } from '../../fakeBackend/FakeBackendSocket'
 import type { FakeGoalLoopSceneId } from '../../fakeBackend/fixtures/goalLoops'
 import { FAKE_PROJECT_ID } from '../../fakeBackend/fixtures/projects'
+import { fakeBackendAdapter } from '../../fakeBackend/testUtils/fakeBackendAdapter'
 import { client } from '../../headless/api/generated/client.gen'
-import { fakeBackendAdapter } from '../../headless/utils/testUtils/fakeBackendAdapter'
 import LoopView from './LoopView'
 
 const adapter = client.getConfig().adapter

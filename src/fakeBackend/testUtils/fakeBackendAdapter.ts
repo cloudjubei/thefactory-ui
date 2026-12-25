@@ -1,6 +1,6 @@
-import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
-import type { FakeRoute } from '../../../fakeBackend/fakeBackendTypes'
-import { answerFakeRequest, matchFakeRoute } from '../../../fakeBackend/fakeBackendUtils'
+import type { AxiosAdapter, AxiosResponse } from 'axios'
+import { answerFakeRequest, matchFakeRoute } from '../fakeBackendUtils'
+import type { FakeRoute } from '../fakeBackendTypes'
 
 const TOKEN = 'fake-in-a-test'
 
@@ -29,12 +29,7 @@ export function fakeBackendAdapter(
       )
     const response: AxiosResponse = { data, status, statusText: '', headers: {}, config }
     if (status < 400) return response
-    throw new AxiosError(
-      `Request failed with status code ${status}`,
-      undefined,
-      config,
-      undefined,
-      response,
-    )
+    const failure = new Error(`Request failed with status code ${status}`)
+    throw Object.assign(failure, { isAxiosError: true, config, response })
   }
 }

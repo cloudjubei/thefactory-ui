@@ -8,16 +8,13 @@ import {
   pickLaunchApi,
   pickLaunchCli,
 } from '../headless/utils/launchAgentPick'
-import {
-  fakeBackendAdapter,
-  type FakeRequestMade,
-} from '../headless/utils/testUtils/fakeBackendAdapter'
 import { sdkBodyProblems, sdkOperations } from '../headless/utils/testUtils/sdkContract'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FAKE_GOAL_ID } from './fixtures/goalLoopConstants'
 import type { FakeGoalLoopSceneId } from './fixtures/goalLoops'
 import { FAKE_GROUP_ID, FAKE_PROJECT_ID } from './fixtures/projects'
+import { fakeBackendAdapter, type FakeRequestMade } from './testUtils/fakeBackendAdapter'
 
 type Refusal = { status: number; body: unknown }
 type Act = {
