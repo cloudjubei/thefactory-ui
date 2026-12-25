@@ -322,6 +322,7 @@ describe('a phone’s page while its app is in the background', () => {
     const { result, leave, back } = await openedOnPhone()
     expect(result.current.dashboard?.since?.rounds).toBe('2 rounds')
     await leave()
+    await act(async () => vi.advanceTimersByTime(GOAL_LOOP_LOOK_AFTER_MS))
     expect(api.lookAtGoalLoop).toHaveBeenCalledTimes(2)
     api.readGoalLoop.mockResolvedValue(looked(GOAL_NOW))
     await back(GOAL_LOOP_AWAY_MS)

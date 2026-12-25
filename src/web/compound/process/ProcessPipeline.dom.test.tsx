@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ProcessRun } from 'thefactory-tools/types'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./RunSlotsChip', () => ({ useRunSlotsChrome: () => ({ chip: null, panel: null }) }))
 
@@ -11,9 +11,20 @@ import { processRunModelChipView } from '../../../headless/utils/runModelChange'
 import { processManagerBudgetView } from '../../../headless/utils/processManagerBudgetView'
 import { RunHead } from './ProcessPipeline'
 
-afterEach(cleanup)
+class StillResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+beforeEach(() => vi.stubGlobal('ResizeObserver', StillResizeObserver))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
-const ROUND = fakeGoalRoundRun(fakeGoalLoopScene('working', { now: NOW }).loop!, NOW)!
+const LOOP = fakeGoalLoopScene('working', { now: NOW }).loop!
+/** The run of a round while its agent builds: once it is measured, its run is over. */
+const ROUND = fakeGoalRoundRun({ ...LOOP, live: { ...LOOP.live!, step: 'Build' } }, NOW)!
 const { goalRound: _goalRound, ...ORDINARY } = ROUND
 
 function show(run: ProcessRun) {
@@ -61,7 +72,7 @@ describe('RunHead', () => {
       model: false,
       manager: false,
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the loop' }))
+    fireEvent.click(screen.getByTitle('Back to the loop'))
     expect(onOpenLoop).toHaveBeenCalledTimes(1)
   })
 })

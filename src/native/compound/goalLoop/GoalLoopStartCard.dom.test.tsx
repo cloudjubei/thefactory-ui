@@ -1,7 +1,20 @@
+import type { PressableProps } from 'react-native'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-native', () => vi.importActual('react-native-web'))
+vi.mock('react-native', async () => {
+  const { createElement } = await import('react')
+  const web = await vi.importActual<typeof import('react-native')>('react-native-web')
+  return {
+    ...web,
+    /** With `selected` on the page, which react-native-web does not read from the state. */
+    Pressable: ({ accessibilityState, ...props }: PressableProps) =>
+      createElement(web.Pressable, {
+        ...props,
+        ...{ 'aria-selected': accessibilityState?.selected },
+      }),
+  }
+})
 vi.mock('react-native-svg', async () => (await import('./goalLoopTestMocks')).svgMock)
 vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
 

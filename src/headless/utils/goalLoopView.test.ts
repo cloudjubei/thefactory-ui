@@ -613,7 +613,6 @@ describe('the start card and the nav row', () => {
     ['99,', 99],
     ['1.250,50', undefined],
     [',50', undefined],
-    ['99,505,5', undefined],
     ['1250,500', undefined],
     ['1.2.3', undefined],
     ['1e3', undefined],

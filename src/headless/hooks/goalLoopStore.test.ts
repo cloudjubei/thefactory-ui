@@ -148,10 +148,13 @@ describe('the look it counts from', () => {
     api.lookAtGoalLoop.mockReturnValue(old.promise)
     const noting = store.noteLooked()
     const newest = lookedAt(GOAL_NOW + 5, { spentUsd: 99 })
-    api.readGoalLoop.mockResolvedValue(newest)
+    const reading = deferred<GoalLoopAnswer>()
+    api.readGoalLoop.mockReturnValue(reading.promise)
     const opening = store.openAgain()
     old.resolve(lookedAt(GOAL_NOW))
-    await Promise.all([noting, opening])
+    await noting
+    reading.resolve(newest)
+    await opening
     expect(store.getState().answer).toBe(newest)
     expect(store.getState().look?.at).toBe(GOAL_NOW + 5)
   })
