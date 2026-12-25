@@ -272,7 +272,7 @@ describe('the sample goal loop', () => {
     const run = fakeGoalRoundRun(loopOf('working'), now)!
     expect(run).toMatchObject({
       id: 'fake-goal-round-16',
-      title: 'What breaks?: round 16',
+      title: 'What breaks? · Round 16',
       goalRound: { loopId: loopOf('working').id, round: 16 },
     })
     expect(run.totals).toMatchObject({ costUsd: 9.5, workMs: 37 * 60_000 })

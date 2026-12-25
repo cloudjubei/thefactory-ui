@@ -117,7 +117,7 @@ export const FAKE_GOAL_LOOP_TEXT = {
     `Sign-off after ${kept} kept rounds, or ${rounds} in all`,
   stopsAfter: (rounds: number) => `Stops after ${rounds} rounds without a keep`,
   roundAtMost: (usd: number) => `At most $${usd} a round`,
-  roundTitle: (name: string, round: number) => `${name}: round ${round}`,
+  roundTitle: (name: string, round: number) => `${name} · Round ${round}`,
 } as const
 
 /** What a sign-off says it does not prove, copied from the tools. */
