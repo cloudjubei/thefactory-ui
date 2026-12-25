@@ -109,7 +109,7 @@ describe('goalLoopChartLayout', () => {
   it('names each day once, the month only where it begins, and fewer on a phone', () => {
     const rounds = [goalRound(1, { endedAt: goalAt(24 * 25) })]
     const chart = chartOf({ rounds }, goalAt(24 * 20))
-    const wide = goalLoopChartLayout(chart, { ...SIZE, width: 1000 }).days
+    const wide = goalLoopChartLayout(chart, { ...SIZE, width: 1200 }).days
     expect(wide[0]).toMatchObject({ label: '14 Dec', first: true, x: 36 })
     expect(wide[1]).toMatchObject({ label: '15', first: false })
     expect(wide.map((day) => day.label)).toContain('1 Jan')
