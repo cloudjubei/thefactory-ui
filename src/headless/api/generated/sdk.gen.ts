@@ -111,6 +111,9 @@ import type {
   ApproveCliRunReviewData,
   ApproveCliRunReviewErrors,
   ApproveCliRunReviewResponses,
+  ApproveGoalData,
+  ApproveGoalErrors,
+  ApproveGoalResponses,
   ArchiveChatData,
   ArchiveChatErrors,
   ArchiveChatResponses,
@@ -704,6 +707,9 @@ import type {
   GetGitTextRecoveryData,
   GetGitTextRecoveryErrors,
   GetGitTextRecoveryResponses,
+  GetGoalLoopData,
+  GetGoalLoopErrors,
+  GetGoalLoopResponses,
   GetGroupManagerDefaultsData,
   GetGroupManagerDefaultsErrors,
   GetGroupManagerDefaultsResponses,
@@ -1019,6 +1025,9 @@ import type {
   GitUnstageData,
   GitUnstageErrors,
   GitUnstageResponses,
+  GoOnGoalLoopData,
+  GoOnGoalLoopErrors,
+  GoOnGoalLoopResponses,
   GrantProjectAppViewTokenData,
   GrantProjectAppViewTokenErrors,
   GrantProjectAppViewTokenResponses,
@@ -1380,6 +1389,9 @@ import type {
   MoveProjectMcpServerToConnectionsData,
   MoveProjectMcpServerToConnectionsErrors,
   MoveProjectMcpServerToConnectionsResponses,
+  NoteGoalLoopLookedData,
+  NoteGoalLoopLookedErrors,
+  NoteGoalLoopLookedResponses,
   OpenChatRemoteBrowserSessionData,
   OpenChatRemoteBrowserSessionErrors,
   OpenChatRemoteBrowserSessionResponses,
@@ -1505,6 +1517,9 @@ import type {
   PutUserSettingData,
   PutUserSettingErrors,
   PutUserSettingResponses,
+  RaiseGoalLoopBudgetData,
+  RaiseGoalLoopBudgetErrors,
+  RaiseGoalLoopBudgetResponses,
   RaiseProcessGroupRunManagerLimitsData,
   RaiseProcessGroupRunManagerLimitsErrors,
   RaiseProcessGroupRunManagerLimitsResponses,
@@ -1777,6 +1792,9 @@ import type {
   RevealWebSearchKeyData,
   RevealWebSearchKeyErrors,
   RevealWebSearchKeyResponses,
+  ReviveGoalLoopData,
+  ReviveGoalLoopErrors,
+  ReviveGoalLoopResponses,
   ReviveProcessGroupRunData,
   ReviveProcessGroupRunErrors,
   ReviveProcessGroupRunResponses,
@@ -2023,6 +2041,9 @@ import type {
   ShowChatInListData,
   ShowChatInListErrors,
   ShowChatInListResponses,
+  SignOffGoalLoopData,
+  SignOffGoalLoopErrors,
+  SignOffGoalLoopResponses,
   SignOffProcessGroupRunData,
   SignOffProcessGroupRunErrors,
   SignOffProcessGroupRunResponses,
@@ -2064,6 +2085,9 @@ import type {
   StartGitCredentialGithubSignInData,
   StartGitCredentialGithubSignInErrors,
   StartGitCredentialGithubSignInResponses,
+  StartGoalLoopData,
+  StartGoalLoopErrors,
+  StartGoalLoopResponses,
   StartGroupDeploymentData,
   StartGroupDeploymentErrors,
   StartGroupDeploymentResponses,
@@ -2118,6 +2142,9 @@ import type {
   StopDeploymentData,
   StopDeploymentErrors,
   StopDeploymentResponses,
+  StopGoalLoopData,
+  StopGoalLoopErrors,
+  StopGoalLoopResponses,
   StopProcessGroupRunDemoData,
   StopProcessGroupRunDemoErrors,
   StopProcessGroupRunDemoResponses,
@@ -5544,6 +5571,159 @@ export const stopProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/demo/stop',
+    ...options,
+  })
+
+/**
+ * A project’s approved goals, and its loop: the one going on, else the newest. Everything a client shows of it is in this one answer. A project that was deleted is still answered for while a loop of it is on record.
+ */
+export const getGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<GetGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetGoalLoopResponses, GetGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/goal-loop',
+    ...options,
+  })
+
+/**
+ * Approve a goal as it is sent, as a new goal or the next version of one: from then on a loop can be started on it. What decides its result is read at its base branch now, and a loop never works on anything else.
+ */
+export const approveGoal = <ThrowOnError extends boolean = false>(
+  options: Options<ApproveGoalData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<ApproveGoalResponses, ApproveGoalErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/goals',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Start a loop on an approved goal, on the agent named as for a process run. Refused without a budget for one round at least, on a model without a list price or one not known beforehand, and beside any loop still going: one runs at a time over the whole Overseer.
+ */
+export const startGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<StartGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StartGoalLoopResponses, StartGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Stop a loop: its round is dropped, what was kept stays, and it can be started again. Answered once the end is on record; the round’s agents may take a few minutes more to end.
+ */
+export const stopGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<StopGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StopGoalLoopResponses, StopGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/stop',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Start an ended loop again where it stood. Refused beside a loop that is still going, anywhere.
+ */
+export const reviveGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<ReviveGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<ReviveGoalLoopResponses, ReviveGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/revive',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Carry on a loop that waits because its host failed twice in a row, or because its kept rounds did not hold on the project as it is now.
+ */
+export const goOnGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<GoOnGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<GoOnGoalLoopResponses, GoOnGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/go-on',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Raise a loop’s budget. One that waits for it goes on once a whole round fits in what is left.
+ */
+export const raiseGoalLoopBudget = <ThrowOnError extends boolean = false>(
+  options: Options<RaiseGoalLoopBudgetData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RaiseGoalLoopBudgetResponses,
+    RaiseGoalLoopBudgetErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/budget',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Approve or reject the kept rounds a loop waits with. An approval brings exactly the commit named into the base branch, or nothing; any commit but the one measured last is refused (409). The person’s alone: no agent tool does it.
+ */
+export const signOffGoalLoop = <ThrowOnError extends boolean = false>(
+  options: Options<SignOffGoalLoopData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<SignOffGoalLoopResponses, SignOffGoalLoopErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/sign-off',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Note that the person looked at a loop now: what changed since is counted from here. No agent tool does it.
+ */
+export const noteGoalLoopLooked = <ThrowOnError extends boolean = false>(
+  options: Options<NoteGoalLoopLookedData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    NoteGoalLoopLookedResponses,
+    NoteGoalLoopLookedErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/look',
     ...options,
   })
 

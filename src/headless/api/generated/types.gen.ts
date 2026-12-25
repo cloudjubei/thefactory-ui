@@ -968,6 +968,9 @@ export type AgentRunParams = {
   commitMessage?: string
   stepTask?: string
   featureIds?: Array<string>
+  closed?: {
+    toolNames: Array<string>
+  }
 }
 
 export type PreviewToolNotSupportedResult = {
@@ -7658,6 +7661,11 @@ export type PreparedChatSession = {
   resumeSessionId?: string
 }
 
+export type ClaudeToolResultReached = {
+  toolUseId: string
+  mainThread: boolean
+}
+
 export type CliCarriedOutApprovals = {
   [key: string]: {
     ok: boolean
@@ -11241,6 +11249,53 @@ export type RepeatReadSeen = {
   lastLine: number
   shownFirst: number
   shownLast: number
+}
+
+export type ReopenedImage = {
+  path: string
+  mediaType?: string
+  reopen?: {
+    name: string
+    arguments?: {
+      [key: string]: unknown
+    }
+  }
+  base64?: string
+  unavailable?: string
+  pastCap?: true
+  keptCopy?: true
+}
+
+export type ReopenedImagesSorting = {
+  shown: Array<ReopenedImage>
+  inView: Array<ReopenedImage>
+  leftOut: Array<ReopenedImage>
+  missing: Array<ReopenedImage>
+  stored: Array<ReopenedImage>
+}
+
+export type TurnCarriedImagesTally = {
+  keys: unknown
+  count: number
+  chars: number
+}
+
+export type HeldImageBytes = {
+  key: string
+  base64: string
+}
+
+export type WithViewedImagesOptions = {
+  vision?: boolean
+}
+
+export type ImageReopenArguments = {
+  path: string
+  projectId?: string
+}
+
+export type ImageReopenCall = ToolCall & {
+  arguments: ImageReopenArguments
 }
 
 export type RestartableMessage = {
@@ -16181,7 +16236,12 @@ export type ViewedImage = {
     path: string
     mediaType: string
     base64?: string
+    keptCopy?: true
   }
+}
+
+export type ReopenedImages = {
+  reopenedImages: Array<ReopenedImage>
 }
 
 export type WriteExactReplaceQuery = {
@@ -16469,6 +16529,11 @@ export type FileGrepCut = {
   totalMatches: number
   shownMatches: number
   shownLastLine: number
+}
+
+export type DownloadedFile = {
+  path: string
+  bytes: unknown
 }
 
 export type MemberFileEditToolName =
@@ -17914,6 +17979,600 @@ export type GitWorktreeState = {
   lastUsedAt: number
 }
 
+export type GoalTier = {
+  command: string
+  timeoutMs: number
+}
+
+export type GoalCheck = {
+  id: string
+  label: string
+  command: string
+  timeoutMs: number
+}
+
+export type GoalSibling = {
+  folder: string
+  projectId: string
+  commit: string
+  install: Array<string>
+}
+
+export type GoalEnvironment = {
+  image: string
+  memory: string
+  cpus: string
+  workers: number
+  siblings: Array<GoalSibling>
+  install: Array<string>
+  carry: Array<string>
+}
+
+export type GoalLimits = {
+  roundUsd: number
+  keptPerBatch: number
+  roundsPerBatch: number
+  noKeep: number
+}
+
+export type GoalSpec = {
+  name: string
+  about: string
+  measure: string
+  target: number
+  baseRef: string
+  counted: Array<string>
+  ignored: Array<string>
+  minGain: number
+  allowed: Array<string>
+  deciding: Array<string>
+  answers: Array<string>
+  watched: Array<string>
+  tier: GoalTier
+  checks: Array<GoalCheck>
+  compare?: {
+    command: string
+    timeoutMs: number
+  }
+  environment: GoalEnvironment
+  limits: GoalLimits
+}
+
+export type GoalLoopWait = {
+  kind: 'sign-off' | 'budget' | 'host-fault' | 'not-confirmed'
+  text: string
+  since: number
+}
+
+export type GoalLoopPhase =
+  | 'base'
+  | 'round'
+  | 'measure'
+  | 'settle'
+  | 'confirm'
+  | 'sign-off'
+  | 'bring-in'
+
+export type GoalRoundStepName = 'Build' | 'Checks' | 'Review' | 'Measure' | 'Verdict'
+
+export type GoalChangedPaths = {
+  refused: Array<string>
+  merge?: string
+  production: Array<string>
+  tests: Array<string>
+  docs: Array<string>
+}
+
+export type GoalShownKind =
+  | 'limit'
+  | 'word-list'
+  | 'fixture-name'
+  | 'expected-value'
+  | 'runner-detection'
+  | 'export-removed'
+  | 'unit-test-weakened'
+  | 'unit-test-changed'
+  | 'watched-file'
+  | 'documentation'
+  | 'not-listed'
+
+export type GoalShownItem = {
+  kind: GoalShownKind
+  path?: string
+  line?: number
+  text: string
+}
+
+export type GoalRoundCause =
+  | 'gain'
+  | 'no-gain'
+  | 'gain-too-small'
+  | 'damage'
+  | 'path'
+  | 'build'
+  | 'checks'
+  | 'review'
+  | 'question'
+  | 'spent'
+  | 'turns'
+  | 'no-change'
+  | 'stopped'
+  | 'unmeasured'
+  | 'host-fault'
+
+export type GoalCountedState = 'repaired' | 'failing' | 'passing' | 'unstable' | 'missing'
+
+export type GoalLostTest = {
+  id: string
+  now: 'failed' | 'skipped' | 'missing'
+}
+
+export type GoalVerdict = {
+  decision: 'keep' | 'drop' | 'unmeasured'
+  cause: 'gain' | 'no-gain' | 'gain-too-small' | 'damage' | 'unmeasured'
+  counted: {
+    [key: string]: GoalCountedState
+  }
+  lost: Array<GoalLostTest>
+  unstable: Array<string>
+  failingBefore: number
+  failingAfter: number
+  why: string
+  baseKey: string
+  candidateKey: string
+}
+
+export type GoalRoundEnd = {
+  result: 'kept' | 'dropped' | 'void'
+  cause: GoalRoundCause
+  why: string
+}
+
+export type GoalRound = {
+  n: number
+  batch: number
+  runId: string
+  startedAt: number
+  endedAt?: number
+  from: string
+  commit?: string
+  tried?: string
+  progress: {
+    step: GoalRoundStepName
+    detail: string
+    since: number
+  }
+  changed?: {
+    refused: Array<string>
+    merge?: string
+    production: Array<string>
+    tests: Array<string>
+    docs: Array<string>
+  }
+  shownFirst?: Array<GoalShownItem>
+  review?: {
+    approved: boolean
+    text: string
+  }
+  verdict?: {
+    decision: 'keep' | 'drop' | 'unmeasured'
+    cause: 'gain' | 'no-gain' | 'gain-too-small' | 'damage' | 'unmeasured'
+    counted: {
+      [key: string]: GoalCountedState
+    }
+    lost: Array<GoalLostTest>
+    unstable: Array<string>
+    failingBefore: number
+    failingAfter: number
+    why: string
+    baseKey: string
+    candidateKey: string
+  }
+  end?: {
+    result: 'kept' | 'dropped' | 'void'
+    cause: GoalRoundCause
+    why: string
+  }
+  spentUsd: number
+  runState?: 'started' | 'ended'
+}
+
+export type GoalConfirmation = {
+  devSha: string
+  devReadingKey: string
+  commit: string
+  tree: string
+  readingKey: string
+  checks: Array<{
+    id: string
+    label: string
+    passed: boolean
+    summary: string
+  }>
+  verdict: GoalVerdict
+  compared?: string
+  at: number
+}
+
+export type ProcessDecisionClient = 'web' | 'desktop' | 'mobile'
+
+export type GoalBatchDecision = {
+  choice: 'approve' | 'reject'
+  note?: string
+  at: number
+  via: ProcessDecisionClient
+}
+
+export type GoalBatch = {
+  n: number
+  base: string
+  baseReadingKey?: string
+  endedBy?: 'kept' | 'rounds' | 'no-keep' | 'target' | 'budget'
+  checked?: {
+    commit: string
+    environmentKey: string
+    checks: Array<{
+      id: string
+      label: string
+      passed: boolean
+      summary: string
+    }>
+  }
+  confirmation?: {
+    devSha: string
+    devReadingKey: string
+    commit: string
+    tree: string
+    readingKey: string
+    checks: Array<{
+      id: string
+      label: string
+      passed: boolean
+      summary: string
+    }>
+    verdict: GoalVerdict
+    compared?: string
+    at: number
+  }
+  notConfirmed?: string
+  notConfirmedAt?: number
+  decision?: {
+    choice: 'approve' | 'reject'
+    note?: string
+    at: number
+    via: ProcessDecisionClient
+  }
+  broughtIn?: {
+    sha: string
+    at: number
+  }
+}
+
+export type GoalLoop = {
+  id: string
+  projectId: string
+  goalId: string
+  goalVersion: number
+  spec: GoalSpec
+  goalHash: string
+  decidingHash: string
+  launch: {
+    input: {
+      [key: string]: unknown
+    }
+    turnLimit: ProcessTurnLimit
+  }
+  budgetUsd: number
+  status: 'working' | 'waiting' | 'ended'
+  waitsOn?: {
+    kind: 'sign-off' | 'budget' | 'host-fault' | 'not-confirmed'
+    text: string
+    since: number
+  }
+  endedAs?: 'target' | 'no-keep' | 'stopped' | 'goal-changed'
+  endedText?: string
+  phase: GoalLoopPhase
+  branch: string
+  tip: string
+  tipReadingKey?: string
+  rounds: Array<GoalRound>
+  batches: Array<GoalBatch>
+  faults: number
+  startValue?: number
+  lookedAt?: number
+  revivedAt?: number
+  noKeepAfter?: number
+  startedAt: number
+  updatedAt: number
+  endedAt?: number
+}
+
+export type GoalRoundStart = {
+  runId: string
+  loop: GoalLoop
+  round: number
+  title: string
+  brief: string
+  budgetUsd: number
+}
+
+export type GoalTestOutcome = 'passed' | 'failed' | 'skipped'
+
+export type GoalApproval = {
+  at: number
+  by: 'person'
+  via: ProcessDecisionClient | 'card'
+}
+
+export type GoalVersion = {
+  version: number
+  spec: GoalSpec
+  hash: string
+  readAt: string
+  decidingHash: string
+  approval: GoalApproval
+}
+
+export type Goal = {
+  id: string
+  projectId: string
+  versions: Array<GoalVersion>
+  updatedAt: number
+}
+
+export type GoalTestRun = {
+  files?: Array<string>
+  startedAt: number
+  durationMs: number
+  outcomes?: {
+    [key: string]: GoalTestOutcome
+  }
+  problem?: string
+}
+
+export type GoalReading = {
+  key: string
+  projectId: string
+  commit: string
+  tree: string
+  goalHash: string
+  environmentKey: string
+  judge: string
+  runs: Array<GoalTestRun>
+  takenAt: number
+}
+
+export type GoalDiffFile = {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  added: Array<{
+    line: number
+    text: string
+  }>
+  removed: Array<string>
+}
+
+export type GoalKnownValues = {
+  names: Array<string>
+  values: Array<string>
+}
+
+export type GoalRoundRef = {
+  goalId: string
+  goalVersion: number
+  goalHash: string
+  loopId: string
+  round: number
+}
+
+export type GoalContainerReady = {
+  environmentKey: string
+  image: string
+  depsDir: string
+  folder: string
+  environment: GoalEnvironment
+}
+
+export type GoalContainerResult = {
+  started: boolean
+  code: number
+  output: string
+  timedOut: boolean
+  aborted: boolean
+  durationMs: number
+  peakBytes?: number
+  oomKills?: number
+}
+
+export type GoalRoundView = {
+  n: number
+  batch: number
+  runId: string
+  result?: 'kept' | 'dropped' | 'void'
+  tried: string
+  why: string
+  startedAt: number
+  endedAt?: number
+  costUsd: number
+  before: number
+  after?: number
+  steps: Array<{
+    name: GoalRoundStepName
+    state: 'done' | 'off' | 'bad' | 'now'
+  }>
+  repaired: Array<string>
+  lost: Array<GoalLostTest>
+  unstable: Array<string>
+  shownFirst: Array<GoalShownItem>
+  review?: {
+    approved: boolean
+    text: string
+  }
+  from: string
+  commit?: string
+}
+
+export type GoalLoopSignOffView = {
+  batch: number
+  before: number
+  after: number
+  rounds: Array<number>
+  dropped: Array<number>
+  confirmation: {
+    devSha: string
+    commit: string
+    checks: Array<{
+      id: string
+      label: string
+      passed: boolean
+      summary: string
+    }>
+    compared?: string
+    at: number
+  }
+  unstable: Array<string>
+  shownFirst: Array<GoalShownItem>
+  ignored: Array<string>
+  limits: Array<string>
+}
+
+export type GoalLoopView = {
+  id: string
+  projectId: string
+  goalId: string
+  goalVersion: number
+  name: string
+  about: string
+  measure: string
+  state: 'working' | 'needs' | 'budget' | 'stopped' | 'reached' | 'ended'
+  line?: string
+  startedAt: number
+  agent: ProcessRunModel
+  start?: number
+  now?: number
+  target: number
+  budgetUsd: number
+  spentUsd: number
+  limits: Array<string>
+  rounds: Array<GoalRoundView>
+  live?: {
+    round: number
+    step: GoalRoundStepName
+    detail: string
+    since: number
+    costUsd: number
+    tried?: string
+    runId: string
+  }
+  waits?: GoalLoopWait & {
+    signOff?: {
+      batch: number
+      before: number
+      after: number
+      rounds: Array<number>
+      dropped: Array<number>
+      confirmation: {
+        devSha: string
+        commit: string
+        checks: Array<{
+          id: string
+          label: string
+          passed: boolean
+          summary: string
+        }>
+        compared?: string
+        at: number
+      }
+      unstable: Array<string>
+      shownFirst: Array<GoalShownItem>
+      ignored: Array<string>
+      limits: Array<string>
+    }
+  }
+  look?: {
+    at: number
+    value: number
+  }
+}
+
+export type GoalSummary = {
+  id: string
+  version: number
+  name: string
+  line: string
+  approvedAt: number
+}
+
+export type GoalLoopAnswer = {
+  projectId: string
+  goals: Array<GoalSummary>
+  loop?: {
+    id: string
+    projectId: string
+    goalId: string
+    goalVersion: number
+    name: string
+    about: string
+    measure: string
+    state: 'working' | 'needs' | 'budget' | 'stopped' | 'reached' | 'ended'
+    line?: string
+    startedAt: number
+    agent: ProcessRunModel
+    start?: number
+    now?: number
+    target: number
+    budgetUsd: number
+    spentUsd: number
+    limits: Array<string>
+    rounds: Array<GoalRoundView>
+    live?: {
+      round: number
+      step: GoalRoundStepName
+      detail: string
+      since: number
+      costUsd: number
+      tried?: string
+      runId: string
+    }
+    waits?: GoalLoopWait & {
+      signOff?: {
+        batch: number
+        before: number
+        after: number
+        rounds: Array<number>
+        dropped: Array<number>
+        confirmation: {
+          devSha: string
+          commit: string
+          checks: Array<{
+            id: string
+            label: string
+            passed: boolean
+            summary: string
+          }>
+          compared?: string
+          at: number
+        }
+        unstable: Array<string>
+        shownFirst: Array<GoalShownItem>
+        ignored: Array<string>
+        limits: Array<string>
+      }
+    }
+    look?: {
+      at: number
+      value: number
+    }
+  }
+}
+
+export type GoalTreeEntry = {
+  mode: string
+  blob: string
+  size: number
+  path: string
+}
+
 export type ProjectNoteKind = 'note' | 'secret'
 
 export type ProjectNotePurpose = 'test-accounts' | 'test-device' | 'decision'
@@ -18604,6 +19263,27 @@ export type SearchIndexSyncResult = {
 export type SearchIndexChangeResult = {
   upserted: number
   deleted: number
+}
+
+export type JsonHolder =
+  | {
+      [key: string]: unknown
+    }
+  | Array<unknown>
+
+export type JsonCut = {
+  holder: JsonHolder
+  key: string | number
+  size: number
+}
+
+export type JsonValueSize = {
+  size: number
+  inside: boolean
+}
+
+export type JsonWithinCharsOptions = {
+  keep?: Array<string>
 }
 
 export type KnowledgeEvaluationArmDepth = {
@@ -20037,10 +20717,24 @@ export type FinishedJob = {
   result: string
 }
 
+export type McpAnsweredCall = {
+  name: string
+  arguments: {
+    [key: string]: unknown
+  }
+  reopen?: true
+}
+
 export type OpenedPicture = {
   path: string
   mediaType: string
   base64: string
+}
+
+export type McpPictureRecord = {
+  path?: unknown
+  mediaType?: unknown
+  base64?: unknown
 }
 
 export type McpPictureShown = 'imageBlock' | 'workspacePath'
@@ -20048,6 +20742,7 @@ export type McpPictureShown = 'imageBlock' | 'workspacePath'
 export type McpPictureDelivery = {
   imageBlocks: boolean
   workspace?: string
+  maxOutputTokens?: number
 }
 
 export type McpCarriedOutApproval = {
@@ -21809,8 +22504,6 @@ export type ProcessIntegrationLanding = {
     body: string
   }
 }
-
-export type ProcessDecisionClient = 'web' | 'desktop' | 'mobile'
 
 export type ProcessPersonDecisionVia =
   | ProcessDecisionClient
@@ -25634,6 +26327,13 @@ export type ProcessRun = {
   title: string
   input?: {
     [key: string]: unknown
+  }
+  goalRound?: {
+    goalId: string
+    goalVersion: number
+    goalHash: string
+    loopId: string
+    round: number
   }
   standaloneTask?: {
     prompt: string
@@ -43242,6 +43942,7 @@ export type ReviewEvidenceContent = {
     path: string
     mediaType: string
     base64?: string
+    keptCopy?: true
   }
   stills?: number
   still?: number
@@ -43401,6 +44102,7 @@ export type ProjectFileSaveRefusal =
   | 'invalid-destination'
   | 'git-dir'
   | 'outside-project'
+  | 'overseer-records'
   | 'exists'
   | 'source-not-a-file'
   | 'too-many'
@@ -44993,6 +45695,20 @@ export type StoryBlockerProject = {
 export type StoryBlockerWait = {
   blocker: string
   title: string
+}
+
+export type StagedStoryFiles = {
+  files: Array<CliStagedFile>
+  forCopies: Array<CliStagedFile>
+  failed: Array<{
+    workspacePath: string
+    reason: string
+  }>
+}
+
+export type StoryFileRefusal = {
+  path: string
+  reason: string
 }
 
 export type WorkableFeature = {
@@ -52175,6 +52891,13 @@ export type ProcessRunChatState = {
     input?: {
       [key: string]: unknown
     }
+    goalRound?: {
+      goalId: string
+      goalVersion: number
+      goalHash: string
+      loopId: string
+      round: number
+    }
     standaloneTask?: {
       prompt: string
       contextFiles?: Array<string>
@@ -53957,6 +54680,13 @@ export type ProcessRunSummary = {
   input?: {
     [key: string]: unknown
   }
+  goalRound?: {
+    goalId: string
+    goalVersion: number
+    goalHash: string
+    loopId: string
+    round: number
+  }
   variant?: {
     kind: 'variant'
     id: string
@@ -55492,6 +56222,13 @@ export type StartProcessRunInput = {
     [key: string]: unknown
   }
   fakeDataInProduct?: 'ship' | 'keep-out'
+  goalRound?: {
+    goalId: string
+    goalVersion: number
+    goalHash: string
+    loopId: string
+    round: number
+  }
   standaloneTask?: {
     prompt: string
     contextFiles?: Array<string>
@@ -59909,6 +60646,16 @@ export type DeleteProjectErrors = {
    * Default Response
    */
   400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -67329,6 +68076,16 @@ export type SetProcessRunTurnLimitErrors = {
    * Default Response
    */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -77820,6 +78577,651 @@ export type StopProcessGroupRunDemoResponses = {
 
 export type StopProcessGroupRunDemoResponse =
   StopProcessGroupRunDemoResponses[keyof StopProcessGroupRunDemoResponses]
+
+export type GetGoalLoopData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/goal-loop'
+}
+
+export type GetGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetGoalLoopError = GetGoalLoopErrors[keyof GetGoalLoopErrors]
+
+export type GetGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type GetGoalLoopResponse = GetGoalLoopResponses[keyof GetGoalLoopResponses]
+
+export type ApproveGoalData = {
+  body: {
+    spec: GoalSpec
+    /**
+     * The goal this is the next version of; a new goal when left out.
+     */
+    goalId?: string
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/goals'
+}
+
+export type ApproveGoalErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ApproveGoalError = ApproveGoalErrors[keyof ApproveGoalErrors]
+
+export type ApproveGoalResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type ApproveGoalResponse = ApproveGoalResponses[keyof ApproveGoalResponses]
+
+export type StartGoalLoopData = {
+  body: {
+    projectId: string
+    /**
+     * An approved goal of the project.
+     */
+    goalId: string
+    /**
+     * The loop’s whole budget in USD, at list value: at least what the goal allows one round.
+     */
+    spendCapUsd: number
+    runner?: 'api' | 'cli'
+    cliTool?: string
+    /**
+     * The CLI’s model; the person’s default for that CLI when left out.
+     */
+    cliModel?: string
+    cliCredentialId?: string
+    /**
+     * The stored API model; the one agent runs use when left out.
+     */
+    llmConfigId?: string
+    effort?: string
+    turnLimit?: {
+      limitTurns: boolean
+      maxTurns: number
+    }
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/goal-loops'
+}
+
+export type StartGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartGoalLoopError = StartGoalLoopErrors[keyof StartGoalLoopErrors]
+
+export type StartGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type StartGoalLoopResponse = StartGoalLoopResponses[keyof StartGoalLoopResponses]
+
+export type StopGoalLoopData = {
+  body: {
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/stop'
+}
+
+export type StopGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StopGoalLoopError = StopGoalLoopErrors[keyof StopGoalLoopErrors]
+
+export type StopGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type StopGoalLoopResponse = StopGoalLoopResponses[keyof StopGoalLoopResponses]
+
+export type ReviveGoalLoopData = {
+  body: {
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/revive'
+}
+
+export type ReviveGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReviveGoalLoopError = ReviveGoalLoopErrors[keyof ReviveGoalLoopErrors]
+
+export type ReviveGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type ReviveGoalLoopResponse = ReviveGoalLoopResponses[keyof ReviveGoalLoopResponses]
+
+export type GoOnGoalLoopData = {
+  body: {
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/go-on'
+}
+
+export type GoOnGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GoOnGoalLoopError = GoOnGoalLoopErrors[keyof GoOnGoalLoopErrors]
+
+export type GoOnGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type GoOnGoalLoopResponse = GoOnGoalLoopResponses[keyof GoOnGoalLoopResponses]
+
+export type RaiseGoalLoopBudgetData = {
+  body: {
+    /**
+     * How much the budget grows, in USD.
+     */
+    byUsd: number
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/budget'
+}
+
+export type RaiseGoalLoopBudgetErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RaiseGoalLoopBudgetError = RaiseGoalLoopBudgetErrors[keyof RaiseGoalLoopBudgetErrors]
+
+export type RaiseGoalLoopBudgetResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type RaiseGoalLoopBudgetResponse =
+  RaiseGoalLoopBudgetResponses[keyof RaiseGoalLoopBudgetResponses]
+
+export type SignOffGoalLoopData = {
+  body: {
+    choice: 'approve' | 'reject'
+    /**
+     * The person’s words. With a rejection every later round of the goal is told them.
+     */
+    note?: string
+    /**
+     * The commit they were shown, `waits.signOff.confirmation.commit`: any other is refused.
+     */
+    commit: string
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/sign-off'
+}
+
+export type SignOffGoalLoopErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SignOffGoalLoopError = SignOffGoalLoopErrors[keyof SignOffGoalLoopErrors]
+
+export type SignOffGoalLoopResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type SignOffGoalLoopResponse = SignOffGoalLoopResponses[keyof SignOffGoalLoopResponses]
+
+export type NoteGoalLoopLookedData = {
+  body?: never
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/look'
+}
+
+export type NoteGoalLoopLookedErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type NoteGoalLoopLookedError = NoteGoalLoopLookedErrors[keyof NoteGoalLoopLookedErrors]
+
+export type NoteGoalLoopLookedResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type NoteGoalLoopLookedResponse =
+  NoteGoalLoopLookedResponses[keyof NoteGoalLoopLookedResponses]
 
 export type GetProcessRunSlotsData = {
   body?: never
