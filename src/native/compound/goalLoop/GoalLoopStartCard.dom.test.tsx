@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('react-native', () => vi.importActual('react-native-web'))
+vi.mock('react-native-svg', async () => (await import('./goalLoopTestMocks')).svgMock)
+vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
+
+import type { UseGoalLoop } from '../../../headless'
+import { nativeLightTheme } from '../../../tokens/native'
+import GoalLoopStartCard from './GoalLoopStartCard'
+import { colourOnPage } from './goalLoopTestMocks'
+
+afterEach(cleanup)
+
+type Start = UseGoalLoop['start']
+const goal = (id: string, chosen: boolean): Start['goals'][number] => ({
+  id,
+  chosen,
+  version: 1,
+  name: `Goal ${id}`,
+  line: 'Counted tests failing: down to 0',
+  approvedAt: 0,
+})
+
+function show(over: Partial<Start> = {}): Start {
+  const start: Start = {
+    goals: [goal('one', true), goal('two', false)],
+    busy: false,
+    choose: vi.fn(),
+    budget: '250',
+    setBudget: vi.fn(),
+    modelChip: {} as Start['modelChip'],
+    canStart: true,
+    go: vi.fn(async () => true),
+    back: vi.fn(),
+    ...over,
+  }
+  render(<GoalLoopStartCard start={start} />)
+  return start
+}
+
+const budget = () => screen.getByLabelText('Budget (required)')
+const goalNamed = (name: string) => screen.getByText(name).closest('[role="button"]')!
+
+describe('GoalLoopStartCard (native)', () => {
+  it('starts from the keyboard once it can, and not before', () => {
+    const early = show({ canStart: false })
+    fireEvent.keyDown(budget(), { key: 'Enter' })
+    expect(early.go).not.toHaveBeenCalled()
+    cleanup()
+
+    const ready = show()
+    fireEvent.keyDown(budget(), { key: 'Enter' })
+    expect(ready.go).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the chosen goal, and only that one', () => {
+    show()
+    const [chosen, other] = [goalNamed('Goal one'), goalNamed('Goal two')]
+    expect([chosen, other].map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+    const edge = (el: Element) => getComputedStyle(el).borderTopColor
+    expect(edge(chosen)).toBe(colourOnPage(nativeLightTheme.accent.primary))
+    expect(edge(other)).toBe(colourOnPage(nativeLightTheme.border.default))
+  })
+
+  it('changes nothing of a start that is on its way', () => {
+    const busy = show({ busy: true, canStart: false })
+    fireEvent.click(goalNamed('Goal two'))
+    expect(busy.choose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(busy.back).not.toHaveBeenCalled()
+    expect(budget()).toHaveProperty('readOnly', true)
+    cleanup()
+
+    const calm = show()
+    fireEvent.click(goalNamed('Goal two'))
+    expect(calm.choose).toHaveBeenCalledWith('two')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(calm.back).toHaveBeenCalledTimes(1)
+    expect(budget()).toHaveProperty('readOnly', false)
+  })
+})

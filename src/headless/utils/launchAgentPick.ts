@@ -1,6 +1,7 @@
 // The agent a launch card's chip picks for one run: the API, a CLI and its
 // login, a model, an effort — carried on the decision, never written back to the chat.
 
+import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
 import type {
   LaunchAgentAsked,
   LaunchAgentPick,
@@ -8,6 +9,13 @@ import type {
   LaunchModelChipSlot,
   LaunchSuggestionAgent,
 } from './launchAgentPickTypes'
+
+/** The pick that names an agent whole, for a card that shows the agent it starts; none for a CLI side without a CLI. Pure. */
+export function launchAgentPickOf(agent: LaunchAgentPickMetadata): LaunchAgentPick {
+  if (agent.runner === 'api') return pickLaunchApi(agent.effort)
+  if (!agent.cliTool) return NO_LAUNCH_AGENT_PICK
+  return pickLaunchCli(agent.cliTool, agent.cliCredentialId, agent.cliModel, agent.effort)
+}
 
 /** The API for the run, at the effort given, forgetting any CLI picked before. Pure. */
 export function pickLaunchApi(effort?: string): LaunchAgentPick {

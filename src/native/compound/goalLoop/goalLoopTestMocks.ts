@@ -10,3 +10,10 @@ export const svgMock = {
   Rect: 'rect',
   Text: 'text',
 }
+
+/** A colour as the page's own styles give it back, to compare a part's with a token's. */
+export function colourOnPage(colour: string): string {
+  const probe = document.createElement('i')
+  probe.style.color = colour
+  return probe.style.color
+}

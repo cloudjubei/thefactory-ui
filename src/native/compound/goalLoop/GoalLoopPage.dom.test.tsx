@@ -16,6 +16,7 @@ import {
   goalLoopStartView,
   goalRoundPanel,
   goalRoundRows,
+  goalSignOffPanel,
   type UseGoalLoop,
 } from '../../../headless'
 import { OverlayProvider } from '../../primitives/Overlay'
@@ -183,6 +184,26 @@ describe('GoalLoopPage (native)', () => {
     expect(loop.openRound).not.toHaveBeenCalled()
     press('Earlier round')
     expect(vi.mocked(loop.openRound).mock.calls).toEqual([[14]])
+  })
+
+  it('carries nothing half decided over to the sign-off of another commit', () => {
+    const needs = loopOf('needs')
+    const loop = useLoop(needs, { panel: goalSignOffPanel(needs) })
+    const page = (commit: string) => (
+      <OverlayProvider>
+        <GoalLoopPage loop={{ ...loop, panel: { ...goalSignOffPanel(needs)!, commit } }} />
+      </OverlayProvider>
+    )
+    const { rerender } = render(page('one'))
+    const [kept] = goalSignOffPanel(needs)!.rounds
+    press('Reject')
+    fireEvent.click(screen.getAllByText(kept!.tried).at(-1)!)
+    expect(screen.getByText(kept!.review!.text)).toBeTruthy()
+    rerender(page('one'))
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    rerender(page('two'))
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    expect(screen.queryByText(kept!.review!.text)).toBeNull()
   })
 
   it('says in the header why an action was taken back, until it is put away', () => {

@@ -338,7 +338,7 @@ export const PROCESS_SCENES: Scene[] = [
       headState(
         'goal-round',
         'A round of a goal loop',
-        'The Loop chip marks the run as one round of its project’s loop, and opens the Loop tab.',
+        'The Loop chip marks the run as one round of its project’s loop, and opens the Loop tab. Only its loop stops it or sets its model, turns and manager, so none of these is offered here.',
         { run: GOAL_ROUND_RUN, depth: 0, now: FAKE_GOAL_LOOP_NOW, onOpenLoop: noop },
       ),
     ],

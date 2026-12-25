@@ -10,6 +10,7 @@ import { projectWorkLaunchMode } from 'thefactory-tools/utils'
 import type { ChatContext, CliReasoningEffort } from '../api'
 import type { ActivityCliModel } from '../contexts/LLMConfigsContext'
 import type { PendingToolGrantDecision } from './chatTypes'
+import type { LaunchAgentPickMetadata } from './launchAgentPickTypes'
 import type { LaunchProofPlanEdits } from './proofPlanViewTypes'
 import { cliLabel } from './cliRunner'
 import { modelDisplayName } from './runModel'
@@ -151,7 +152,7 @@ export function workLaunchChatAgent(
   runnerKind: 'api' | 'cli',
   cli: ActivityCliModel | null,
   apiEffort: CliReasoningEffort | null,
-): Record<string, unknown> {
+): LaunchAgentPickMetadata {
   if (runnerKind === 'cli') {
     if (!cli) return { runner: 'cli' }
     return {

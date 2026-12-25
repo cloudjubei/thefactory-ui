@@ -1505,7 +1505,8 @@ function HeadAction({
  * the manager, model and turn limit, the Group chip for a group's leg, the
  * run's chat, Stop while the run can still do work, and ⋯ for the rare ones. A
  * nested run leads with the breadcrumb back up; its chat button pushes the
- * whole run's chat, like the top run's. Under it, the steps strip.
+ * whole run's chat, like the top run's. A goal loop's round is its loop's alone
+ * to stop and to set: the Loop chip leads there. Under it, the steps strip.
  */
 function RunHead({
   run,
@@ -1570,7 +1571,9 @@ function RunHead({
   const storyRef = runStoryRef(run)
   const modelView = model?.view ?? processRunModelChipView(run)
   const steps = useMemo(() => processRunStripEntries(run, stopHolder), [run, stopHolder])
-  const stoppable = run.status === 'running' || run.status === 'pending' || run.status === 'parked'
+  const ofLoop = run.goalRound !== undefined
+  const stoppable =
+    !ofLoop && (run.status === 'running' || run.status === 'pending' || run.status === 'parked')
   const actions: ActionMenuItem[] = [
     ...(onDownloadReport
       ? [
@@ -1682,7 +1685,7 @@ function RunHead({
             maxWidth: '100%',
           }}
         >
-          {manager && depth === 0 ? (
+          {manager && depth === 0 && !ofLoop ? (
             <RunManagerChip
               view={manager.view}
               budget={manager.budget}
@@ -1690,7 +1693,10 @@ function RunHead({
               {...(manager.error ? { error: manager.error } : {})}
             />
           ) : null}
-          <RunModelControl view={modelView} {...(model?.chip ? { chip: model.chip } : {})} />
+          <RunModelControl
+            view={modelView}
+            {...(model?.chip && !ofLoop ? { chip: model.chip } : {})}
+          />
           <RunTurnLimitChip
             run={run}
             {...(stoppable && onSetTurnLimit ? { onSet: onSetTurnLimit } : {})}

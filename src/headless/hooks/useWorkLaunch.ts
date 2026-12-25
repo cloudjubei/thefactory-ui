@@ -5,6 +5,7 @@ import { useLLMConfigs } from '../contexts/LLMConfigsContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { startStoryWork, suggestLaunchSetup } from '../api/generated'
 import { extractErrorMessage } from '../api/errorMessage'
+import type { LaunchAgentPickMetadata } from '../utils/launchAgentPickTypes'
 import { launchSuggestionBody, workLaunchChatAgent } from '../utils/workLaunchView'
 import type { LaunchSuggestionInput, WorkLaunchChoice } from '../utils/workLaunchViewTypes'
 
@@ -104,7 +105,7 @@ export function useLaunchSuggestion(input: LaunchSuggestionInput): LaunchSuggest
 /** The agent work started from a page runs on: the person's active one, as a launch carries it. */
 export function useWorkLaunchAgent(): {
   chatRunner: 'api' | 'cli'
-  chatAgent: Record<string, unknown>
+  chatAgent: LaunchAgentPickMetadata
 } {
   const { activeRunnerKind, activeAgentRunCliModel, activeAgentRunApiEffort } = useLLMConfigs()
   return {

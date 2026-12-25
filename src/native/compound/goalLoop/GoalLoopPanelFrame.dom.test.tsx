@@ -23,9 +23,9 @@ import GoalLoopPanelFrame from './GoalLoopPanelFrame'
 
 afterEach(cleanup)
 
-const frame = (onClose: () => void) => (
+const frame = (onClose: () => void, contentKey = 15) => (
   <OverlayProvider>
-    <GoalLoopPanelFrame title="Round 15" onClose={onClose} contentKey={15}>
+    <GoalLoopPanelFrame title="Round 15" onClose={onClose} contentKey={contentKey}>
       what it tried
     </GoalLoopPanelFrame>
   </OverlayProvider>
@@ -39,6 +39,16 @@ describe('GoalLoopPanelFrame (native)', () => {
     fireEvent.click(screen.getByLabelText('Close'))
     fireEvent.click(screen.getByLabelText('Dismiss sheet'))
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts at the top again with other content, and stays where it was read with the same', () => {
+    const scroller = () => screen.getByText('what it tried').parentElement!
+    const { rerender } = render(frame(vi.fn()))
+    const read = scroller()
+    rerender(frame(vi.fn()))
+    expect(scroller()).toBe(read)
+    rerender(frame(vi.fn(), 14))
+    expect(scroller()).not.toBe(read)
   })
 
   it('takes the system back while it is open, and only then', () => {

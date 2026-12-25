@@ -67,6 +67,19 @@ describe('GoalSignOffPanelView (native)', () => {
     expect(vi.mocked(readDiff).mock.calls.map(([ref]) => ref)).toEqual([failed])
   })
 
+  it('reads the one change again from its own row', () => {
+    const whole = SIGN_OFF.whole.diff
+    const { readDiff } = show({
+      canApprove: false,
+      diffOf: (ref) => (ref === whole ? { state: 'failed', error: 'No.' } : read(ref)),
+    })
+    fireEvent.click(screen.getByText('The one change you approve'))
+    const [inRow, besideApprove] = screen.getAllByRole('button', { name: 'Try again' })
+    expect(besideApprove).toBeTruthy()
+    fireEvent.click(inRow!)
+    expect(vi.mocked(readDiff).mock.calls.map(([ref]) => ref)).toEqual([whole])
+  })
+
   it('names beside Approve what is too large to show', () => {
     show({ tooLarge: '1 file is too large to show: docs/languages.json' })
     expect(screen.getByText('1 file is too large to show: docs/languages.json')).toBeTruthy()

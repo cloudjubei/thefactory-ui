@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import type { GoalLoopView } from 'thefactory-tools/types'
+import { applyGoalLoopAction } from './goalLoopActions'
 import { GOAL_LOOP_COPY, GOAL_LOOP_TONES } from './goalLoopViewConstants'
 import {
   goalBudgetOf,
@@ -219,7 +220,6 @@ describe('the banner', () => {
       actions: [{ kind: 'go-on', label: 'Go on' }],
     })
     expect(goalRoundPanel(loop, 3)!.note).toBe(GOAL_LOOP_COPY.round.signedOff)
-    expect(goalRoundPanel(waiting('host-fault', 'x'), 3)!.note).toBe(GOAL_LOOP_COPY.round.keptOnly)
   })
 
   it('says why the kept changes no longer hold, and what going on does', () => {
@@ -432,18 +432,38 @@ describe('a round opened', () => {
 
   it('says a kept round is in the project only once its batch was signed off', () => {
     const note = (loop: GoalLoopView) => goalRoundPanel(loop, 3)!.note
-    const { signedOff, keptOnly } = GOAL_LOOP_COPY.round
+    const { signedOff, keptOnly, kept } = GOAL_LOOP_COPY.round
     expect(note(goalLoopAtSignOff())).toBe(keptOnly)
-    expect(note(goalLoop({ state: 'stopped' }))).toBe(keptOnly)
+    expect(note(goalLoopAtWork())).toBe(keptOnly)
+    const stoppedRound = goalRound(5, { batch: 2, why: GOAL_LOOP_TEXT.round.stopped })
+    expect(note(goalLoop({ state: 'stopped', rounds: [...GOAL_ROUNDS, stoppedRound] }))).toBe(
+      keptOnly,
+    )
     expect(note(goalLoop({ state: 'reached' }))).toBe(signedOff)
     expect(note(goalLoop({ state: 'budget' }))).toBe(signedOff)
     const { ended } = GOAL_LOOP_TEXT
     const over = (line: string) => note(goalLoop({ state: 'ended', line }))
     expect(over(ended.noKeep(3))).toBe(signedOff)
-    expect(over(ended.goalChanged(['test/a.test.ts']))).toBe(keptOnly)
-    expect(over(ended.specChanged)).toBe(keptOnly)
+    expect(over(ended.goalChanged(['test/a.test.ts']))).toBe(kept)
+    expect(over(ended.specChanged)).toBe(kept)
     const next = goalRound(5, { batch: 3, result: undefined })
     expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, next] }))).toBe(signedOff)
+  })
+
+  it('claims no missing sign-off of a kept round where the answer does not say', () => {
+    const note = (loop: GoalLoopView) => goalRoundPanel(loop, 3)!.note
+    const { kept } = GOAL_LOOP_COPY.round
+    const approved = applyGoalLoopAction(
+      goalLoopAtSignOff(),
+      { kind: 'sign-off', loopId: 'loop-1', choice: 'approve', commit: 'whole1' },
+      GOAL_NOW,
+    )
+    expect(approved.state).toBe('working')
+    expect(note(approved)).toBe(kept)
+    expect(note(goalLoop({ state: 'stopped' }))).toBe(kept)
+    expect(note(waiting('host-fault', 'x'))).toBe(kept)
+    const stoppedRound = goalRound(5, { batch: 2, why: GOAL_LOOP_TEXT.round.stopped })
+    expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, stoppedRound] }))).toBe(kept)
   })
 
   it('opens neither a round at work nor one that is not there', () => {
@@ -587,7 +607,14 @@ describe('the start card and the nav row', () => {
     ['99.', 99],
     ['0.00', undefined],
     ['99.505', undefined],
-    ['99,50', undefined],
+    ['99,50', 99.5],
+    ['250,5', 250.5],
+    ['1,250,50', 1250.5],
+    ['99,', 99],
+    ['1.250,50', undefined],
+    [',50', undefined],
+    ['99,505,5', undefined],
+    ['1250,500', undefined],
     ['1.2.3', undefined],
     ['1e3', undefined],
     ['-5', undefined],

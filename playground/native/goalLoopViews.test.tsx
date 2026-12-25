@@ -24,10 +24,17 @@ vi.mock('react-native-svg', () => ({
 vi.mock('../scenes/deployment', () => ({ Chip: () => null }))
 
 import { DESIGN_PLAYGROUND_BUSY_ATTRIBUTE } from 'thefactory-tools/constants'
+import type { ProcessRun } from 'thefactory-tools/types'
+import { PROCESS_TURN_LIMIT_EDIT_LABEL, processRunManagerView } from 'thefactory-ui/headless'
+import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
+import ProcessPipeline from '../../src/native/compound/process/ProcessPipeline'
 import { GOAL_LOOP_SCENES } from '../scenes/goalLoop'
+import { GOAL_ROUND_RUN } from '../scenes/goalRoundFixtures'
+import { OnFixtures } from '../scenes/onFixtures'
 import { GOAL_LOOP_NATIVE_STATES, GOAL_LOOP_VIEWS } from './goalLoopViews'
 
 const PHONE = 366
+const managerLabel = (run: ProcessRun) => processRunManagerView(run, FAKE_GOAL_LOOP_NOW).label
 
 class MeasuringObserver {
   private readonly _onResize: ResizeObserverCallback
@@ -152,5 +159,24 @@ describe('the Loop tab on a phone', () => {
     render(<>{view.render(new URLSearchParams({ state: 'page' }))}</>)
     await settled()
     expect(screen.getByRole('button', { name: 'Back to the loop' })).toBeTruthy()
+  }, 30000)
+
+  it('leaves stopping a round and its turns to its loop, and an ordinary run’s to its page', async () => {
+    const offered = async (run: ProcessRun) => {
+      const routes = { [`/api/v1/process-runs/${run.id}`]: () => run }
+      render(
+        <OnFixtures routes={routes}>
+          <ProcessPipeline runId={run.id} />
+        </OnFixtures>,
+      )
+      await settled()
+      const names = ['Stop the run', PROCESS_TURN_LIMIT_EDIT_LABEL, managerLabel(run)]
+      const found = names.map((name) => screen.queryByRole('button', { name }) !== null)
+      cleanup()
+      return found
+    }
+    const { goalRound: _goalRound, ...ordinary } = GOAL_ROUND_RUN
+    expect(await offered(ordinary)).toEqual([true, true, true])
+    expect(await offered(GOAL_ROUND_RUN)).toEqual([false, false, false])
   }, 30000)
 })

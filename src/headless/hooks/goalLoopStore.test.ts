@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GoalLoopAnswer } from 'thefactory-tools/types'
+import type { GoalLoopAnswer, GoalLoopView } from 'thefactory-tools/types'
 
 const api = vi.hoisted(() => ({
   goOnGoalLoop: vi.fn(),
@@ -113,6 +113,49 @@ describe('an error', () => {
 })
 
 describe('the look it counts from', () => {
+  const lookedAt = (at: number, over: Partial<GoalLoopView> = {}) =>
+    goalAnswer(goalLoopAtWork({ look: { at, value: 15 }, ...over }))
+
+  it('is the record’s own again when the person comes back after a while', async () => {
+    const store = await storeOf(AT_WORK)
+    api.lookAtGoalLoop.mockResolvedValue(lookedAt(GOAL_NOW))
+    await store.noteLooked()
+    api.readGoalLoop.mockResolvedValue(lookedAt(GOAL_NOW + 5))
+    await store.openAgain()
+    expect(store.getState().look?.at).toBe(GOAL_NOW + 5)
+    store.onAnswer(lookedAt(GOAL_NOW + 9))
+    expect(store.getState().look?.at).toBe(GOAL_NOW + 5)
+  })
+
+  it('is not noted anew before the record’s was read', async () => {
+    const store = await storeOf(AT_WORK)
+    const slow = deferred<GoalLoopAnswer>()
+    api.readGoalLoop.mockReturnValue(slow.promise)
+    const opening = store.openAgain()
+    await store.noteLooked()
+    expect(api.lookAtGoalLoop).not.toHaveBeenCalled()
+    slow.resolve(lookedAt(GOAL_NOW))
+    await opening
+    api.lookAtGoalLoop.mockResolvedValue(lookedAt(GOAL_NOW + 5))
+    await store.noteLooked()
+    expect(api.lookAtGoalLoop).toHaveBeenCalledTimes(1)
+    expect(store.getState().look?.at).toBe(GOAL_NOW)
+  })
+
+  it('is the record’s, not that of an answer still on its way from before', async () => {
+    const store = await storeOf(AT_WORK)
+    const old = deferred<GoalLoopAnswer>()
+    api.lookAtGoalLoop.mockReturnValue(old.promise)
+    const noting = store.noteLooked()
+    const newest = lookedAt(GOAL_NOW + 5, { spentUsd: 99 })
+    api.readGoalLoop.mockResolvedValue(newest)
+    const opening = store.openAgain()
+    old.resolve(lookedAt(GOAL_NOW))
+    await Promise.all([noting, opening])
+    expect(store.getState().answer).toBe(newest)
+    expect(store.getState().look?.at).toBe(GOAL_NOW + 5)
+  })
+
   it('stays as it was on opening once this look is noted', async () => {
     const store = await storeOf(AT_WORK)
     const before = store.getState().look
@@ -186,6 +229,38 @@ describe('stop', () => {
     expect(await sent).toBe(true)
     expect(api.reviveGoalLoop).toHaveBeenCalledWith('loop-1', VIA)
     expect(await store.revive()).toBe(false)
+  })
+})
+
+describe('the question whether to stop', () => {
+  const next = (over: Partial<GoalLoopView> = {}) =>
+    goalAnswer(goalLoopAtWork({ id: 'loop-2', ...over }))
+
+  it('goes with the loop it was asked about', async () => {
+    const store = await storeOf(AT_WORK)
+    store.requestStop()
+    store.onAnswer(STOPPED)
+    expect(store.getState().stopAsked).toBe(false)
+    store.onAnswer(AT_WORK)
+    store.onAnswer(next())
+    expect(store.getState().stopAsked).toBe(false)
+    expect(await store.confirmStop()).toBe(false)
+    expect(api.stopGoalLoop).not.toHaveBeenCalled()
+  })
+
+  it('is not asked of a loop that took the place of the one at once', async () => {
+    const store = await storeOf(AT_WORK)
+    store.requestStop()
+    store.onAnswer(next())
+    expect(store.getState().stopAsked).toBe(false)
+  })
+
+  it('stays while its loop only moves on', async () => {
+    const store = await storeOf(AT_WORK)
+    store.requestStop()
+    store.onAnswer(AT_SIGN_OFF)
+    store.dismissError()
+    expect(store.getState().stopAsked).toBe(true)
   })
 })
 
@@ -375,6 +450,19 @@ describe('the budget, going on and a start', () => {
     expect(store.getState().choosing).toBe(true)
     api.startGoalLoop.mockResolvedValue(AT_WORK)
     await store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    expect(store.getState().choosing).toBe(false)
+  })
+
+  it.each([
+    ['another loop', goalAnswer(goalLoopAtWork({ id: 'loop-2' }))],
+    ['another loop that is over too', goalAnswer(goalLoop({ id: 'loop-2', state: 'reached' }))],
+    ['the same loop at work', AT_WORK],
+  ])('shows %s that came meanwhile, not the start card', async (_shape, answer) => {
+    const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
+    store.chooseNew()
+    store.onAnswer(goalAnswer(goalLoop({ state: 'reached', spentUsd: 45 })))
+    expect(store.getState().choosing).toBe(true)
+    store.onAnswer(answer)
     expect(store.getState().choosing).toBe(false)
   })
 

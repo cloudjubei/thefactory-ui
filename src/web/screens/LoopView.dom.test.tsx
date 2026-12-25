@@ -20,6 +20,7 @@ import type { FakeGoalLoopSceneId } from '../../fakeBackend/fixtures/goalLoops'
 import { FAKE_PROJECT_ID } from '../../fakeBackend/fixtures/projects'
 import { fakeBackendAdapter } from '../../fakeBackend/testUtils/fakeBackendAdapter'
 import { client } from '../../headless/api/generated/client.gen'
+import { LLMConfigsProvider } from '../../headless/contexts/LLMConfigsContext'
 import LoopView from './LoopView'
 
 const adapter = client.getConfig().adapter
@@ -54,7 +55,11 @@ async function open(scene: FakeGoalLoopSceneId) {
       return route?.includes('/goal-loops') ? refusal : undefined
     }),
   })
-  render(<LoopView projectId={FAKE_PROJECT_ID} />)
+  render(
+    <LLMConfigsProvider storage={{ get: () => null, set: () => {}, keys: () => [] }}>
+      <LoopView projectId={FAKE_PROJECT_ID} />
+    </LLMConfigsProvider>,
+  )
   await settled()
 }
 

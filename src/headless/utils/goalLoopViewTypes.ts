@@ -40,8 +40,8 @@ export type GoalLoopLook = NonNullable<GoalLoopView['look']>
 export type GoalLoopStart = {
   goalId: string
   spendCapUsd: number
-  /** The agent every round is launched with, in the fields of a process launch. */
-  agent: LaunchAgentPickMetadata
+  /** The agent every round is launched with, in the fields of a process launch; on the API with the stored model shown. */
+  agent: LaunchAgentPickMetadata & { llmConfigId?: string }
 }
 
 /** What the person did to a loop, shown over the backend's last answer until it answers. */

@@ -3,11 +3,7 @@ import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import { client } from '../headless/api/generated/client.gen'
 import { GoalLoopStore } from '../headless/hooks/goalLoopStore'
 import { GOAL_LOOP_COPY } from '../headless/utils/goalLoopViewConstants'
-import {
-  launchAgentPickMetadata,
-  pickLaunchApi,
-  pickLaunchCli,
-} from '../headless/utils/launchAgentPick'
+import type { GoalLoopStart } from '../headless/utils/goalLoopViewTypes'
 import { sdkBodyProblems, sdkOperations } from '../headless/utils/testUtils/sdkContract'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { FakeBackendSocket } from './FakeBackendSocket'
@@ -54,27 +50,27 @@ async function readSignOff(store: GoalLoopStore) {
   await store.readDiff({ from: confirmation.devSha, commit: confirmation.commit })
 }
 
-const start = (agent: Parameters<typeof launchAgentPickMetadata>[0]) => (store: GoalLoopStore) =>
-  store.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250, agent: launchAgentPickMetadata(agent) })
+const start = (agent: GoalLoopStart['agent']) => (store: GoalLoopStore) =>
+  store.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250, agent })
 
 const ACTS: readonly Act[] = [
-  {
-    name: 'Start loop on the default agent',
-    scene: 'none',
-    operation: 'StartGoalLoop',
-    act: start({ api: false }),
-  },
   {
     name: 'Start loop on the API',
     scene: 'none',
     operation: 'StartGoalLoop',
-    act: start(pickLaunchApi('high')),
+    act: start({ runner: 'api', llmConfigId: 'config-1', effort: 'high' }),
   },
   {
     name: 'Start loop on a CLI',
     scene: 'reached',
     operation: 'StartGoalLoop',
-    act: start(pickLaunchCli('codex', 'login', 'gpt-5', 'high')),
+    act: start({
+      runner: 'cli',
+      cliTool: 'codex',
+      cliModel: 'gpt-5',
+      cliCredentialId: 'login',
+      effort: 'high',
+    }),
   },
   {
     name: 'Stop',

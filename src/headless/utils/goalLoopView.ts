@@ -21,6 +21,7 @@ import {
 } from './goalLoopFormat'
 import { goalLoopChart } from './goalLoopChart'
 import {
+  GOAL_LOOP_BUDGET_CENTS_COMMA,
   GOAL_LOOP_BUDGET_PATTERN,
   GOAL_LOOP_BUDGET_STEPS,
   GOAL_LOOP_COPY,
@@ -456,6 +457,23 @@ function isSignedOff(loop: GoalLoopView, round: GoalRoundView): boolean {
   return loop.rounds.some((other) => other.batch > round.batch)
 }
 
+/**
+ * Whether the batch at work is surely not signed off: it waits for that now, or
+ * its last round is still open or ended with the loop's stop. Without either, the
+ * answer does not tell a batch just approved from one not yet confirmed.
+ */
+function isUnsigned({ rounds, state, waits }: GoalLoopView): boolean {
+  const last = rounds.reduce<GoalRoundView | undefined>(
+    (a, b) => (a && a.n > b.n ? a : b),
+    undefined,
+  )
+  return (
+    waits?.signOff !== undefined ||
+    (last !== undefined && !last.result) ||
+    (state === 'stopped' && last?.why === COPY.stop.roundWhy)
+  )
+}
+
 /** One ended round, opened. Absent for one that is not there or still at work. Pure. */
 export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | undefined {
   const ended = goalEndedRounds(loop)
@@ -498,7 +516,9 @@ export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | 
         ? words.takenOff
         : isSignedOff(loop, round)
           ? words.signedOff
-          : words.keptOnly,
+          : isUnsigned(loop)
+            ? words.keptOnly
+            : words.kept,
     ...(earlier ? { earlier: earlier.n } : {}),
     ...(later ? { later: later.n } : {}),
   }
@@ -629,9 +649,10 @@ export function goalLoopStartView(
   return { goals: goals.map((goal) => ({ ...goal, chosen: goal.id === pick })), busy }
 }
 
-/** A typed budget in dollars, its cents and thousands commas read: `$1,250.50`. Anything else is none. Pure. */
+/** A typed budget in dollars, its cents and thousands commas read: `$1,250.50`, or `250,50` from a keypad with no point. Anything else is none. Pure. */
 export function goalBudgetOf(text: string): number | undefined {
-  const [, amount] = GOAL_LOOP_BUDGET_PATTERN.exec(text.trim()) ?? []
+  const typed = text.trim().replace(GOAL_LOOP_BUDGET_CENTS_COMMA, '$1.$2')
+  const [, amount] = GOAL_LOOP_BUDGET_PATTERN.exec(typed) ?? []
   const usd = Number(amount?.replace(/,/g, ''))
   return usd > 0 ? usd : undefined
 }
