@@ -51,7 +51,7 @@ export const RETRY_OPTIONAL_NOTE_SCENES: Scene[] = [
     component: 'ParkNoteComposer',
     group: 'Process',
     description:
-      'When a step failed, could not be checked, or used up its loop, “Try again” opens the note composer first. The note is optional: why the step stopped goes to the next attempt either way, fresh or carried on, and a note is added after it as the request. Sent blank, the step simply runs again. The park choice says it takes an optional note (noteOptional), so web and native read the same flag.',
+      '“Try again” sends itself; Add a note beside it opens this composer. The note is optional: why the step stopped goes to the next attempt either way, fresh or carried on, and a note is added after it as the request. Sent blank, the step simply runs again. The park choice says it takes an optional note (noteOptional), so web and native read the same flag.',
     states: [
       {
         id: 'blank',

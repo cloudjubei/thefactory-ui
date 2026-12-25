@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ScrollView, Text } from 'react-native'
 import {
   parkOwnAnswerChoice,
@@ -21,9 +20,8 @@ const noop = () => {}
 
 function SignOffActions({ which }: { which: SignOffActionsStateId }) {
   const { source, choices, manager } = SIGN_OFF_ACTIONS_STATES[which]
-  const [selected, setSelected] = useState<string | undefined>()
   const holds = signOffActionsHolds(source)
-  const answers = processParkAnswersView(choices, manager, selected, holds)
+  const answers = processParkAnswersView(choices, manager, holds)
   const rows = processSignOffBaseBesideAnswers(signOffActionsBaseRows(source), choices, holds)
   return (
     <ScrollView contentContainerStyle={{ padding: 16, width: 390, maxWidth: '100%' }}>
@@ -37,7 +35,6 @@ function SignOffActions({ which }: { which: SignOffActionsStateId }) {
         {manager ? <ManagerLine view={manager} /> : null}
         <ParkAnswers
           view={answers}
-          onSelect={setSelected}
           onSend={noop}
           {...(parkOwnAnswerChoice(choices) ? { onOwnAnswer: noop } : {})}
         />

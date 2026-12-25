@@ -14,7 +14,11 @@ import {
   processIntegrationFormDecision,
   processIntegrationFormPreview,
   processIntegrationFormStart,
+  processIntegrationFormWords,
   processIntegrationIdentityLabel,
+  STOP_FORM,
+  useStopForm,
+  useStopFormBack,
   useProcessIntegrationOptions,
   type ProcessIntegrationDecision,
   type ProcessIntegrationForm,
@@ -81,7 +85,10 @@ export default function IntegrationChooser({
   const choices = processIntegrationChoices(workBranch, modes)
   const fixed =
     initialMode ?? (choices.length === 1 && !workBranch.shadow ? choices[0]!.mode : undefined)
-  const [mode, setMode] = useState<ProcessIntegrationMode | undefined>(fixed)
+  const refused = useStopFormBack<ProcessIntegrationForm>(STOP_FORM.integration)?.mode
+  const [mode, setMode] = useState<ProcessIntegrationMode | undefined>(
+    fixed ?? choices.find((choice) => choice.mode === refused)?.mode,
+  )
   const { options, error } = useProcessIntegrationOptions(mode ? runId : undefined)
   const { reveal } = useScrollReveal()
   const rootRef = useRef<View>(null)
@@ -229,8 +236,10 @@ function IntegrationDetails({
   onChoose,
 }: IntegrationDetailsProps) {
   const { theme, status } = useNativeTheme()
-  const [form, setForm] = useState<ProcessIntegrationForm>(() =>
-    processIntegrationFormStart(mode, options),
+  const [form, setForm] = useStopForm<ProcessIntegrationForm>(
+    STOP_FORM.integration,
+    (back) => (back?.mode === mode ? back : processIntegrationFormStart(mode, options)),
+    (now) => processIntegrationFormWords(now, options),
   )
   const result = processIntegrationFormDecision(form, options)
   const preview = processIntegrationFormPreview(form, options, workBranch)

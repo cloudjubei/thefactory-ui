@@ -100,7 +100,7 @@ export const MERGE_BASE_STOP_VIEWS: NativeView[] = [
           <OnFixtures routes={runAnswerRoutes(answer.which)}>
             <FilesProvider>
               <View style={{ flex: 1, width: 390, maxWidth: '100%' }}>
-                <PressEach labels={[ANSWER_BRING_IN, ANSWER_BRING_IN]}>
+                <PressEach labels={[ANSWER_BRING_IN]}>
                   <ProcessPipeline runId={answer.runId} />
                 </PressEach>
               </View>

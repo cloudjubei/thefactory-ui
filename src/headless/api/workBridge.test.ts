@@ -1,3 +1,4 @@
+import { PROJECT_APP_HOST_READ_MESSAGES } from 'thefactory-tools/constants'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dispatchWorkBridge } from './workBridge'
 import {
@@ -220,5 +221,26 @@ describe('dispatchWorkBridge', () => {
     vi.mocked(listProcessRuns).mockResolvedValueOnce({ data: [] } as never)
     expect(await dispatchWorkBridge('p1', { type: 'stories.list' })).toEqual([])
     expect(await dispatchWorkBridge('p1', { type: 'runs.list' })).toEqual([])
+  })
+
+  it('answers a run with no story and no step yet as capture hosts do, without either', async () => {
+    const bare = run({ storyId: undefined, cursor: undefined, status: 'pending' })
+    vi.mocked(listProcessRuns).mockResolvedValueOnce({ data: [bare] } as never)
+    expect(await dispatchWorkBridge('p1', { type: 'runs.list' })).toStrictEqual([
+      { id: 'r1', title: 'A run', status: 'pending', processId: 'implement', updatedAt: 20 },
+    ])
+  })
+
+  it('answers each work read the host list names, and passes on the others it names', async () => {
+    const answered: string[] = []
+    for (const type of Object.keys(PROJECT_APP_HOST_READ_MESSAGES)) {
+      const answer = await dispatchWorkBridge(undefined, { type })
+      if (answer !== undefined) answered.push(type)
+    }
+    expect(answered).toEqual(['stories.list', 'runs.list', 'requests.list'])
+  })
+
+  it.each(['toString', 'constructor', '__proto__'])('passes through %s', async (type) => {
+    expect(await dispatchWorkBridge('p1', { type })).toBeUndefined()
   })
 })

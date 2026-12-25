@@ -19,6 +19,7 @@ import {
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
+  groupSignOffPending,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
   signoffDetailsView,
@@ -32,6 +33,9 @@ import {
   type SignOffOutputChipView,
   type SignOffOutputLayout,
   handoffOutputSection,
+  StopDrafts,
+  useStopDraftSent,
+  useStopState,
 } from '../../../../headless'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -41,7 +45,9 @@ import { Button } from '../../../primitives/Button'
 import SegmentedControl from '../../../primitives/SegmentedControl'
 import TicketChip from '../../chips/TicketChip'
 import ToneBadge from '../../chips/ToneBadge'
+import AnswerPendingLine from '../AnswerPendingLine'
 import ParkAnswers from '../ParkAnswers'
+import UnsentStopWords from '../UnsentStopWords'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
@@ -325,9 +331,9 @@ function Decision({
   repoRows: ReactNode
 }) {
   const { theme } = useNativeTheme()
-  const [selected, setSelected] = useState<string | undefined>(undefined)
-  const [noting, setNoting] = useState(false)
-  const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
+  const [noting, setNoting] = useStopState(screen.stop, false)
+  const [legId, setLegId] = useStopState(screen.stop, screen.sendBack[0]?.legId)
+  const markSent = useStopDraftSent()
   const busy = acting !== undefined || screen.unsaved.length > 0
   const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
   const details = signoffDetailsView({
@@ -337,11 +343,19 @@ function Decision({
     filesAndProof: false,
     ticket: screen.ticketPost?.line,
   })
-  const answers = groupSignOffAnswers(screen.choices, selected, screen.answerHolds)
+  const answers = groupSignOffAnswers(screen.choices, screen.answerHolds)
+  const pending = groupSignOffPending(answers, acting)
+  const sendBack = (request: GroupSignOffDecision) => {
+    const sending = onDecide(request)
+    markSent(sending)
+    void sending.then((ok) => {
+      if (ok) setNoting(false)
+    })
+  }
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
     if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
-    void onDecide({ choice: answer.choice as 'approve' | 'reject' })
+    void onDecide({ choice: answer.choice as 'approve' | 'reject', stops: screen.stops })
   }
   return (
     <RunNeedsYouCard
@@ -353,6 +367,7 @@ function Decision({
       <Head screen={screen} />
       {screen.reviewHandoff ? (
         <GroupReviewHandoff
+          key={screen.stop}
           view={screen.reviewHandoff}
           busy={busy || noting}
           acting={acting}
@@ -380,7 +395,12 @@ function Decision({
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
       {screen.mergeMyself && onComplete ? (
-        <GroupMergeMyself view={screen.mergeMyself} busy={busy} onMerge={onComplete} />
+        <GroupMergeMyself
+          key={screen.stop}
+          view={screen.mergeMyself}
+          busy={busy}
+          onMerge={onComplete}
+        />
       ) : null}
       {screen.completeBlocked && !noting ? (
         <View style={{ gap: 8 }}>
@@ -390,6 +410,7 @@ function Decision({
           </Button>
         </View>
       ) : null}
+      {pending && screen.choices.length > 0 ? <AnswerPendingLine line={pending.line} /> : null}
       {noting && screen.choices.length > 0 ? (
         <View style={{ gap: 10 }}>
           <Heading>{GROUP_SIGN_OFF_TEXT.whichRepo}</Heading>
@@ -402,26 +423,28 @@ function Decision({
           />
           <ParkNoteComposer
             proofChoices={requestProofChoices()}
+            busy={acting === 'request-changes'}
+            held={busy || !legId}
             onCancel={() => setNoting(false)}
             onSend={(note, requestedProof) => {
-              if (!legId || busy) return
-              void onDecide({
+              if (!legId) return
+              sendBack({
                 choice: 'request-changes',
+                stops: screen.stops,
                 legId,
                 ...(note ? { note } : {}),
                 ...(requestedProof?.length ? { requestedProof } : {}),
-              }).then((ok) => {
-                if (ok) setNoting(false)
               })
             }}
           />
         </View>
       ) : screen.choices.length > 0 ? (
         <ParkAnswers
+          key={screen.stop}
           view={answers}
           busy={busy || Boolean(screen.reviewHandoff?.pending)}
-          onSelect={setSelected}
           onSend={send}
+          {...(pending?.key ? { pendingKey: pending.key } : {})}
         />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
@@ -691,6 +714,18 @@ function StandingActions({ screen, acting, onHoldComplete, onResumeComplete }: G
  * stay the short strip. Side by side is the folds on a phone.
  */
 export default function GroupSignOff(props: GroupSignOffProps) {
+  const { screen } = props
+  return (
+    <StopDrafts stop={screen.choices.length > 0 ? screen.stop : undefined}>
+      <View style={{ gap: nativeSpace[3] }}>
+        <UnsentStopWords />
+        <GroupSignOffAt {...props} />
+      </View>
+    </StopDrafts>
+  )
+}
+
+function GroupSignOffAt(props: GroupSignOffProps) {
   const { theme } = useNativeTheme()
   const {
     screen,

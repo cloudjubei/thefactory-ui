@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import {
   SIGN_OFF_FILE_TEXT,
@@ -47,9 +46,8 @@ type CardState = { details: 'closed' | 'open'; named?: 'line' | 'form' }
 function SignOffCard({ details, named }: CardState) {
   const { theme } = useNativeTheme()
   const { source, choices, manager } = SIGN_OFF_ACTIONS_STATES['conflicts-manager']
-  const [selected, setSelected] = useState<string | undefined>()
   const holds = signOffActionsHolds(source)
-  const answers = processParkAnswersView(choices, manager, selected, holds)
+  const answers = processParkAnswersView(choices, manager, holds)
   const rows = processSignOffBaseBesideAnswers(signOffActionsBaseRows(source), choices, holds)
   const open = details === 'open'
   return (
@@ -66,7 +64,6 @@ function SignOffCard({ details, named }: CardState) {
       <ManagerLine view={manager} />
       <ParkAnswers
         view={answers}
-        onSelect={setSelected}
         onSend={noop}
         {...(parkOwnAnswerChoice(choices) ? { onOwnAnswer: noop } : {})}
         {...(named

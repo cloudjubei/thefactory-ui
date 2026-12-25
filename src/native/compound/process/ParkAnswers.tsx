@@ -1,42 +1,41 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import {
   PARK_ANSWERS_COPY,
   parkAnswersHeldReasons,
-  parkDetailForNote,
-  parkNoteLimit,
-  type ParkAnswerView,
+  parkAnswerSubs,
+  useParkAnswers,
+  type ParkAnswerKept,
+  type ParkAnswerRow,
   type ParkAnswersView,
+  type ParkAnswerView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
+import Spinner from '../../primitives/Spinner'
 import { Textarea } from '../../primitives/Textarea'
-import {
-  PickLine,
-  PickTag,
-  PickUpFrontHeading,
-  PickUpFrontLead,
-  PickUpFrontOthers,
-} from './PickUpFront'
 import NoteLimit from './NoteLimit'
+import { PickLine, PickTag, PickUpFrontHeading } from './PickUpFront'
 
 export type ParkAnswersProps = {
   view: ParkAnswersView
-  /** Put another answer in front. */
-  onSelect: (key: string) => void
   /** Send an answer, with its words as the person left them. */
   onSend: (answer: ParkAnswerView, note: string | undefined) => void
+  /** Ask for a note to go with an answer that would otherwise go at once — trying again. */
+  onAddNote?: (answer: ParkAnswerView) => void
   /** Answer in the person's own words — offered when the stop takes words. */
   onOwnAnswer?: () => void
-  /** What the answer in front needs beside its button — how a retry starts. */
-  leadExtra?: ReactNode
-  /** A quiet line under the other answers, above "Also:" — "Already merged this another way?". */
+  /** What an answer needs beside its button — how a retry starts. */
+  extra?: (answer: ParkAnswerView) => ReactNode
+  /** A quiet line under the answers, above "Also:" — "Already merged this another way?". */
   beforeAlso?: ReactNode
   busy?: boolean
   /** The answer being carried out, by its key: its control shows it, as `parkPendingAnswerKey` finds it. */
   pendingKey?: string
+  /** An answer sent on to its next question and come back from: open again with the words it had. */
+  kept?: ParkAnswerKept
 }
 
 /** The tag an answer carries: the manager's pick, or Overseer's own suggestion. */
@@ -46,59 +45,98 @@ function AnswerTag({ answer }: { answer: ParkAnswerView }) {
   return null
 }
 
+/** The words an opened answer goes with: shown as the manager wrote them, being edited, or being added. */
+function AnswerWords({ row, busy }: { row: ParkAnswerRow; busy: boolean }) {
+  const { theme } = useNativeTheme()
+  const { answer, opened } = row
+  if (!opened) return null
+  const caption = opened === 'add' ? answer.optionalNote : answer.noteLabel
+  return (
+    <View style={{ gap: 6 }}>
+      <Text
+        style={{
+          fontSize: 10.5,
+          fontWeight: '600',
+          letterSpacing: 0.6,
+          textTransform: 'uppercase',
+          color: theme.text.muted,
+        }}
+      >
+        {caption}
+      </Text>
+      {opened === 'words' ? (
+        <View
+          style={{
+            borderLeftWidth: 3,
+            borderLeftColor: theme.accent.softBorder,
+            borderTopRightRadius: nativeRadii[2],
+            borderBottomRightRadius: nativeRadii[2],
+            backgroundColor: theme.surface.base,
+            paddingHorizontal: 10,
+            paddingVertical: nativeSpace[2],
+          }}
+        >
+          <Text style={{ fontSize: 13, lineHeight: 19, color: theme.text.primary }}>
+            {answer.note}
+          </Text>
+        </View>
+      ) : (
+        <Textarea
+          accessibilityLabel={caption}
+          rows={opened === 'add' ? 3 : 4}
+          {...(opened === 'add' ? { placeholder: PARK_ANSWERS_COPY.optional } : {})}
+          value={row.draft}
+          onChangeText={row.setDraft}
+        />
+      )}
+      <NoteLimit limit={row.limit} />
+      {opened === 'add' ? null : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Button size="sm" disabled={busy || row.limit.over} onPress={row.send}>
+            {PARK_ANSWERS_COPY.send}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onPress={row.toggleEdit}>
+            {opened === 'edit' ? PARK_ANSWERS_COPY.cancel : PARK_ANSWERS_COPY.editFirst}
+          </Button>
+        </View>
+      )}
+    </View>
+  )
+}
+
 /**
  * Native peer of
  * [web's `ParkAnswers`](../../../web/compound/process/ParkAnswers.tsx).
- * A stop's answers, the one in front shown whole: its name (and "Manager's
- * pick", or "Suggested" for Overseer's own top answer — on the answers under
- * "Or:" too, a held one included; a pick in the manager's own words is one
- * line above them), what it does, why, and the words it sends — sent as they are, or
- * edited first; a way on that tries the step again can go with a note the
- * person adds. The other answers are one tap away under "Or:"; carrying on
- * unchecked and the endings are quiet links under "Also:", and an ending asks
- * before it goes. A held answer shows disabled, its reason under "Or:", and is
- * never sent.
+ * A stop's answers, each its own button that sends that answer on one press:
+ * the manager's pick first with its tag ("Suggested" for Overseer's own top
+ * answer; a pick in the manager's own words is one line above them), under
+ * each what the stop calls it when the manager renamed it, what it does and
+ * why. An answer that carries words opens them in place, sent as they are or
+ * edited first; trying again has Add a note beside it. The endings are quiet
+ * links under "Also:", and one that stops the run asks before it goes. A held
+ * answer shows disabled with its reason and is never sent; the one on its way
+ * shows it on its own button.
  */
 export default function ParkAnswers({
   view,
-  onSelect,
   onSend,
+  onAddNote,
   onOwnAnswer,
-  leadExtra,
+  extra,
   beforeAlso,
   busy = false,
   pendingKey,
+  kept,
 }: ParkAnswersProps) {
   const { theme, status } = useNativeTheme()
-  const lead = view.lead
-  const [editing, setEditing] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [draft, setDraft] = useState(lead?.note ?? '')
-  const [confirming, setConfirming] = useState<ParkAnswerView | undefined>()
-  useEffect(() => {
-    setEditing(false)
-    setAdding(false)
-    setDraft(lead?.note ?? '')
-  }, [lead?.key, lead?.note])
-  if (!lead) return null
-
-  const send = (answer: ParkAnswerView, note: string | undefined) => {
-    if (answer.held) return
-    if (answer.confirm) setConfirming(answer)
-    else onSend(answer, note)
-  }
-  const heldReasons = parkAnswersHeldReasons(view)
-  const leadNote = editing || adding ? draft.trim() || undefined : lead.note
-  const leadLimit = parkNoteLimit(leadNote ?? '')
-  const tooLong = (answer: ParkAnswerView) => parkNoteLimit(answer.note ?? '').over
-  const caption = {
-    fontSize: 10.5,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: theme.text.muted,
-  } as const
-
+  const { rows, confirming, cancelConfirm, confirm, pressMinor, minorDisabled } = useParkAnswers({
+    view,
+    onSend,
+    busy,
+    pendingKey,
+    kept,
+  })
+  if (rows.length === 0 && view.minor.length === 0) return null
   return (
     <View style={{ gap: 10 }}>
       {view.managerPick ? (
@@ -107,99 +145,98 @@ export default function ParkAnswers({
       <PickUpFrontHeading>
         {view.fromManager ? PARK_ANSWERS_COPY.heading : PARK_ANSWERS_COPY.headingPlain}
       </PickUpFrontHeading>
-      <PickUpFrontLead label={lead.label} tag={<AnswerTag answer={lead} />}>
-        <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.secondary }}>
-          {parkDetailForNote(lead.does, lead.offer, leadNote)}
-        </Text>
-        {lead.why ? (
-          <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.muted }}>
-            {lead.why}
-          </Text>
-        ) : null}
-        {lead.note ? (
-          <View style={{ gap: 4 }}>
-            <Text style={caption}>{lead.noteLabel}</Text>
-            {editing ? (
-              <Textarea
-                accessibilityLabel={lead.noteLabel}
-                rows={4}
-                value={draft}
-                onChangeText={setDraft}
-              />
-            ) : (
+      {rows.length > 0 ? (
+        <View
+          style={{
+            borderRadius: nativeRadii[3],
+            borderWidth: 1,
+            borderColor: theme.border.subtle,
+            backgroundColor: theme.surface.raised,
+            overflow: 'hidden',
+          }}
+        >
+          {rows.map((row, at) => {
+            const { answer } = row
+            const addsNote = answer.optionalNote
+              ? row.toggleAdd
+              : answer.addsNote && onAddNote
+                ? () => onAddNote(answer)
+                : undefined
+            return (
               <View
+                key={answer.key}
+                testID={`park-answer-${answer.key}`}
                 style={{
-                  borderLeftWidth: 3,
-                  borderLeftColor: theme.accent.softBorder,
-                  borderTopRightRadius: nativeRadii[2],
-                  borderBottomRightRadius: nativeRadii[2],
-                  backgroundColor: theme.surface.base,
-                  paddingHorizontal: 10,
-                  paddingVertical: nativeSpace[2],
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  paddingVertical: nativeSpace[3],
+                  borderTopWidth: at === 0 ? 0 : 1,
+                  borderTopColor: theme.border.subtle,
                 }}
               >
-                <Text style={{ fontSize: 13, lineHeight: 19, color: theme.text.primary }}>
-                  {lead.note}
+                <View style={{ gap: 4, alignItems: 'flex-start' }}>
+                  <View
+                    style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+                  >
+                    <Button
+                      size="sm"
+                      variant={answer.leads ? 'primary' : 'secondary'}
+                      disabled={row.disabled}
+                      accessibilityHint={answer.heldReason ?? answer.does}
+                      accessibilityState={{
+                        disabled: row.disabled,
+                        busy: row.pending,
+                        ...(answer.note ? { expanded: row.opened !== undefined } : {}),
+                      }}
+                      onPress={row.press}
+                    >
+                      {row.pending ? <Spinner size={14} /> : null}
+                      {answer.label}
+                    </Button>
+                    <AnswerTag answer={answer} />
+                    {addsNote ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy || answer.held === true}
+                        onPress={addsNote}
+                      >
+                        {row.opened === 'add'
+                          ? PARK_ANSWERS_COPY.cancel
+                          : PARK_ANSWERS_COPY.addNote}
+                      </Button>
+                    ) : null}
+                  </View>
+                  {parkAnswerSubs(answer).map((sub) => (
+                    <Text
+                      key={sub}
+                      style={{ fontSize: 12, lineHeight: 16, color: theme.text.muted }}
+                    >
+                      {sub}
+                    </Text>
+                  ))}
+                </View>
+                <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.secondary }}>
+                  {row.does}
                 </Text>
+                {answer.why ? (
+                  <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.muted }}>
+                    {answer.why}
+                  </Text>
+                ) : null}
+                {answer.heldReason ? (
+                  <Text style={{ fontSize: 12, color: status.review.softFg }}>
+                    {answer.heldReason}
+                  </Text>
+                ) : null}
+                <AnswerWords row={row} busy={busy} />
+                {extra?.(answer)}
               </View>
-            )}
-          </View>
-        ) : null}
-        {adding && lead.optionalNote ? (
-          <View style={{ gap: 4 }}>
-            <Text style={caption}>{lead.optionalNote}</Text>
-            <Textarea
-              accessibilityLabel={lead.optionalNote}
-              rows={3}
-              placeholder={PARK_ANSWERS_COPY.optional}
-              value={draft}
-              onChangeText={setDraft}
-            />
-          </View>
-        ) : null}
-        <NoteLimit limit={leadLimit} />
-        {leadExtra}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Button
-            size="sm"
-            variant={lead.confirm ? 'danger' : 'primary'}
-            disabled={busy || leadLimit.over}
-            loading={pendingKey === lead.key}
-            onPress={() => send(lead, leadNote)}
-          >
-            {lead.note ? PARK_ANSWERS_COPY.send : lead.label}
-          </Button>
-          {lead.note ? (
-            <Button size="sm" variant="ghost" disabled={busy} onPress={() => setEditing((v) => !v)}>
-              {editing ? PARK_ANSWERS_COPY.cancel : PARK_ANSWERS_COPY.editFirst}
-            </Button>
-          ) : lead.optionalNote ? (
-            <Button size="sm" variant="ghost" disabled={busy} onPress={() => setAdding((v) => !v)}>
-              {adding ? PARK_ANSWERS_COPY.cancel : PARK_ANSWERS_COPY.addNote}
-            </Button>
-          ) : null}
+            )
+          })}
         </View>
-      </PickUpFrontLead>
-
-      {view.others.length > 0 ? (
-        <PickUpFrontOthers>
-          {view.others.map((answer) => (
-            <Button
-              key={answer.key}
-              size="sm"
-              variant="secondary"
-              disabled={busy || answer.held}
-              loading={pendingKey === answer.key}
-              accessibilityHint={answer.heldReason ?? answer.does}
-              onPress={() => onSelect(answer.key)}
-            >
-              {answer.label}
-              <AnswerTag answer={answer} />
-            </Button>
-          ))}
-        </PickUpFrontOthers>
       ) : null}
-      {heldReasons.map((reason) => (
+      {parkAnswersHeldReasons(view).map((reason) => (
         <Text key={reason} style={{ fontSize: 12, color: status.review.softFg }}>
           {reason}
         </Text>
@@ -225,18 +262,10 @@ export default function ParkAnswers({
           <Text style={{ flexBasis: '100%', fontSize: 13, color: status.stuck.softFg }}>
             {confirming.confirm?.text}
           </Text>
-          <Button size="sm" variant="secondary" onPress={() => setConfirming(undefined)}>
+          <Button size="sm" variant="secondary" onPress={cancelConfirm}>
             {PARK_ANSWERS_COPY.cancel}
           </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={busy}
-            onPress={() => {
-              setConfirming(undefined)
-              onSend(confirming, undefined)
-            }}
-          >
+          <Button size="sm" variant="danger" disabled={busy} onPress={confirm}>
             {confirming.confirm?.label}
           </Button>
         </View>
@@ -261,8 +290,8 @@ export default function ParkAnswers({
               label={pendingKey === answer.key ? `${answer.label}…` : answer.label}
               hint={answer.heldReason ?? answer.does}
               color={answer.confirm ? status.stuck.softFg : theme.accent.primary}
-              disabled={busy || tooLong(answer) || answer.held === true}
-              onPress={() => send(answer, answer.note)}
+              disabled={minorDisabled(answer)}
+              onPress={() => pressMinor(answer)}
             />
           ))}
           {view.minor.length > 0 && onOwnAnswer ? (

@@ -1,5 +1,3 @@
-import { useState } from 'react'
-
 import {
   FEATURE_SPLIT_CANCEL_LABEL,
   FEATURE_SPLIT_CHANGE_PROOF_LABEL,
@@ -17,6 +15,8 @@ import {
   type FeatureSplitDraft,
   type FeatureSplitPointLook,
   type ProcessFeatureSplitOffer,
+  STOP_FORM,
+  useStopForm,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
@@ -46,8 +46,10 @@ export default function FeatureSplitComposer({
   pointLook = 'switch',
   initial,
 }: FeatureSplitComposerProps) {
-  const [draft, setDraft] = useState<FeatureSplitDraft>(
-    () => initial ?? featureSplitDraftStart(offer),
+  const [draft, setDraft] = useStopForm<FeatureSplitDraft>(
+    STOP_FORM.featureSplit,
+    (back) => back ?? initial ?? featureSplitDraftStart(offer),
+    ({ title, note }) => [title, note].filter(Boolean).join('\n\n'),
   )
   const view = featureSplitView(offer, draft)
   const field =

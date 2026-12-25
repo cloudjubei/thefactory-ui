@@ -4,6 +4,7 @@ import { Text, View } from 'react-native'
 import {
   GROUP_HANDOFF_MERGE_TEXT as copy,
   type GroupSignOffMergeMyself,
+  useStopDraft,
 } from '../../../../headless'
 import { nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -23,6 +24,7 @@ export default function GroupMergeMyself({
 }) {
   const { theme } = useNativeTheme()
   const [confirming, setConfirming] = useState(false)
+  useStopDraft({ open: confirming })
   const disabled = busy || Boolean(view.blocked)
   return (
     <View

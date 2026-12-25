@@ -383,16 +383,18 @@ describe('parkPendingAnswerKey', () => {
     expect(parkPendingAnswerKey(view, { choice: 'retry', recovery: 'unknown' })).toBeUndefined()
   })
 
-  it('prefers the answer in front among several on one choice', () => {
-    const manager = {
+  it('goes by the one that was pressed among several on one choice, whatever words went with it', () => {
+    const view = processParkAnswersView(offered, {
       answers: [
-        { choice: 'retry', label: 'Try again as it is' },
-        { choice: 'retry', label: 'Try again with a hint', note: 'Use the fixture.' },
+        { choice: 'retry', label: 'With a hint', note: 'Use the fixture.' },
+        { choice: 'retry', label: 'With another', note: 'Use the other one.' },
       ],
-    } as Parameters<typeof processParkAnswersView>[1]
-    const view = processParkAnswersView(offered, manager, 'retry:1')
-    expect(view.lead?.key).toBe('retry:1')
-    expect(parkPendingAnswerKey(view, { choice: 'retry' })).toBe('retry:1')
+    })
+    for (const pressed of ['retry:0', 'retry:1', 'retry']) {
+      expect(parkPendingAnswerKey(view, { choice: 'retry', pressed })).toBe(pressed)
+    }
+    expect(parkPendingAnswerKey(view, { choice: 'retry' })).toBe('retry')
+    expect(parkPendingAnswerKey(view, { choice: 'retry', pressed: 'retry:9' })).toBe('retry')
   })
 
   it('is nothing for an answer the stop does not offer', () => {
@@ -414,6 +416,14 @@ describe('processRunAnsweredDone', () => {
   })
 })
 
+describe('processAnswerPendingLine for accepting with follow-ups', () => {
+  it('names what is on its way', () => {
+    expect(processAnswerPendingLine({ choice: 'accept-with-follow-ups' }, run())).toBe(
+      'Filing the follow-ups…',
+    )
+  })
+})
+
 describe('processResumeAnswer', () => {
   it('marks an approval that chose no way of bringing the work in as way-less', () => {
     expect(processResumeAnswer('approve')).toEqual({ choice: 'approve', wayless: true })
@@ -425,5 +435,12 @@ describe('processResumeAnswer', () => {
     })
     expect(processResumeAnswer('request-changes')).toEqual({ choice: 'request-changes' })
     expect(processResumeAnswer('retry', 'rebase')).toEqual({ choice: 'retry', recovery: 'rebase' })
+  })
+
+  it('keeps which answer was pressed', () => {
+    expect(processResumeAnswer('retry', undefined, undefined, 'retry:0')).toEqual({
+      choice: 'retry',
+      pressed: 'retry:0',
+    })
   })
 })

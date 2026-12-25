@@ -1,3 +1,4 @@
+import { groupPlanLegStopKey } from './stopKey'
 import { planGateFeatureViews } from './planGateChanges'
 import { storyPlanDecisions, storyPlanGateView } from './storyPlanGate'
 import type { PlanDismissal } from './planDismissalTypes'
@@ -28,7 +29,8 @@ export function groupPlanPhase(view: GroupPlanView): GroupPlanPhase {
   if (legs.some((l) => ENDED_WITHOUT.includes(l.status))) return 'rejected'
   if (view.ended) return 'stopped'
   if (legs.some((l) => l.park && !groupPlanLegAtGate(l))) return 'apply-failed'
-  if (legs.length > 0 && legs.every((l) => l.status === 'succeeded')) return 'approved'
+  const stories = legs.length + (view.keptOutLegs?.length ?? 0)
+  if (stories > 0 && legs.every((l) => l.status === 'succeeded')) return 'approved'
   if (legs.length > 0 && legs.every(groupPlanLegAtGate)) return 'ready'
   return legs.some((l) => (l.plan?.changeRequests.length ?? 0) > 0) ? 'revising' : 'planning'
 }
@@ -64,6 +66,7 @@ export function groupPlanLegRows(
   return view.legs.map((l) => {
     const standingLabel = GROUP_PLAN_STANDING_LABELS[l.standing]
     return {
+      stop: groupPlanLegStopKey(l),
       legId: l.legId,
       projectId: l.projectId,
       projectName: projectNames[l.projectId] ?? l.projectId,
@@ -103,7 +106,7 @@ export function withGroupPlanAnswer(
   }
 }
 
-/** Whether a live update moves a group's plan on: its group run, or any of its stories' planning runs. Pure. */
+/** Whether a live update moves a group's plan on: its group run, any of its stories' planning runs, or a run it follows. Pure. */
 export function groupPlanMovedBy(
   view: GroupPlanView | undefined,
   groupRunId: string,
@@ -112,7 +115,11 @@ export function groupPlanMovedBy(
   if (!view || !update || typeof update !== 'object') return false
   const { runId, groupRunId: group } = update as { runId?: unknown; groupRunId?: unknown }
   if (group === groupRunId) return true
-  return typeof runId === 'string' && view.legs.some((l) => l.runId === runId)
+  return (
+    typeof runId === 'string' &&
+    (view.legs.some((l) => l.runId === runId) ||
+      (view.keptOutLegs ?? []).some((k) => k.openRunId === runId))
+  )
 }
 
 /** Whether the person can dismiss a group's plan: once its group run ended without the plan going ahead. Pure. */

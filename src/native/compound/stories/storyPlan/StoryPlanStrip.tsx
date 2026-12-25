@@ -8,8 +8,10 @@ import {
   parkNoteRequired,
   type StoryPlanReview,
   type StoryPlanReviewButton,
+  STOP_DRAFT_COPY,
 } from '../../../../headless'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
+import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import SegmentedControl from '../../../primitives/SegmentedControl'
 import { Switch } from '../../../primitives/Switch'
@@ -122,7 +124,7 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
               </Pressable>
             ) : null}
             {openRun}
-            <Decisions review={review} />
+            <Decisions key={review.stop} review={review} />
           </>
         ) : (
           <>
@@ -133,6 +135,11 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
           </>
         )}
       </View>
+      {review.noteUnsent ? (
+        <Alert variant="info" onDismiss={() => review.setNote('')}>
+          {`${STOP_DRAFT_COPY.changed}\n${review.note}`}
+        </Alert>
+      ) : null}
       {review.noteOpen ? (
         <View style={{ gap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>

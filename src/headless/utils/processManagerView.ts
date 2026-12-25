@@ -58,6 +58,11 @@ function autonomyLabel(autonomy: ProcessManagerAutonomy): string {
   )
 }
 
+/** A wait's reading after its label: one that starts by naming the label goes on from it. */
+function readingAfter(label: string, seen: string | undefined): string | undefined {
+  return seen?.startsWith(`${label} `) ? seen.slice(label.length + 1) : seen
+}
+
 /**
  * The waits the manager keeps on a run (`processManagerWaits`), as its waits
  * section lists them: what each waits for, its newest reading — or that it
@@ -70,7 +75,9 @@ export function processManagerWaitRows(
 ): ProcessManagerWaitRowView[] {
   return processManagerWaits(run).map((wait) => {
     const unread = wait.state === 'unknown'
-    const reading = unread ? PROCESS_MANAGER_WAITS_COPY.unread(wait.seen) : wait.seen
+    const reading = unread
+      ? PROCESS_MANAGER_WAITS_COPY.unread(wait.seen)
+      : readingAfter(wait.label, wait.seen)
     return {
       key: `${wait.runId}:${wait.parkedAt}`,
       label: wait.label,

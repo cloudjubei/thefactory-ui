@@ -158,6 +158,8 @@ import { TICKET_TAB_VIEWS } from './ticketTabsViews'
 import { TAKE_TOGETHER_VIEWS } from './takeTogetherViews'
 import { REVIEW_CHAT_SLOT_VIEWS } from './reviewChatSlotViews'
 import { REVIEW_GAP_VIEWS } from './reviewGapViews'
+import { STOP_CHANGED_VIEWS } from './stopChangedViews'
+import { SIGN_OFF_DECISIONS_VIEWS } from './signOffDecisionsViews'
 import { TICKET_VIEWS } from './ticketViews'
 import { CHAT_MADE_LINKS_VIEWS } from './chatMadeLinksViews'
 import { TICKET_RUN_VIEWS } from './ticketRunViews'
@@ -926,6 +928,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_RUN_VIEWS,
   ...REVIEW_CHAT_SLOT_VIEWS,
   ...REVIEW_GAP_VIEWS,
+  ...STOP_CHANGED_VIEWS,
+  ...SIGN_OFF_DECISIONS_VIEWS,
   ...ALREADY_HANDLED_VIEWS,
   ...GROUP_RUN_ADD_LEG_VIEWS,
   ...GROUP_STORY_VIEWS,

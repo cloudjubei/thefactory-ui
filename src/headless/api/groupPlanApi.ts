@@ -1,15 +1,17 @@
-import type {
-  ProcessDecisionClient,
-  ProcessGroupNewProjectPublishing,
-} from 'thefactory-tools/types'
+import type { ProcessDecisionClient } from 'thefactory-tools/types'
 
-import type { GroupPlanRun, GroupPlanView } from '../utils/groupPlanGateTypes'
+import type {
+  GroupPlanDecisionSent,
+  GroupPlanRun,
+  GroupPlanView,
+} from '../utils/groupPlanGateTypes'
 import {
   decideProcessGroupPlan,
   getProcessGroupPlan,
   getProcessGroupRun,
   removeProcessGroupPlanLeg,
   replanProcessGroupPlanLeg,
+  restoreProcessGroupPlanLeg,
   runApprovedProcessGroupPlanLegs,
 } from './generated'
 
@@ -34,16 +36,13 @@ export async function readGroupPlanRun(groupRunId: string): Promise<GroupPlanRun
 /**
  * Decide the group's plan at its gate — every story still at its gate, or,
  * naming a story, that one's alone (a rejection always names one) — with the
- * publishing the person chose for its new projects; the answer is the plan as
+ * publishing the person chose for its new projects, on the plans as they saw
+ * them (`stops`); the answer is the plan as
  * it is now.
  */
 export async function sendGroupPlanDecision(
   groupRunId: string,
-  choice: 'approve' | 'request-changes' | 'reject',
-  note: string | undefined,
-  decidedVia: ProcessDecisionClient,
-  newProjects: readonly ProcessGroupNewProjectPublishing[],
-  legId?: string,
+  { choice, note, legId, decidedVia, newProjects, stops }: GroupPlanDecisionSent,
 ): Promise<GroupPlanView> {
   const { data } = await decideProcessGroupPlan({
     path: { groupRunId },
@@ -52,6 +51,7 @@ export async function sendGroupPlanDecision(
       ...(note ? { note } : {}),
       ...(legId ? { legId } : {}),
       decidedVia,
+      stops: { ...stops },
       ...(newProjects.length > 0 ? { newProjects: [...newProjects] } : {}),
     },
     throwOnError: true,
@@ -59,7 +59,7 @@ export async function sendGroupPlanDecision(
   return data as GroupPlanView
 }
 
-/** Plan a rejected story of a group on hold again; the answer is the plan as it is now. */
+/** Plan a story of the group again — one rejected, or one whose followed run is over; the answer is the plan as it is now. */
 export async function replanGroupPlanLeg(
   groupRunId: string,
   legId: string,
@@ -71,13 +71,27 @@ export async function replanGroupPlanLeg(
   return data as GroupPlanView
 }
 
-/** Take a story, and every story that needs it, out of a group on hold; the plan as it is now. */
+/** Take a story, and every story that needs it, out of a group whose plan is decided; the plan as it is now. */
 export async function removeGroupPlanLeg(
   groupRunId: string,
   legId: string,
   decidedVia: ProcessDecisionClient,
 ): Promise<GroupPlanView> {
   const { data } = await removeProcessGroupPlanLeg({
+    path: { groupRunId, legId },
+    body: { decidedVia },
+    throwOnError: true,
+  })
+  return data as GroupPlanView
+}
+
+/** Bring a removed story, and every story that left because it needs it, back into the group; the plan as it is now. */
+export async function restoreGroupPlanLeg(
+  groupRunId: string,
+  legId: string,
+  decidedVia: ProcessDecisionClient,
+): Promise<GroupPlanView> {
+  const { data } = await restoreProcessGroupPlanLeg({
     path: { groupRunId, legId },
     body: { decidedVia },
     throwOnError: true,

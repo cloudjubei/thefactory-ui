@@ -54,16 +54,15 @@ export function choiceTakesNote(choice: ProcessParkAction): boolean {
 
 /**
  * Whether sending an answer opens the note composer first: a choice that takes
- * a note, or one its stop offers with an optional note, sent without one —
- * unless it is a ready answer, whose brief is written already, so it goes at
- * once. Pure.
+ * a note, sent without one — unless it is a ready answer, whose brief is
+ * written already, so it goes at once. Pure.
  */
 export function parkAnswerOpensNote(
-  offer: Pick<ProcessParkChoice, 'choice' | 'partialProof' | 'preExistingBreak' | 'noteOptional'>,
+  offer: Pick<ProcessParkChoice, 'choice' | 'partialProof' | 'preExistingBreak'>,
   note: string | undefined,
 ): boolean {
   if (note || offer.partialProof || offer.preExistingBreak) return false
-  return offer.noteOptional === true || choiceTakesNote(offer.choice)
+  return choiceTakesNote(offer.choice)
 }
 
 /**

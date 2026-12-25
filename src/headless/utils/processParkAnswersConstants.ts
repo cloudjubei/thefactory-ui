@@ -57,6 +57,7 @@ export const PARK_ANSWERS_COPY = {
   answeredOnce: 'Answered once; its limits are unchanged.',
   askOnceFailed: 'The manager could not be asked.',
   or: 'Or:',
+  withoutNote: 'Without the note',
   also: 'Also:',
   send: 'Send',
   editFirst: 'Edit first',

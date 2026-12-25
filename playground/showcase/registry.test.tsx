@@ -254,7 +254,7 @@ describe('showcase registry', () => {
     expect(held).toMatch(/Conflicts with dev[\s\S]*Proven on 9d9733f[\s\S]*Proof older than dev/)
     expect(held).not.toMatch(/>Bring in dev</)
     expect(held).not.toMatch(/Approving will stop on the conflicts/)
-    expect(held).toMatch(/Manager’s pick[\s\S]*Bring in dev and re-check/)
+    expect(held).toMatch(/Bring in dev and re-check[\s\S]*Manager’s pick/)
     expect(held).toMatch(/<button[^>]*disabled=""[^>]*>(<[^>]+>)*Approve</)
     expect(held).toMatch(
       /Approve is held: it would stop on the conflict with dev\. It comes back once dev is brought in\./,

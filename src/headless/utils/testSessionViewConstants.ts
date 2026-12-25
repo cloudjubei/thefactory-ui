@@ -1,3 +1,8 @@
+import {
+  PROJECT_APP_FIXTURE_LABEL_PREFIX,
+  PROJECT_APP_FIXTURE_NONE,
+} from 'thefactory-tools/constants'
+
 /** The websocket event a change to a test session goes out on. */
 export const TEST_SESSION_EVENT = 'process:test-session-update'
 
@@ -19,6 +24,9 @@ export const TEST_SESSION_COPY = {
   open: 'Open app',
   data: (environment: string) => `Data: ${environment}`,
   noData: 'Data: not set',
+  fakeData: 'Data: fake — App fixtures',
+  fakeDataState: (state: string) => `Data: fake — App fixtures · ${state}`,
+  noFixture: 'Data: none — no App fixture, so every read is empty',
   linesTitle: 'Log',
   linesEmpty: 'Nothing to report yet.',
   proofTitle: 'Proof',
@@ -52,3 +60,6 @@ export const TEST_SESSION_LINE_LABELS = {
   warning: 'Warning',
   feature: 'Change',
 } as const
+
+/** What a part serving an App with no fixture of its own names its data. */
+export const TEST_SESSION_NO_FIXTURE = `${PROJECT_APP_FIXTURE_LABEL_PREFIX}${PROJECT_APP_FIXTURE_NONE}`

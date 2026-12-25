@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { PARK_ANSWERS_COPY } from 'thefactory-ui/headless'
 
 import { busyInterval } from './pageBusy'
 
@@ -133,4 +134,28 @@ export function Drive({ steps, children }: { steps: readonly DriveStep[]; childr
     }, 250)
   }, [host, joined])
   return <div ref={setHost}>{children}</div>
+}
+
+/** Opens the note beside one answer of a stop, found by the answer's row. */
+export function ClickBeside({ answer, children }: { answer: string; children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!host) return undefined
+    return busyInterval(() => {
+      const row = host.querySelector(
+        `[data-answer="${answer}"],[data-testid="park-answer-${answer}"]`,
+      )
+      const add = [...(row?.querySelectorAll('button,[role="button"]') ?? [])].find(
+        (el) => el.textContent === PARK_ANSWERS_COPY.addNote,
+      )
+      if (!add) return false
+      ;(add as HTMLElement).click()
+      return true
+    }, 50)
+  }, [host, answer])
+  return (
+    <div ref={setHost} className="h-full">
+      {children}
+    </div>
+  )
 }

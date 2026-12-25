@@ -1,5 +1,3 @@
-import { useState } from 'react'
-
 import {
   PARK_NOTE_CANCEL,
   PARK_NOTE_COPY,
@@ -13,6 +11,7 @@ import {
   type ProcessParkChoice,
   type ProofKind,
   type RequestProofChoice,
+  useParkNoteDraft,
 } from '../../../headless'
 import { useCanonicalizeReferences } from '../../../headless/contexts/ReferenceRenderingContext'
 import { Button } from '../../primitives/Button'
@@ -44,6 +43,8 @@ export type ParkNoteComposerProps = {
   onCancel: () => void
   /** The note was sent and is not answered yet: Send shows it, and nothing more is sent. */
   busy?: boolean
+  /** What goes with the note cannot be sent as it stands: Send waits, and the owner says why. */
+  held?: boolean
 }
 
 /**
@@ -97,16 +98,16 @@ export default function ParkNoteComposer({
   onSend,
   onCancel,
   busy = false,
+  held = false,
 }: ParkNoteComposerProps) {
-  const [draft, setDraft] = useState(initialDraft ?? '')
-  const [files, setFiles] = useState<string[]>(() => [...(initialFiles ?? [])])
-  const [proof, setProof] = useState<ProofKind[]>(() => [...(proofPreset ?? [])])
+  const { note: written, change } = useParkNoteDraft({ initialDraft, proofPreset, initialFiles })
+  const { draft, proof, files } = written
   const copy = givenCopy ?? PARK_NOTE_COPY
   const limit = parkNoteLimit(draft)
   const note = parkNoteToSend(draft)
   const canonicalize = useCanonicalizeReferences()
   const edit = (text: string) => {
-    setDraft(text)
+    change({ draft: text })
     onDraftChange?.(text)
   }
 
@@ -126,25 +127,31 @@ export default function ParkNoteComposer({
           {parkDetailForNote(detail.detail, detail, draft)}
         </span>
       ) : null}
-      {answerFiles ? <AnswerFiles source={answerFiles} files={files} onChange={setFiles} /> : null}
+      {answerFiles ? (
+        <AnswerFiles
+          source={answerFiles}
+          files={files}
+          onChange={(next) => change({ files: next })}
+        />
+      ) : null}
       {proofChoices && proofChoices.length > 0 ? (
         <RequestProofSwitches
           choices={proofChoices}
           picked={proof}
-          onToggle={(kind, on) => setProof((kinds) => toggleRequestedProof(kinds, kind, on))}
+          onToggle={(kind, on) => change({ proof: toggleRequestedProof(proof, kind, on) })}
         />
       ) : null}
       <div className="flex items-center gap-2">
         <Button
           size="sm"
           variant="primary"
-          disabled={(required && note === undefined) || limit.over}
+          disabled={held || (required && note === undefined) || limit.over}
           loading={busy}
           onClick={() =>
             onSend(
               note === undefined ? undefined : canonicalize(note),
-              proofChoices ? proof : undefined,
-              answerFiles && files.length > 0 ? files : undefined,
+              proofChoices ? [...proof] : undefined,
+              answerFiles && files.length > 0 ? [...files] : undefined,
             )
           }
         >

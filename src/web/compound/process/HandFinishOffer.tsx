@@ -8,6 +8,8 @@ import {
   parkNoteLimit,
   type ProcessHandFinishDraft,
   type ProcessHandFinishView,
+  useStopDraft,
+  useStopDraftSent,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
@@ -22,7 +24,9 @@ export type HandFinishOfferProps = {
   /** Another answer to the stop is on its way: nothing more can be sent. */
   busy?: boolean
   /** Send it: resolves `false` when refused, and the form opens again as it was. */
-  onSend: (draft: ProcessHandFinishDraft) => Promise<boolean>
+  onSend: (draft: ProcessHandFinishDraft, parkedAt?: number) => Promise<boolean>
+  /** The stop it is offered at: sent as it was when the form came up. */
+  parkedAt?: number
   /** Where it opens — the showcase shows the form and its confirm. */
   start?: 'form' | 'confirm'
 }
@@ -32,7 +36,13 @@ export type HandFinishOfferProps = {
  * run moves on from a later step at the commit they give. Asked first, since
  * it skips steps; shown done at once, and opened again when refused.
  */
-export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinishOfferProps) {
+export function HandFinishOffer({
+  view,
+  busy = false,
+  onSend,
+  parkedAt,
+  start,
+}: HandFinishOfferProps) {
   const [open, setOpen] = useState(start !== undefined)
   const [confirming, setConfirming] = useState(start === 'confirm')
   const [draft, setDraft] = useState<ProcessHandFinishDraft>({
@@ -45,6 +55,9 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
     setDraft(processHandFinishFollowTip(draft, offered, view.commit))
   }
   const [tried, setTried] = useState(false)
+  const [openedAt] = useState(parkedAt)
+  const markSent = useStopDraftSent()
+  useStopDraft({ open: open || confirming, words: draft.note ?? '' })
   const problem = processHandFinishProblem(draft)
   const noteLimit = parkNoteLimit(draft.note ?? '')
 
@@ -69,7 +82,9 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
       toStepId: draft.toStepId,
       ...(draft.note?.trim() ? { note: draft.note.trim() } : {}),
     }
-    void onSend(sent).then((ok) => {
+    const sending = onSend(sent, openedAt)
+    markSent(sending)
+    void sending.then((ok) => {
       if (!ok) setOpen(true)
     })
   }

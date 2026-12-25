@@ -37,6 +37,7 @@ import {
   withdrawProcessRunChange,
 } from '../api'
 import { extractErrorMessage, useApi, useAuth, type ChatAttachmentFile } from '../api'
+import { stopMovedOn } from '../api/stopMovedOn'
 import type { ChatContext } from '../api'
 import type { ResumeProcessRunData } from '../api/generated'
 import { processRunChatContext } from 'thefactory-tools/utils'
@@ -64,7 +65,11 @@ import {
   processRunRecordIsStale,
   processRunShownWhileAnswering,
 } from '../utils/processRunAnswer'
-import type { ProcessAnswerInFlight, ProcessRunAnswering } from '../utils/processRunAnswerTypes'
+import type {
+  ProcessAnswerInFlight,
+  ProcessRunAnswering,
+  ProcessAnswerFrom,
+} from '../utils/processRunAnswerTypes'
 import { PROCESS_FINISH_BY_HAND } from '../utils/processRunAnswerConstants'
 import { PROCESS_HAND_FINISH_COPY } from '../utils/processHandFinishViewConstants'
 import type { ProcessHandFinishDraft } from '../utils/processHandFinishViewTypes'
@@ -121,20 +126,22 @@ export type UseProcessRun = {
     files?: readonly string[],
     /** With retry at a failed step's stop: the way on it offered that the person chose. */
     recovery?: string,
+    /** The answer that was pressed, by its key on the stop's card: shown on its way there. */
+    from?: ProcessAnswerFrom,
   ) => Promise<boolean>
   /**
    * Answer the run's actions gate — only a person decides there: the action
    * chosen with its edited text, sending it back with a note, or stopping.
    * Resolves `false` when refused, the server's reason in `actionError`.
    */
-  answerGate: (answer: ReviewGateAnswer) => Promise<boolean>
+  answerGate: (answer: ReviewGateAnswer, openedAt?: number) => Promise<boolean>
   /**
    * Say the person finished the stopped step themselves: the work is at the
    * commit, and the run moves on from the later step chosen. Shown going on
    * from there at once and taken back when refused: resolves `false` then, the
    * server's reason in `actionError`. Shares the one-answer-at-a-time slot.
    */
-  finishByHand: (draft: ProcessHandFinishDraft) => Promise<boolean>
+  finishByHand: (draft: ProcessHandFinishDraft, openedAt?: number) => Promise<boolean>
   /**
    * Upload a file to hand the run's waiting agent with an answer — kept with the
    * run's chat attachments — resolving the project path the answer names it by.
@@ -146,13 +153,13 @@ export type UseProcessRun = {
    * Change what proves the stopped feature for the rest of the run — the
    * stop's "Change what proves it" — saving it onto the feature when asked.
    */
-  changeProof: (draft: ProofChangeDraft) => Promise<boolean>
+  changeProof: (draft: ProofChangeDraft, openedAt?: number) => Promise<boolean>
   /**
    * Move picked points of the stopped feature's acceptance into a new
    * follow-up on its story — the stop's "Move to a follow-up" — changing what
    * proves it too when asked.
    */
-  splitFollowUp: (draft: FeatureSplitDraft) => Promise<boolean>
+  splitFollowUp: (draft: FeatureSplitDraft, openedAt?: number) => Promise<boolean>
   /**
    * Decide ONE of several requests the waiting agent left open; the run carries
    * on once the last is decided. Resolves `false` when it was refused; the
@@ -203,7 +210,7 @@ export type UseProcessRun = {
    * Resolves to the chat's topic, or `undefined` when it was refused (the
    * reason is in `actionError`).
    */
-  delegate: (note?: string) => Promise<ProcessRunDelegation | undefined>
+  delegate: (note?: string, parkedAt?: number) => Promise<ProcessRunDelegation | undefined>
   cancel: () => Promise<void>
   /**
    * Ask an agent about the step the run stopped at, in the run's own chat: its
@@ -336,34 +343,64 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
     [runId],
   )
 
+  const refresh = useCallback(async () => {
+    if (!runId) {
+      setHeld({ runId, run: undefined, settled: true })
+      return
+    }
+    try {
+      setRun(await readProcessRunShared(runId))
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err : new Error(String(err)))
+      setHeld((prev) =>
+        prev.runId === runId
+          ? { ...prev, settled: true }
+          : { ...cachedHeldRun(runId), settled: true },
+      )
+    }
+  }, [runId, setRun])
+
+  const refuse = useCallback(
+    async (err: unknown, refused: string) => {
+      setActionError(extractErrorMessage(err, refused))
+      const moved = stopMovedOn(err)
+      if (moved?.run) setRun(moved.run)
+      else if (moved) await refresh()
+    },
+    [setRun, refresh],
+  )
+
   const sendInFlight = useCallback(
     async (
       answer: Omit<ProcessAnswerInFlight, 'parkedAt'>,
       send: (runId: string, stop: { parkedAt?: number }) => Promise<ProcessRun>,
       refused: string,
+      openedAt = parkedAt,
     ) => {
       if (!runId) return false
-      const stop = parkedAt !== undefined ? { parkedAt } : {}
+      const stop = openedAt !== undefined ? { parkedAt: openedAt } : {}
       if (!processRunAnswersInFlight.begin(runId, { ...answer, ...stop })) return false
       setActionError(null)
       try {
         setRun(await send(runId, stop))
         return true
       } catch (err) {
-        setActionError(extractErrorMessage(err, refused))
+        await refuse(err, refused)
         return false
       } finally {
         processRunAnswersInFlight.end(runId)
       }
     },
-    [runId, parkedAt, setRun],
+    [runId, parkedAt, setRun, refuse],
   )
 
   const sendAnswer = useCallback(
     (
-      answer: { choice: ProcessResumeChoice; recovery?: string; wayless?: true },
+      answer: ReturnType<typeof processResumeAnswer>,
       fields: Omit<ResumeProcessRunData['body'], 'choice' | 'decidedVia'>,
       refused: string,
+      openedAt?: number,
     ) =>
       sendInFlight(
         answer,
@@ -376,12 +413,13 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
           return data as ProcessRun
         },
         refused,
+        openedAt,
       ),
     [sendInFlight, client],
   )
 
   const finishByHand = useCallback(
-    (draft: ProcessHandFinishDraft) =>
+    (draft: ProcessHandFinishDraft, openedAt?: number) =>
       sendInFlight(
         { choice: PROCESS_FINISH_BY_HAND, toStepId: draft.toStepId },
         async (id, stop) => {
@@ -400,6 +438,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
           return data as ProcessRun
         },
         PROCESS_HAND_FINISH_COPY.refused,
+        openedAt,
       ),
     [sendInFlight, client],
   )
@@ -409,24 +448,6 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
   }, [held])
 
   useEffect(() => setActionError(null), [runId])
-
-  const refresh = useCallback(async () => {
-    if (!runId) {
-      setHeld({ runId, run: undefined, settled: true })
-      return
-    }
-    try {
-      setRun(await readProcessRunShared(runId))
-      setLoadError(null)
-    } catch (err) {
-      setLoadError(err instanceof Error ? err : new Error(String(err)))
-      setHeld((prev) =>
-        prev.runId === runId
-          ? { ...prev, settled: true }
-          : { ...cachedHeldRun(runId), settled: true },
-      )
-    }
-  }, [runId, setRun])
 
   useEffect(() => {
     if (!token) return
@@ -463,9 +484,10 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       retry?: ProcessRetryPick,
       files?: readonly string[],
       recovery?: string,
+      from?: ProcessAnswerFrom,
     ) =>
       sendAnswer(
-        processResumeAnswer(choice, recovery, integration),
+        processResumeAnswer(choice, recovery, integration, from?.pressed),
         {
           ...(recovery ? { recovery } : {}),
           ...(note ? { note } : {}),
@@ -480,14 +502,15 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
           ...(files && files.length > 0 ? { files: [...files] } : {}),
         },
         'The run could not be answered.',
+        from?.parkedAt,
       ),
     [sendAnswer],
   )
 
   const answerGate = useCallback(
-    (answer: ReviewGateAnswer) => {
+    (answer: ReviewGateAnswer, openedAt?: number) => {
       const { choice, ...fields } = reviewGateResumeBody(answer)
-      return sendAnswer({ choice }, fields, 'The run could not be answered.')
+      return sendAnswer({ choice }, fields, 'The run could not be answered.', openedAt)
     },
     [sendAnswer],
   )
@@ -508,7 +531,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
   )
 
   const changeProof = useCallback(
-    (draft: ProofChangeDraft) => {
+    (draft: ProofChangeDraft, openedAt?: number) => {
       const note = draft.note.trim()
       return sendAnswer(
         { choice: 'change-proof' },
@@ -518,17 +541,19 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
           ...(draft.save ? { saveProofPlan: true } : {}),
         },
         'The proof could not be changed.',
+        openedAt,
       )
     },
     [sendAnswer],
   )
 
   const splitFollowUp = useCallback(
-    (draft: FeatureSplitDraft) =>
+    (draft: FeatureSplitDraft, openedAt?: number) =>
       sendAnswer(
         { choice: 'split-follow-up' },
         featureSplitResumeFields(draft),
         'The points could not be moved.',
+        openedAt,
       ),
     [sendAnswer],
   )
@@ -546,11 +571,11 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
         setRun(data as ProcessRun)
         return true
       } catch (err) {
-        setActionError(extractErrorMessage(err, 'The request could not be answered.'))
+        await refuse(err, 'The request could not be answered.')
         return false
       }
     },
-    [runId, client, setRun],
+    [runId, client, setRun, refuse],
   )
 
   const retryIntegration = useCallback(
@@ -612,24 +637,27 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
   }, [runId, setRun])
 
   const delegate = useCallback(
-    async (note?: string): Promise<ProcessRunDelegation | undefined> => {
+    async (note?: string, openedAt = parkedAt): Promise<ProcessRunDelegation | undefined> => {
       if (!runId) return undefined
       setActionError(null)
       try {
         const { data } = await delegateProcessRunAsk({
           path: { runId },
-          body: note?.trim() ? { note: note.trim() } : {},
+          body: {
+            ...(note?.trim() ? { note: note.trim() } : {}),
+            ...(openedAt !== undefined ? { parkedAt: openedAt } : {}),
+          },
           throwOnError: true,
         })
         const result = data as { run: ProcessRun } & ProcessRunDelegation
         setRun(result.run)
         return { chatContextId: result.chatContextId, topicId: result.topicId }
       } catch (err) {
-        setActionError(extractErrorMessage(err, 'The ask could not be handed on.'))
+        await refuse(err, 'The ask could not be handed on.')
         return undefined
       }
     },
-    [runId, setRun],
+    [runId, parkedAt, setRun, refuse],
   )
 
   const setTurnLimit = useCallback(

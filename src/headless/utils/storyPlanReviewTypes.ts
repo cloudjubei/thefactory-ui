@@ -111,6 +111,16 @@ export type StoryPlanReviewButton = StoryPlanDecision & {
 }
 
 /** The run a story's plan is reviewed for. */
+/** The note for the planner as it is kept while the person writes, for one story alone. */
+export type StoryPlanNote = {
+  words: string
+  story?: string | undefined
+  /** The stop it was written at. */
+  stop?: string | undefined
+  /** The person closed it themselves. */
+  putAway?: boolean
+}
+
 export type StoryPlanReviewRun = Pick<
   ProcessRun,
   'id' | 'projectId' | 'storyId' | 'status' | 'park' | 'ledger' | 'updatedAt'
@@ -137,6 +147,10 @@ export type StoryPlanReview = {
   /** The note for the planner as typed so far: kept when a decision is refused, cleared once one goes through. */
   note: string
   setNote: (note: string) => void
+  /** The plan the person decides on now: what was asked about an earlier one is closed. */
+  stop?: string
+  /** The note was written for an earlier plan and never sent: shown, and what the next one starts with. */
+  noteUnsent?: true
   only: boolean
   setOnly: (only: boolean) => void
   isOpen: (featureId: string) => boolean

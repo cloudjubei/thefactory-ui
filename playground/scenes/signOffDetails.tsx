@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
   ApiProvider,
@@ -73,9 +73,8 @@ type CardState = { details: 'closed' | 'open'; named?: 'line' | 'form' }
 
 function SignOffCard({ details, named }: CardState) {
   const { source, choices, manager } = SIGN_OFF_ACTIONS_STATES['conflicts-manager']
-  const [selected, setSelected] = useState<string | undefined>()
   const holds = signOffActionsHolds(source)
-  const answers = processParkAnswersView(choices, manager, selected, holds)
+  const answers = processParkAnswersView(choices, manager, holds)
   const rows = processSignOffBaseBesideAnswers(signOffActionsBaseRows(source), choices, holds)
   const open = details === 'open'
   return (
@@ -92,7 +91,6 @@ function SignOffCard({ details, named }: CardState) {
       <ManagerLine view={manager} />
       <ParkAnswers
         view={answers}
-        onSelect={setSelected}
         onSend={noop}
         {...(parkOwnAnswerChoice(choices) ? { onOwnAnswer: noop } : {})}
         {...(named

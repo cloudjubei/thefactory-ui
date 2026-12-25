@@ -3529,12 +3529,15 @@ export {
   groupPlanAnyAtGate,
   groupPlanLegActions,
   groupPlanLegAtGate,
+  groupPlanKeptOutRows,
+  groupPlanLegsKnown,
   groupPlanRemovedRows,
   groupPlanRunApproved,
   withGroupPlanApprovedRun,
   withGroupPlanLegRejected,
   withGroupPlanLegRemoved,
   withGroupPlanLegReplanned,
+  withGroupPlanLegRestored,
 } from './utils/groupPlanHold'
 export * from './utils/groupPlanGateConstants'
 export {
@@ -4936,8 +4939,41 @@ export type {
   ParkNoteLimit,
   RequestProofChoice,
 } from './utils/processParkNoteTypes'
+export { useParkAnswers } from './hooks/useParkAnswers'
+export {
+  StopDrafts,
+  useStopDraft,
+  useStopDraftSent,
+  useStopForm,
+  useStopFormBack,
+  useUnsentStopDraft,
+  useUnsentWords,
+} from './contexts/StopDraftsContext'
+export { useParkNoteDraft } from './hooks/useParkNoteDraft'
+export { useStopState } from './hooks/useStopState'
+export { useSignOffDecision } from './hooks/useSignOffDecision'
+export type { SignOffDecision, SignOffStep } from './hooks/useSignOffDecisionTypes'
+export { useAskedAction } from './hooks/useAskedAction'
+export {
+  groupPlanLegStopKey,
+  groupPlanStopKey,
+  groupPlanStops,
+  groupSignOffStopKey,
+  groupSignOffStops,
+  processStopRef,
+} from './utils/stopKey'
+export type { GroupStops, StopRef } from './utils/stopKeyTypes'
+export { STOP_DRAFT_COPY, STOP_FORM } from './utils/stopDraftConstants'
+export { unsentStopLine } from './utils/stopDraft'
+export type { StopDraftForm, StopPlace, UnsentStopDraft } from './utils/stopDraftTypes'
+export { parkAddedNoteCopy, processAnswerNoteReach } from './utils/processAnswerNote'
+export { ANSWER_NOTE_COPY } from './utils/processAnswerNoteConstants'
+export type { ParkNoteReach } from './utils/processAnswerNoteTypes'
+export type { ParkAnswerRow, UseParkAnswers } from './hooks/useParkAnswersTypes'
 export {
   parkAnswerIsMinor,
+  parkAnswerReopened,
+  parkAnswerSubs,
   parkAnswersHeldReasons,
   parkAnswerRetryPickStart,
   parkAnswerTakesOptionalNote,
@@ -4978,6 +5014,9 @@ export {
 export type {
   ParkAnswerHolds,
   ParkAnswerView,
+  ParkAnswerKept,
+  ParkAnswerOpened,
+  ParkAnswerOpenedAt,
   ParkAnswersView,
 } from './utils/processParkAnswersTypes'
 export {
@@ -5005,6 +5044,7 @@ export type {
 } from './utils/processHandFinishViewTypes'
 export type {
   ProcessAnswerChoice,
+  ProcessAnswerFrom,
   ProcessAnswerInFlight,
   ProcessRunAnswering,
 } from './utils/processRunAnswerTypes'
@@ -5047,6 +5087,7 @@ export type {
 export {
   processIntegrationAccountLabel,
   processIntegrationFormPreview,
+  processIntegrationFormWords,
   processIntegrationIdentityLabel,
 } from './utils/processIntegrationForm'
 // How approved work lands is settled once, in `thefactory-tools`, so the
@@ -5883,6 +5924,7 @@ export { useRunSignOffOutputs, type UseRunSignOffOutputs } from './hooks/useRunS
 export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
   groupSignOffAnswers,
+  groupSignOffPending,
   groupSignOffPhase,
   groupSignOffRepoRowsPlace,
   groupSignOffScreen,

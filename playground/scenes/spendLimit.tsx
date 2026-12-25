@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { ProcessRun } from 'thefactory-tools/types'
 import { processRunParkChoices } from 'thefactory-tools/utils'
 import {
+  FilesProvider,
+  PARK_ANSWERS_COPY,
   processRetryChoiceOf,
   processRetryPickStart,
   processRetrySpendPick,
@@ -21,6 +23,8 @@ import {
   type FakeSpendLimitState,
 } from '../../src/fakeBackend/fixtures/spendLimitRun'
 import type { Scene } from '../showcase/types'
+import { Click } from './clickOnce'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -43,6 +47,17 @@ const park = (state: FakeSpendLimitState) =>
       onDrill={noop}
     />,
   )
+
+/** The stop with its note open. */
+function Noted() {
+  return (
+    <OnFixtures>
+      <FilesProvider>
+        <Click label={PARK_ANSWERS_COPY.addNote}>{park('step')}</Click>
+      </FilesProvider>
+    </OnFixtures>
+  )
+}
 
 /** The run head's limits as the pipeline draws them: the turn limit, then spend per step. */
 const head = (run: ProcessRun) =>
@@ -101,6 +116,13 @@ export const SPEND_LIMIT_SCENES: Scene[] = [
         description:
           'An amount not above the $2.31 already spent says so, and holds "Allow more and try again" back.',
         render: () => frame(<Raise state="step" typed="2" />),
+      },
+      {
+        id: 'note-with-amount',
+        title: 'Add a note, with the amount above it',
+        description:
+          'Add a note keeps the amount and how the step starts above the note, so both go with it.',
+        render: () => <Noted />,
       },
       {
         id: 'run-limit',

@@ -49,7 +49,7 @@ export const MANAGER_WAIT_SCENES: Scene[] = [
     component: 'RunManagerBar · RunManagerWaits · processManagerWaitRows',
     group: 'Process',
     description:
-      'The run’s manager holds a stop until a condition holds — the machine’s load under a bar, the sandbox ready, the project’s check line free, a branch merged — then resumes the run itself. The bar says what it holds until; “Waiting on” lists the wait with its newest reading, how long it has waited, how the run goes on and why. There is no time limit: a wait ends only once it holds or the stop is answered. A condition that cannot be read now shows muted with “still waiting”, never as met.',
+      'The run’s manager holds a stop until a condition holds — the machine’s load under a bar, the sandbox ready, the project’s check line free, a branch merged — or until a prerequisite story is delivered, then resumes the run itself. The bar says what it holds until; “Waiting on” lists the wait with its newest reading, how long it has waited, how the run goes on and why. There is no time limit: a wait ends only once it holds or the stop is answered. A condition that cannot be read now shows muted with “still waiting”, never as met.',
     states: [
       ...MANAGER_WAIT_CASES.map((item) => ({
         id: item.id,
@@ -63,6 +63,12 @@ export const MANAGER_WAIT_SCENES: Scene[] = [
         description:
           'Docker does not answer the sandbox probe: the reading is muted with “still waiting” — it never counts as ready.',
         render: () => <Waiting which="sandbox" reading="unread" />,
+      },
+      {
+        id: 'story-unread',
+        title: 'Prerequisite cannot be read now',
+        description: 'The story cannot be read: muted, still waiting, never taken as merged.',
+        render: () => <Waiting which="story" reading="unread" />,
       },
       {
         id: 'two-days',

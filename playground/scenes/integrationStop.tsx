@@ -4,7 +4,10 @@ import type { ProcessRun } from 'thefactory-tools/types'
 // Not on the package's public surface: the pipeline draws its stop itself. The showcase
 // reaches into the source for it, as the playground renders the library from source.
 import { ParkBlock } from '../../src/web/compound/process/ProcessPipeline'
+import { FilesProvider } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
+import { ClickBeside } from './clickOnce'
+import { OnFixtures } from './onFixtures'
 import {
   INTEGRATION_FAILED_OTHERWISE_RUN,
   INTEGRATION_STOPPED_RUN,
@@ -59,6 +62,19 @@ export const INTEGRATION_STOP_SCENES: Scene[] = [
         description:
           'After Try again once it is clean: the run waits on src/index.ts and brings its work in by itself; Try again now and Stop here are still offered.',
         render: () => park(INTEGRATION_WAITING_ON_CHECKOUT_RUN),
+      },
+      {
+        id: 'note',
+        title: 'A note with Try again',
+        description:
+          'Add a note beside Try again: no agent takes part here, so the field says the note is kept with the decision.',
+        render: () => (
+          <OnFixtures>
+            <FilesProvider>
+              <ClickBeside answer="retry">{park(INTEGRATION_FAILED_OTHERWISE_RUN)}</ClickBeside>
+            </FilesProvider>
+          </OnFixtures>
+        ),
       },
     ],
   },

@@ -296,3 +296,48 @@ describe('processSignoffDiscussDraft', () => {
     )
   })
 })
+
+describe('processSignoffRecord of words no attempt of the gate keeps', () => {
+  const answer = (over: object) => ({
+    reason: 'gate',
+    stepId: 'sign-off',
+    entryId: 'e1',
+    choice: 'update-base',
+    note: ' Keep our dates. ',
+    at: 250,
+    decision: { decidedBy: 'person', decidedVia: 'web' },
+    ...over,
+  })
+  const recordOf = (stopAnswers: object[], entries = [asked, proofAsked]) =>
+    processSignoffRecord({ ...ids, workBranch, stopAnswers } as never, { entries })
+
+  it('lists them among the earlier decisions by when they were given, named for what came of them', () => {
+    const record = recordOf([
+      answer({}),
+      answer({ choice: 'approve', at: 150, entryId: 'e2', note: 'Good.' }),
+      answer({ choice: 'retry', reason: 'loop-exhausted', at: 90 }),
+      answer({ choice: 'continue', reason: 'loop-exhausted', at: 80 }),
+    ])!
+    expect(record.latest).toMatchObject({ entryId: 'e2', choice: 'request-changes', at: 200 })
+    expect(record.earlier.map((d) => [d.at, d.label, d.attempt, d.note])).toEqual([
+      [250, 'Base not brought in', 1, 'Keep our dates.'],
+      [150, 'Approval put off', 2, 'Good.'],
+      [100, 'Changes requested', 1, 'Fix the format issues'],
+      [90, 'Request sent', 1, 'Keep our dates.'],
+      [80, 'Request taken back', 1, 'Keep our dates.'],
+    ])
+    expect(record.earlier[0]!.decidedBy).toBe('by you · on web')
+  })
+
+  it('leaves out words given at another step, or for work that could not be brought in', () => {
+    const elsewhere = [
+      answer({ stepId: 'checks', entryId: 'c1' }),
+      answer({ stepId: undefined, entryId: undefined, reason: 'integration-failed' }),
+    ]
+    expect(recordOf(elsewhere)!.earlier.map((d) => d.at)).toEqual([100])
+  })
+
+  it('never stands in for the decision: nothing while the gate was not decided', () => {
+    expect(recordOf([answer({})], [closed])).toBeUndefined()
+  })
+})

@@ -46,7 +46,7 @@ const MockScrollView = forwardRef<unknown, { children?: ReactNode }>(function Mo
 })
 
 type Pressed = {
-  children?: ReactNode
+  children?: ReactNode | ((state: { pressed: boolean }) => ReactNode)
   onPress?: () => void
   accessibilityLabel?: string
   accessibilityHint?: string
@@ -68,6 +68,9 @@ type Viewed = {
 export const reactNativeMock = {
   View: MockView,
   ScrollView: MockScrollView,
+  ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (
+    <span role="status" aria-label={accessibilityLabel} />
+  ),
   Text: ({
     children,
     onPress,
@@ -105,7 +108,7 @@ export const reactNativeMock = {
       }}
       disabled={disabled}
     >
-      {children}
+      {typeof children === 'function' ? children({ pressed: false }) : children}
     </button>
   ),
   TextInput: ({

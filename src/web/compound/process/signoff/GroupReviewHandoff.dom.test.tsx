@@ -5,11 +5,14 @@ import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
   type GroupReviewHandoffView,
   type GroupSignOffScreen,
+  StopDrafts,
 } from '../../../../headless'
 import { SIGN_OFF_OUTPUTS_EMPTY } from '../../../../headless/hooks/signOffOutputsStore'
 import { groupReviewHandoffView } from '../../../../headless/utils/groupSignOff'
 import NativeHandoff from '../../../../native/compound/process/signoff/GroupReviewHandoff'
 import NativeBoard from '../../../../native/compound/process/signoff/GroupSignOff'
+import NativeUnsentStopWords from '../../../../native/compound/process/UnsentStopWords'
+import UnsentStopWords from '../UnsentStopWords'
 import WebHandoff from './GroupReviewHandoff'
 import WebBoard, { type GroupSignOffProps } from './GroupSignOff'
 
@@ -43,6 +46,7 @@ vi.mock('../../../../native/compound/process/signoff/SignOffOutputPanel', () => 
 }))
 vi.mock('../../../../native/primitives/Alert', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useAlertTextStyle: () => ({}),
 }))
 vi.mock('../../../../native/primitives/Button', () => ({
   Button: ({
@@ -59,20 +63,40 @@ vi.mock('../../../../native/primitives/Button', () => ({
     </button>
   ),
 }))
+vi.mock('../../../../native/primitives/Input', () => ({
+  Input: ({
+    value,
+    placeholder,
+    onChangeText,
+  }: {
+    value: string
+    placeholder: string
+    onChangeText: (text: string) => void
+  }) => (
+    <input
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChangeText(event.target.value)}
+    />
+  ),
+}))
 vi.mock('../../../../native/primitives/Modal', () => ({
   ConfirmDialog: ({
     isOpen,
     title,
     confirmLabel,
     onConfirm,
+    children,
   }: {
     isOpen: boolean
     title: string
     confirmLabel: string
     onConfirm: () => void
+    children?: ReactNode
   }) =>
     isOpen ? (
       <div role="dialog" aria-label={title}>
+        {children}
         <button onClick={onConfirm}>{confirmLabel}</button>
       </div>
     ) : null,
@@ -112,6 +136,8 @@ describe.each([
       layout: 'decision-first',
     }
     const decision: GroupSignOffScreen = {
+      stop: 'now',
+      stops: {},
       phase: 'deciding',
       badge: { label: 'Sign off', tone: 'review' },
       title: 'Group sign-off',
@@ -408,3 +434,38 @@ describe.each([
     expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual', '')
   })
 })
+
+it.each([
+  ['web', WebHandoff, UnsentStopWords],
+  ['native', NativeHandoff, NativeUnsentStopWords],
+])(
+  'says nothing on %s once the person’s own post was recorded with its link',
+  async (_, Handoff, Unsent) => {
+    const link = 'https://shop.slack.test/archives/C1/p1'
+    const at = (stop: string | undefined) => (
+      <StopDrafts stop={stop}>
+        <Unsent />
+        {stop ? <Handoff {...handoff} /> : null}
+      </StopDrafts>
+    )
+    let end = (_: boolean) => {}
+    const onDeliver = vi.fn(() => new Promise<boolean>((resolve) => (end = resolve)))
+    const handoff = {
+      view: manual,
+      busy: false,
+      acting: undefined,
+      onDeliver,
+      onCopy: async () => undefined,
+    }
+    const { rerender } = render(at('first'))
+    fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
+    fireEvent.change(screen.getByPlaceholderText(copy.ownPostLinkPlaceholder), {
+      target: { value: link },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
+    expect(onDeliver).toHaveBeenCalledWith('confirm-manual', link)
+    rerender(at(undefined))
+    await act(async () => end(true))
+    expect(document.body.textContent).not.toContain(link)
+  },
+)

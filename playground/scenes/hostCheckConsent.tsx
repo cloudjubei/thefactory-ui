@@ -12,6 +12,7 @@ import { ProjectCheckHostConsentSettingsPanel } from 'thefactory-ui/web'
 import { WaitingCard } from '../../src/web/compound/process/ProcessPipeline'
 import { HOST_CHECK_CONSENT_WAITING_VIEW } from './hostCheckConsentFixtures'
 import type { Scene } from '../showcase/types'
+import { waitingNoteReach } from './waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -48,6 +49,7 @@ function Park(): ReactNode {
                 <div className="max-w-[720px] bg-(--surface-base) p-4">
                   <WaitingCard
                     view={HOST_CHECK_CONSENT_WAITING_VIEW}
+                    noteReach={waitingNoteReach(HOST_CHECK_CONSENT_WAITING_VIEW)}
                     managerLine={undefined}
                     onChoose={noop}
                     onChangeProof={noop}

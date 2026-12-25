@@ -366,12 +366,8 @@ describe('parkAnswerOpensNote', () => {
     expect(parkAnswerOpensNote({ choice: 'continue' }, undefined)).toBe(false)
   })
 
-  it('opens the composer for a retry whose stop takes an optional note, sent without one', () => {
-    expect(parkAnswerOpensNote({ choice: 'retry', noteOptional: true }, undefined)).toBe(true)
-  })
-
-  it('sends a retry at once with a note, or when its stop takes none', () => {
-    expect(parkAnswerOpensNote({ choice: 'retry', noteOptional: true }, 'Name it.')).toBe(false)
+  it('sends a retry at once, with a note or without: a note is added beside it', () => {
+    expect(parkAnswerOpensNote({ choice: 'retry' }, 'Name it.')).toBe(false)
     expect(parkAnswerOpensNote({ choice: 'retry' }, undefined)).toBe(false)
   })
 
@@ -384,10 +380,7 @@ describe('parkAnswerOpensNote', () => {
     ).toBe(false)
     expect(parkAnswerOpensNote({ choice: 'retry', partialProof: partial }, undefined)).toBe(false)
     expect(
-      parkAnswerOpensNote(
-        { choice: 'retry', noteOptional: true, partialProof: partial },
-        undefined,
-      ),
+      parkAnswerOpensNote({ choice: 'request-changes', partialProof: partial }, undefined),
     ).toBe(false)
   })
 })

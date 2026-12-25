@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import {
@@ -18,6 +17,8 @@ import {
   type FeatureSplitDraft,
   type FeatureSplitPointLook,
   type ProcessFeatureSplitOffer,
+  STOP_FORM,
+  useStopForm,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -49,8 +50,10 @@ export default function FeatureSplitComposer({
   initial,
 }: FeatureSplitComposerProps) {
   const { theme } = useNativeTheme()
-  const [draft, setDraft] = useState<FeatureSplitDraft>(
-    () => initial ?? featureSplitDraftStart(offer),
+  const [draft, setDraft] = useStopForm<FeatureSplitDraft>(
+    STOP_FORM.featureSplit,
+    (back) => back ?? initial ?? featureSplitDraftStart(offer),
+    ({ title, note }) => [title, note].filter(Boolean).join('\n\n'),
   )
   const view = featureSplitView(offer, draft)
   const field = {

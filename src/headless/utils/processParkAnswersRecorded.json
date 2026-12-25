@@ -1,0 +1,2119 @@
+[
+  { "cards": 24, "choices": "retry abandon", "answers": "retry:words1:note1 abandon:words2:-" },
+  {
+    "cards": 15,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 12,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 11,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 10,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 9,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 8,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- request-changes:words2:note1 reject:words3:-"
+  },
+  {
+    "cards": 8,
+    "choices": "retry continue abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 8,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 7,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2"
+  },
+  { "cards": 7, "choices": "retry abandon", "answers": "retry:words1:note1" },
+  {
+    "cards": 7,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 6,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- request-changes:words2:note1"
+  },
+  {
+    "cards": 6,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 6,
+    "choices": "retry continue abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 5,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 5,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:-"
+  },
+  { "cards": 5, "choices": "retry abandon", "answers": "retry:words1:note1 abandon:own:-" },
+  {
+    "cards": 5,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 5,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "send-to-developer:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "recapture retry continue abandon",
+    "answers": "recapture:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "recapture retry continue accept-with-follow-ups abandon",
+    "answers": "recapture:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "accept-dropped-change:words1:note1 resolve-base-conflict:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2"
+  },
+  { "cards": 4, "choices": "retry abandon", "answers": "retry:words1:- abandon:words2:-" },
+  {
+    "cards": 4,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:words1:note1 retry:raise2:note2 abandon:own:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry update-base abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:-:- retry:-:note1 abandon:-:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 4,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:-:- abandon:-:-"
+  },
+  {
+    "cards": 4,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "approve request-changes reject",
+    "answers": "approve:-:- request-changes:words1:note1 reject:-:-"
+  },
+  { "cards": 3, "choices": "continue abandon", "answers": "continue:words1:- abandon:words2:-" },
+  {
+    "cards": 3,
+    "choices": "continue retry change-proof send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 3,
+    "choices": "continue retry change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 3,
+    "choices": "more-info resolved abandon",
+    "answers": "resolved:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 3,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "resolve-base-conflict abandon",
+    "answers": "resolve-base-conflict:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- delegate:words2:note1"
+  },
+  {
+    "cards": 3,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 abandon:words2:-"
+  },
+  { "cards": 3, "choices": "retry abandon", "answers": "retry:words1:note1 retry:words2:note2" },
+  { "cards": 3, "choices": "retry continue abandon", "answers": "retry:words1:note1 abandon:-:-" },
+  {
+    "cards": 3,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:words1:- accept-with-follow-ups:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:words1:- continue:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "retry:words1:note1 send-to-developer:words2:note2"
+  },
+  {
+    "cards": 3,
+    "choices": "retry continue update-base abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:words1:- retry:raise2:note1"
+  },
+  {
+    "cards": 3,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 3,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:words1:- retry:words2:note1 update-base:words3:-"
+  },
+  {
+    "cards": 3,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:own:- update-base:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 3,
+    "choices": "update-base retry abandon",
+    "answers": "retry:words1:note1 update-base:words2:-"
+  },
+  { "cards": 2, "choices": "approve request-changes reject", "answers": "approve:-:- reject:-:-" },
+  {
+    "cards": 2,
+    "choices": "approve request-changes reject",
+    "answers": "approve:-:- request-changes:-:note1 reject:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "continue retry update-base change-proof send-to-developer abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "continue retry update-base send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "continue update-base abandon",
+    "answers": "continue:-:- update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "more-info resolved abandon",
+    "answers": "resolved:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "resolved:words1:- delegate:words2:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:note2 more-info:words3:note3 abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "more-info:words1:note1 more-info:words2:note2 delegate:words3:note3"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- delegate:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2"
+  },
+  { "cards": 2, "choices": "retry abandon", "answers": "abandon:words1:- retry:words2:-" },
+  { "cards": 2, "choices": "retry abandon", "answers": "retry:-:note1 abandon:-:-" },
+  { "cards": 2, "choices": "retry abandon", "answers": "retry:words1:-" },
+  { "cards": 2, "choices": "retry abandon", "answers": "retry:words1:note1 abandon:-:-" },
+  {
+    "cards": 2,
+    "choices": "retry continue abandon",
+    "answers": "abandon:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue abandon",
+    "answers": "continue:own:- retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:own:- abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:own:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 continue:words2:- accept-with-follow-ups:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue change-proof abandon",
+    "answers": "change-proof:words1:note1 continue:words2:- retry:words3:note2 abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue change-proof split-follow-up abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:note1 send-to-developer:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "retry:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "update-base:own:- retry:words1:note1 send-to-developer:own:note2"
+  },
+  {
+    "cards": 2,
+    "choices": "retry recheck abandon",
+    "answers": "recheck:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry resolved more-info delegate abandon",
+    "answers": "retry:words1:note1 more-info:words2:note2 delegate:words3:note3"
+  },
+  {
+    "cards": 2,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "continue:own:- retry:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note2:100 update-base:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "continue:words1:- retry:own:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note2:200"
+  },
+  {
+    "cards": 2,
+    "choices": "retry retry^200 continue update-base abandon",
+    "answers": "retry:own:note1 retry:raise1:note2:200"
+  },
+  {
+    "cards": 2,
+    "choices": "retry update-base abandon",
+    "answers": "retry:words1:- update-base:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry update-base abandon",
+    "answers": "retry:words1:- update-base:words2:- abandon:own:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:-:note1 continue:-:- abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:raise1:note1 continue:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:-:- retry:-:note1"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:-:- update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:own:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "update-base:words1:- retry:raise2:note1 continue:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "retry^206 continue update-base abandon",
+    "answers": "retry:own:note1:206 update-base:words1:- continue:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:-:- send-to-developer:-:note1 abandon:-:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue accept-with-follow-ups abandon",
+    "answers": "send-to-developer:words1:note1 accept-with-follow-ups:words2:- continue:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue accept-with-follow-ups abandon",
+    "answers": "send-to-developer:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "send-to-developer:words1:note1 update-base:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:words1:- continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 2,
+    "choices": "update-base retry abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "approve:-:- reject:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- reject:words2:- request-changes:words3:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- request-changes:-:- reject:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- request-changes:words2:note1 reject:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "approve:words1:- request-changes:words2:note1 reject:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "approve request-changes reject",
+    "answers": "request-changes:words1:note1 reject:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry abandon",
+    "answers": "retry:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry change-proof send-to-developer split-follow-up abandon",
+    "answers": "send-to-developer:words1:note1 retry:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- send-to-developer:words2:note1 retry:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry update-base change-proof send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry update-base change-proof send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry update-base change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry update-base change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue retry update-base send-to-developer abandon",
+    "answers": "retry:words1:note1 send-to-developer:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "continue update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue update-base abandon",
+    "answers": "update-base:words1:- continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "continue update-base abandon",
+    "answers": "update-base:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved abandon",
+    "answers": "more-info:words1:note1 resolved:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved abandon",
+    "answers": "resolved:words1:- more-info:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved defer abandon",
+    "answers": "more-info:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 abandon:words2:- delegate:words3:note2 resolved:words4:note3"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 more-info:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 more-info:words2:note2 abandon:words3:note3"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "more-info:words1:note1 resolved:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate abandon",
+    "answers": "resolved:words1:- delegate:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate update-base abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved delegate update-base abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved update-base abandon",
+    "answers": "resolved:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved update-base abandon",
+    "answers": "update-base:words1:- resolved:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "more-info resolved update-base defer abandon",
+    "answers": "more-info:words1:note1 resolved:words2:- update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "recapture retry continue abandon",
+    "answers": "recapture:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "recapture retry continue abandon",
+    "answers": "recapture:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "recapture retry continue accept-with-follow-ups abandon close-unmerged",
+    "answers": "continue:own:- accept-with-follow-ups:words1:- close-unmerged:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "recapture retry continue accept-with-follow-ups abandon close-unmerged",
+    "answers": "continue:words1:- recapture:words2:- accept-with-follow-ups:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict abandon",
+    "answers": "resolve-base-conflict:own:- abandon:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict abandon",
+    "answers": "resolve-base-conflict:words1:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict abandon",
+    "answers": "resolve-base-conflict:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "accept-dropped-change:-:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "accept-dropped-change:-:note1 resolve-base-conflict:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "accept-dropped-change:-:note1 resolve-base-conflict:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "accept-dropped-change:words1:note1 resolve-base-conflict:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "resolve-base-conflict:-:- accept-dropped-change:-:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "resolve-base-conflict:-:- accept-dropped-change:words1:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon",
+    "answers": "resolve-base-conflict:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change abandon close-unmerged",
+    "answers": "accept-dropped-change:words1:note1 resolve-base-conflict:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolve-base-conflict accept-dropped-change defer abandon",
+    "answers": "resolve-base-conflict:words1:- defer:own:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "abandon:words1:note1 resolved:words2:note2 delegate:words3:note3"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 resolved:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "delegate:words1:note1 resolved:words2:note2 more-info:-:note3"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "more-info:words1:note1 delegate:words2:note2 resolved:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "more-info:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "more-info:words1:note1 resolved:words2:- delegate:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- delegate:words2:note1 more-info:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- more-info:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- more-info:words2:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- more-info:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:- more-info:words2:note1 delegate:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon",
+    "answers": "resolved:words1:note1 abandon:words2:- delegate:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate abandon close-unmerged",
+    "answers": "more-info:words1:note1 close-unmerged:words2:- delegate:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate defer abandon",
+    "answers": "resolved:words1:- delegate:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate defer abandon",
+    "answers": "resolved:words1:note1 delegate:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate resolve-base-conflict abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2 update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 resolved:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "delegate:words1:note1 update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "resolved:words1:- delegate:words2:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "resolved:words1:- more-info:words2:note1 update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "resolved:words1:note1 more-info:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "resolved:words1:note1 more-info:words2:note2 update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base abandon",
+    "answers": "update-base:words1:- delegate:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "resolved more-info delegate update-base change-proof abandon",
+    "answers": "delegate:words1:note1 more-info:words2:note2"
+  },
+  { "cards": 1, "choices": "retry abandon", "answers": "abandon:words1:-" },
+  { "cards": 1, "choices": "retry abandon", "answers": "abandon:words1:- retry:words2:note1" },
+  {
+    "cards": 1,
+    "choices": "retry abandon",
+    "answers": "resolve-base-conflict:words1:note1 abandon:words2:-"
+  },
+  { "cards": 1, "choices": "retry abandon", "answers": "retry:words1:- abandon:own:-" },
+  {
+    "cards": 1,
+    "choices": "retry abandon close-unmerged",
+    "answers": "close-unmerged:words1:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry abandon close-unmerged",
+    "answers": "retry:-:note1 close-unmerged:-:- abandon:-:-"
+  },
+  { "cards": 1, "choices": "retry abandon close-unmerged", "answers": "retry:words1:note1" },
+  {
+    "cards": 1,
+    "choices": "retry abandon close-unmerged",
+    "answers": "retry:words1:note1 close-unmerged:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry abandon close-unmerged",
+    "answers": "retry:words1:note1 close-unmerged:words2:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry abandon close-unmerged",
+    "answers": "retry:words1:note1 close-unmerged:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:-:- abandon:-:- retry:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:-:- retry:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:-:- retry:words1:note1 abandon:-:-"
+  },
+  { "cards": 1, "choices": "retry continue abandon", "answers": "continue:own:- retry:words1:-" },
+  { "cards": 1, "choices": "retry continue abandon", "answers": "continue:words1:- abandon:-:-" },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:words1:- abandon:-:- retry:-:note1"
+  },
+  { "cards": 1, "choices": "retry continue abandon", "answers": "continue:words1:- abandon:own:-" },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:words1:- retry:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "continue:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:-:note1 continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:own:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon close-unmerged",
+    "answers": "close-unmerged:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue abandon close-unmerged",
+    "answers": "retry:words1:note1 close-unmerged:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:-:- continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:-:- retry:words1:note1 accept-with-follow-ups:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:words1:- accept-with-follow-ups:words2:- continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:words1:- continue:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "abandon:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "accept-with-follow-ups:-:- retry:-:note1 continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "accept-with-follow-ups:-:- retry:words1:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "accept-with-follow-ups:words1:- abandon:words2:- continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "accept-with-follow-ups:words1:- continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "continue:words1:- accept-with-follow-ups:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 accept-with-follow-ups:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon",
+    "answers": "retry:words1:note1 continue:words2:- accept-with-follow-ups:words3:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon close-unmerged",
+    "answers": "close-unmerged:words1:- accept-with-follow-ups:words2:- retry:words3:note1 abandon:words4:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue accept-with-follow-ups abandon close-unmerged",
+    "answers": "continue:words1:- close-unmerged:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof abandon",
+    "answers": "change-proof:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof abandon",
+    "answers": "change-proof:words1:note1 continue:words2:note2 retry:words3:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof abandon",
+    "answers": "retry:words1:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "abandon:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "change-proof:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "retry:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:-:- change-proof:words1:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:-:- change-proof:words1:note1 split-follow-up:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "continue:-:- retry:-:note1 change-proof:-:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "send-to-developer:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof send-to-developer split-follow-up abandon",
+    "answers": "send-to-developer:words1:note1 change-proof:words2:note2 retry:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue change-proof split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:-:- retry:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:-:- retry:words1:note1 send-to-developer:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:- abandon:words2:- retry:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "continue:words1:- send-to-developer:-:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "continue:own:- split-follow-up:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- send-to-developer:words2:note1 retry:words3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue send-to-developer split-follow-up abandon",
+    "answers": "send-to-developer:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue split-follow-up abandon",
+    "answers": "retry:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue split-follow-up abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "abandon:words1:- continue:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "abandon:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "continue:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "retry:words1:note1 update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base abandon",
+    "answers": "retry:words1:note1 update-base:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base change-proof abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base change-proof abandon",
+    "answers": "retry:words1:note1 change-proof:words2:note2 continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base change-proof send-to-developer split-follow-up abandon",
+    "answers": "retry:words1:note1 change-proof:words2:note2 continue:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "continue:words1:- send-to-developer:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "continue:words1:note1 send-to-developer:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "retry:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "retry:words1:note1 continue:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "retry:words1:note1 update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer abandon",
+    "answers": "send-to-developer:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry continue update-base send-to-developer split-follow-up abandon",
+    "answers": "continue:words1:- retry:words2:note1 send-to-developer:words3:note2"
+  },
+  { "cards": 1, "choices": "retry recheck abandon", "answers": "recheck:-:- retry:words1:note1" },
+  {
+    "cards": 1,
+    "choices": "retry recheck abandon",
+    "answers": "recheck:-:note1 retry:words1:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck abandon",
+    "answers": "recheck:words1:- abandon:-:- retry:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck abandon",
+    "answers": "recheck:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck abandon",
+    "answers": "recheck:words1:- retry:words2:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck abandon",
+    "answers": "retry:words1:note1 retry:words2:note2 recheck:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue send-to-developer abandon",
+    "answers": "continue:words1:- abandon:words2:- recheck:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue send-to-developer abandon",
+    "answers": "recheck:words1:- send-to-developer:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "continue:words1:- abandon:words2:- recheck:-:- send-to-developer:words3:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "recheck:words1:- update-base:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "update-base:-:- recheck:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "update-base:-:- send-to-developer:-:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "update-base:-:- send-to-developer:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck continue update-base send-to-developer abandon",
+    "answers": "update-base:words1:- recheck:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck update-base abandon",
+    "answers": "recheck:-:- update-base:-:- abandon:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry recheck update-base abandon",
+    "answers": "update-base:words1:- recheck:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon",
+    "answers": "retry:words1:- resolved:words2:- delegate:words3:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon",
+    "answers": "retry:words1:note1 delegate:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon",
+    "answers": "retry:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon close-unmerged",
+    "answers": "retry:words1:note1 more-info:words2:note2 delegate:words3:note3"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon close-unmerged",
+    "answers": "retry:words1:note1 more-info:words2:note2 resolved:words3:note3 delegate:words4:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry resolved more-info delegate abandon close-unmerged",
+    "answers": "retry:words1:note1 resolved:words2:- more-info:words3:- delegate:words4:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "continue:words1:- retry:words2:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:raise1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:raise1:note1 retry:words2:note2 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:words1:note1 abandon:words2:- retry:raise3:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue abandon",
+    "answers": "retry:words1:note1 retry:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "continue:own:- retry:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "continue:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 retry:raise2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 retry:raise2:note2 continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue abandon",
+    "answers": "continue:-:- retry:own:- retry:raise1:-:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note2:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue abandon",
+    "answers": "retry:own:note1 retry:raise1:-:100 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue abandon",
+    "answers": "retry:raise1:note1:100 retry:own:note1 continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue abandon",
+    "answers": "retry:raise1:note1:100 retry:own:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "continue:-:- retry:own:note1 retry:raise1:note1:100 update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "continue:-:- retry:own:note1 update-base:-:- retry:raise1:note2:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "continue:-:- update-base:-:- retry:raise1:note1:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1 update-base:words2:- retry:raise3:note1:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "retry:own:note1 retry:raise1:note2:100"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^100 continue update-base abandon",
+    "answers": "retry:own:note1 retry:raise1:note2:100 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "continue:-:- retry:own:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "retry:own:note1 retry:raise1:note2:200"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "retry:own:note1 retry:raise1:note2:200 continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue abandon",
+    "answers": "retry:raise1:note1:200 retry:own:note1 continue:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue update-base abandon",
+    "answers": "continue:-:- retry:own:note1 update-base:words1:- retry:raise2:-:200"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^200 continue update-base abandon",
+    "answers": "retry:raise1:note1:100 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note1:202"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note2:202"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue abandon",
+    "answers": "retry:raise1:note1:101 retry:raise1:note2:202 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue abandon",
+    "answers": "retry:raise1:note1:202 continue:words2:- retry:own:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1 retry:raise2:note2:202 update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1 update-base:words2:- retry:raise3:note1:202"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue update-base abandon",
+    "answers": "retry:own:note1 retry:raise1:note1:202 update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^202 continue update-base abandon",
+    "answers": "retry:raise1:note1:202 retry:own:note2 continue:own:- update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^206 continue abandon",
+    "answers": "continue:words1:- retry:raise2:note1:206 retry:own:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^206 continue abandon",
+    "answers": "retry:raise1:note1:206 retry:own:note1 continue:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry retry^206 continue abandon",
+    "answers": "retry:raise1:note1:206 retry:own:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry update-base abandon",
+    "answers": "retry:words1:- update-base:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry update-base abandon",
+    "answers": "update-base:words1:- retry:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry update-base abandon",
+    "answers": "update-base:words1:- retry:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry update-base abandon",
+    "answers": "update-base:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "abandon:words1:- continue:words2:note1"
+  },
+  { "cards": 1, "choices": "retry^0 continue abandon", "answers": "continue:-:- retry:-:note1" },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:-:- retry:raise1:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "continue:-:- retry:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:raise1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:raise1:note1 continue:own:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:raise1:note1 continue:words2:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:raise1:note1 continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 abandon:words2:- continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:own:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:own:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 continue:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon",
+    "answers": "retry:words1:note1 retry:words2:note2 continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon close-unmerged",
+    "answers": "continue:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue abandon close-unmerged",
+    "answers": "retry:words1:note1 close-unmerged:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "abandon:words1:- retry:words2:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:-:- retry:-:note1 update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:-:- retry:raise1:note1 update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:-:- retry:words1:note1 update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:-:- update-base:-:- retry:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:words1:- retry:words2:note1 update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "continue:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:-:note1 continue:-:- update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 continue:words2:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 continue:words2:- update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 continue:words2:- update-base:words3:- abandon:words4:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:raise1:note1 update-base:words2:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 abandon:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:-:- update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 continue:words2:- update-base:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 retry:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 update-base:words2:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "retry:words1:note1 update-base:words2:- continue:words3:- abandon:own:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "update-base:-:- retry:-:note1 abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "update-base:words1:- retry:raise2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^0 continue update-base abandon",
+    "answers": "update-base:words1:- retry:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^100 continue update-base abandon close-unmerged",
+    "answers": "continue:words1:- retry:own:note1:100 update-base:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^206 continue abandon",
+    "answers": "retry:own:note1:206 continue:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^206 continue update-base abandon",
+    "answers": "continue:words1:- retry:own:note1:206 update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "retry^206 continue update-base abandon",
+    "answers": "retry:own:note1:206 continue:words1:- update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "abandon:words1:- continue:words2:- send-to-developer:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:- send-to-developer:words2:note1 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:note1 send-to-developer:words2:note2"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "continue:words1:note1 send-to-developer:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue abandon",
+    "answers": "send-to-developer:words1:note1 continue:words2:note2 abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue accept-with-follow-ups abandon",
+    "answers": "send-to-developer:-:note1 accept-with-follow-ups:-:- continue:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue accept-with-follow-ups abandon",
+    "answers": "send-to-developer:words1:note1 continue:words2:- accept-with-follow-ups:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "abandon:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "continue:-:- update-base:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "continue:words1:- update-base:words2:- send-to-developer:words3:note1 abandon:words4:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "continue:words1:note1 update-base:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "send-to-developer:words1:note1 update-base:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:-:- continue:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:- continue:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:words1:- abandon:words2:- continue:words3:- send-to-developer:words4:-"
+  },
+  {
+    "cards": 1,
+    "choices": "send-to-developer continue update-base abandon",
+    "answers": "update-base:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base approve request-changes reject",
+    "answers": "update-base:-:- approve:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base approve request-changes reject",
+    "answers": "update-base:-:- approve:words1:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base approve request-changes reject",
+    "answers": "update-base:words1:- approve:words2:-"
+  },
+  { "cards": 1, "choices": "update-base retry abandon", "answers": "abandon:words1:-" },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "abandon:words1:- update-base:words2:- retry:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "resolve-base-conflict:words1:note1 abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "retry:words1:note1 update-base:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "update-base:words1:- abandon:own:- retry:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "update-base:words1:- retry:-:- abandon:-:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry abandon",
+    "answers": "update-base:words1:- retry:words2:- abandon:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry change-proof abandon",
+    "answers": "update-base:words1:- abandon:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry recheck abandon",
+    "answers": "update-base:-:- recheck:-:- retry:words1:note1"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry recheck abandon",
+    "answers": "update-base:words1:- recheck:words2:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base retry recheck abandon",
+    "answers": "update-base:words1:- recheck:words2:- retry:words3:-"
+  },
+  {
+    "cards": 1,
+    "choices": "update-base send-to-developer continue abandon",
+    "answers": "send-to-developer:words1:note1 update-base:own:- continue:words2:-"
+  }
+]

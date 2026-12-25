@@ -6,24 +6,30 @@ import {
   readGroupPlanRun,
   removeGroupPlanLeg,
   replanGroupPlanLeg,
+  restoreGroupPlanLeg,
   runApprovedGroupPlanLegs,
   sendGroupPlanDecision,
 } from '../api/groupPlanApi'
+import { stopMovedOn } from '../api/stopMovedOn'
 import { saveStoryPlanAnswer } from '../api/storyPlanApi'
 import { withGroupPlanAnswer } from '../utils/groupPlanGate'
 import {
+  groupPlanLegsKnown,
   withGroupPlanApprovedRun,
   withGroupPlanLegRejected,
   withGroupPlanLegRemoved,
   withGroupPlanLegReplanned,
+  withGroupPlanLegRestored,
 } from '../utils/groupPlanHold'
 import { groupPlanPublishingChoices, groupPlanPublishingWith } from '../utils/groupPlanOrder'
 import type { GroupPlanPublishingField } from '../utils/groupPlanOrderTypes'
 import { GROUP_PLAN_COPY } from '../utils/groupPlanGateConstants'
 import { STORY_PLAN_GATE_COPY } from '../utils/storyPlanGateConstants'
+import type { GroupStops } from '../utils/stopKeyTypes'
 import type {
   GroupPlanActing,
   GroupPlanAction,
+  GroupPlanLegsKnown,
   GroupPlanState,
   GroupPlanView,
 } from '../utils/groupPlanGateTypes'
@@ -38,6 +44,7 @@ const EMPTY: GroupPlanState = { view: undefined, loaded: false, error: null }
  */
 export class GroupPlanStore {
   private _state: GroupPlanState = EMPTY
+  private _known: GroupPlanLegsKnown = new Map()
   private _reading: Promise<void> | undefined
   private _sending: { key: string; sending: Promise<boolean> } | undefined
   private readonly _listeners = new Set<() => void>()
@@ -88,24 +95,42 @@ export class GroupPlanStore {
     return sending
   }
 
-  /** The group-wide answer for every story still at its gate. */
-  decide = (choice: 'approve' | 'request-changes', note?: string): Promise<boolean> =>
+  /** Says why nothing changed; where the plan moved on since, shows it as it is now. */
+  private async _refused(err: unknown, fallback: string): Promise<false> {
+    const error = extractErrorMessage(err, fallback)
+    this._set({ error })
+    if (!stopMovedOn(err)) return false
+    await this._reading
+    await this.refresh()
+    this._set({ error })
+    return false
+  }
+
+  /** The group-wide answer for every story at the gate the person saw it at (`stops`). */
+  decide = (
+    choice: 'approve' | 'request-changes',
+    note: string | undefined,
+    stops: GroupStops,
+  ): Promise<boolean> =>
     this._once(choice, () => {
       this._set({ deciding: choice, error: null })
       const publishing =
         choice === 'approve'
           ? groupPlanPublishingChoices(this._state.view?.newProjects, this._state.chosen ?? {})
           : []
-      return sendGroupPlanDecision(this._groupRunId, choice, note, this._client(), publishing)
+      return sendGroupPlanDecision(this._groupRunId, {
+        choice,
+        note,
+        decidedVia: this._client(),
+        newProjects: publishing,
+        stops,
+      })
         .then(
           (view) => {
             this._set({ view })
             return true
           },
-          () => {
-            this._set({ error: GROUP_PLAN_COPY.decideFailed })
-            return false
-          },
+          (err: unknown) => this._refused(err, GROUP_PLAN_COPY.decideFailed),
         )
         .finally(() => this._set({ deciding: undefined }))
     })
@@ -118,30 +143,35 @@ export class GroupPlanStore {
     return this._once(`${acting.action}:${acting.legId ?? ''}`, async () => {
       const before = this._state.view
       if (!before) return false
+      this._known = groupPlanLegsKnown(before, this._known)
       this._set({ view: show(before), acting, error: null })
       try {
         this._set({ view: await send(), acting: undefined })
         return true
       } catch (err) {
-        this._set({
-          view: before,
-          acting: undefined,
-          error: extractErrorMessage(err, GROUP_PLAN_COPY.actionFailed),
-        })
-        return false
+        this._set({ view: before, acting: undefined })
+        return this._refused(err, GROUP_PLAN_COPY.actionFailed)
       }
     })
   }
 
   /** Reject one story's plan: the group goes on hold, the other stories keep their gates. */
-  reject = (legId: string, note?: string): Promise<boolean> =>
+  reject = (legId: string, note: string | undefined, stops: GroupStops): Promise<boolean> =>
     this._act(
       { action: 'reject', legId },
       (view) => withGroupPlanLegRejected(view, legId),
-      () => sendGroupPlanDecision(this._groupRunId, 'reject', note, this._client(), [], legId),
+      () =>
+        sendGroupPlanDecision(this._groupRunId, {
+          choice: 'reject',
+          note,
+          decidedVia: this._client(),
+          newProjects: [],
+          stops,
+          legId,
+        }),
     )
 
-  /** Plan a rejected story again. */
+  /** Plan a story again: one rejected, or one whose followed run is over. */
   replan = (legId: string): Promise<boolean> =>
     this._act(
       { action: 'replan', legId },
@@ -157,6 +187,14 @@ export class GroupPlanStore {
       () => removeGroupPlanLeg(this._groupRunId, legId, this._client()),
     )
 
+  /** Bring a removed story back, with every story that left because it needs it. */
+  restore = (legId: string): Promise<boolean> =>
+    this._act(
+      { action: 'restore', legId },
+      (view) => withGroupPlanLegRestored(view, legId, this._known),
+      () => restoreGroupPlanLeg(this._groupRunId, legId, this._client()),
+    )
+
   /** Start the group on hold now with only its approved stories. */
   runApproved = (): Promise<boolean> =>
     this._act(
@@ -166,10 +204,15 @@ export class GroupPlanStore {
     )
 
   /** One action from the gate: on a story, named, or Run approved legs on the group. */
-  act = (action: GroupPlanAction, legId?: string): Promise<boolean> => {
+  act = (
+    action: GroupPlanAction,
+    legId: string | undefined,
+    stops: GroupStops,
+  ): Promise<boolean> => {
     if (action === 'run-approved') return this.runApproved()
     if (!legId) return Promise.resolve(false)
-    if (action === 'reject') return this.reject(legId)
+    if (action === 'reject') return this.reject(legId, undefined, stops)
+    if (action === 'restore') return this.restore(legId)
     return action === 'replan' ? this.replan(legId) : this.remove(legId)
   }
 

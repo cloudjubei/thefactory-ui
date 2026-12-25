@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   processParkAnswersView,
   processSignOffBaseBesideAnswers,
@@ -21,9 +20,8 @@ const noop = () => {}
 
 function SignOffActions({ which }: { which: SignOffActionsStateId }) {
   const { source, choices, manager } = SIGN_OFF_ACTIONS_STATES[which]
-  const [selected, setSelected] = useState<string | undefined>()
   const holds = signOffActionsHolds(source)
-  const answers = processParkAnswersView(choices, manager, selected, holds)
+  const answers = processParkAnswersView(choices, manager, holds)
   const rows = processSignOffBaseBesideAnswers(signOffActionsBaseRows(source), choices, holds)
   return (
     <div className="flex max-w-[860px] flex-col pb-4">
@@ -37,7 +35,6 @@ function SignOffActions({ which }: { which: SignOffActionsStateId }) {
         {manager ? <ManagerLine view={manager} /> : null}
         <ParkAnswers
           view={answers}
-          onSelect={setSelected}
           onSend={noop}
           {...(parkOwnAnswerChoice(choices) ? { onOwnAnswer: noop } : {})}
         />
@@ -78,13 +75,13 @@ export const SIGN_OFF_ACTIONS_SCENES: Scene[] = [
         id: 'conflicts-no-bring-in',
         title: 'Conflicts with dev, no answer brings it in',
         description:
-          'No answer offers bringing dev in, so the box keeps its own Bring in dev. Approve is held with its reason, which replaces the box’s warning; Request changes leads.',
+          'No answer offers bringing dev in, so the box keeps its own Bring in dev. Approve is held with its reason, which replaces the box’s warning; Request changes is the main button.',
         render: () => <SignOffActions which="conflicts-no-bring-in" />,
       },
       {
         id: 'dev-brought-in',
         title: 'Dev brought in',
-        description: 'The box reads Up to date and Approve is back in front.',
+        description: 'The box reads Up to date and Approve is first again.',
         render: () => <SignOffActions which="dev-brought-in" />,
       },
     ],

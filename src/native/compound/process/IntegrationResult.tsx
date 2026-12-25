@@ -13,6 +13,7 @@ import {
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
   type ProcessRun,
+  useStopDraftSent,
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -57,6 +58,7 @@ export default function IntegrationResult({
   const { theme, status } = useNativeTheme()
   const [choosing, setChoosing] = useState<{ mode?: ProcessIntegrationMode } | null>(null)
   const [sending, setSending] = useState(false)
+  const markSent = useStopDraftSent()
   const alreadyLanded = useProcessRunAlreadyLanded(run)
   const offer = alreadyLanded.offer
   const bringIn = useProcessRunBringInPushed(run)
@@ -69,6 +71,7 @@ export default function IntegrationResult({
   const pullRequestOffered = !workBranch.shadow && (!modes || modes.includes('pull-request'))
 
   const settle = (attempt: Promise<boolean>) => {
+    markSent(attempt)
     setSending(true)
     attempt
       .then((ok) => {

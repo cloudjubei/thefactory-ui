@@ -1,4 +1,12 @@
-import type { ProcessManagerHold, ProcessRun } from 'thefactory-tools/types'
+import { RUNNING_SERVER_TEXT } from 'thefactory-tools/constants'
+import type {
+  AwaitedWorkObservation,
+  ProcessManagerHold,
+  ProcessManagerStoryWait,
+  ProcessRun,
+  RunningServerStep,
+} from 'thefactory-tools/types'
+import { processManagerStoryHoldState, runningServerStepsWords } from 'thefactory-tools/utils'
 import {
   processManagerBudgetView,
   processRunManagerView,
@@ -7,7 +15,15 @@ import {
 } from 'thefactory-ui/headless'
 
 /** What the run's manager waits on in the scene. */
-export type ManagerWaitCase = 'load' | 'sandbox' | 'check-line' | 'branch'
+export type ManagerWaitCase =
+  | 'load'
+  | 'sandbox'
+  | 'check-line'
+  | 'branch'
+  | 'story'
+  | 'story-not-merged'
+  | 'story-not-started'
+  | 'story-not-running'
 
 /** How the scene's wait was last read. */
 export type ManagerWaitReading = 'read' | 'unread'
@@ -28,6 +44,48 @@ const AGES: Readonly<Record<ManagerWaitAge, number>> = {
 type CaseFixture = Pick<ProcessManagerHold, 'dependsOn' | 'resume' | 'why'> & {
   seen: string
   unreadSeen: string
+  /** The stopped run, when it is not one stopped on its checks. */
+  run?: Pick<ProcessRun, 'projectId' | 'title'> & { step: string; stopped: string }
+}
+
+const PREREQUISITE: ProcessManagerStoryWait = {
+  projectId: 'thefactory-backend',
+  storyId: '5b1e0c9d-2a77-4c1e-9f00-000000000001',
+  title: 'Serve the two current documents',
+}
+
+const PREREQUISITE_COMMIT = {
+  sha: '1b4d576aa0000000000000000000000000000000',
+  onUpstreamBase: true,
+}
+
+const SERVER_ROOT = '/work/thefactory-backend'
+
+const STEPS_TO_RUN: RunningServerStep[] = [
+  {
+    kind: 'bring-in',
+    words: RUNNING_SERVER_TEXT.bringIn('main', 'dev', SERVER_ROOT, SERVER_ROOT, 'main'),
+  },
+  { kind: 'build', words: RUNNING_SERVER_TEXT.build('npm run build', SERVER_ROOT) },
+  { kind: 'restart', words: RUNNING_SERVER_TEXT.restart('npm start', SERVER_ROOT) },
+]
+
+/** A run stopped on a missing prerequisite, held until its story is delivered: as the tools read where the story stands. */
+function heldOnStory(observed: AwaitedWorkObservation): CaseFixture {
+  const hold = processManagerStoryHoldState([{ wait: PREREQUISITE, observed }])
+  return {
+    dependsOn: { kind: 'story', stories: [PREREQUISITE] },
+    resume: 'resolved',
+    why: 'The page reads both documents from the server, which does not serve them yet.',
+    seen: 'seen' in hold ? hold.seen : '',
+    unreadSeen: 'Story not read',
+    run: {
+      projectId: 'thefactory-knowledge',
+      title: 'Show the current documents',
+      step: 'Developer',
+      stopped: 'The developer needs a route the server does not have.',
+    },
+  }
 }
 
 const CASES: Readonly<Record<ManagerWaitCase, CaseFixture>> = {
@@ -65,6 +123,17 @@ const CASES: Readonly<Record<ManagerWaitCase, CaseFixture>> = {
     seen: 'Not on dev yet',
     unreadSeen: 'Could not read factory/fix-red-base',
   },
+  story: heldOnStory({ story: { status: 'in_progress', features: [] } }),
+  'story-not-merged': heldOnStory({
+    story: { status: 'done', features: [] },
+    commit: { ...PREREQUISITE_COMMIT, onUpstreamBase: false },
+  }),
+  'story-not-started': heldOnStory({ story: { status: 'pending', features: [] } }),
+  'story-not-running': heldOnStory({
+    story: { status: 'done', features: [] },
+    commit: PREREQUISITE_COMMIT,
+    running: { running: false, detail: runningServerStepsWords(STEPS_TO_RUN) },
+  }),
 }
 
 /** Every case, as the scene's states and controls list them. */
@@ -89,6 +158,26 @@ export const MANAGER_WAIT_CASES: readonly { id: ManagerWaitCase; label: string; 
     label: 'Branch merged',
     note: 'It waits until the fix branch, as its tip was, is merged into dev, then brings dev in.',
   },
+  {
+    id: 'story',
+    label: 'Prerequisite story',
+    note: 'A feature run stopped on a missing prerequisite: it waits until that story is delivered, then tells the agent it is resolved.',
+  },
+  {
+    id: 'story-not-merged',
+    label: 'Prerequisite done, not merged',
+    note: 'The story is done and its work is not merged yet: still waiting.',
+  },
+  {
+    id: 'story-not-started',
+    label: 'Prerequisite not started',
+    note: 'Nobody works on the story yet: still waiting.',
+  },
+  {
+    id: 'story-not-running',
+    label: 'Prerequisite not running here',
+    note: 'The story is merged, and this server still runs older code: it waits until the server runs it, and says the steps in order.',
+  },
 ]
 
 export const managerWaitCase = (value: string | null | undefined): ManagerWaitCase =>
@@ -100,12 +189,13 @@ export const managerWaitReading = (value: string | null | undefined): ManagerWai
 export const managerWaitAge = (value: string | null | undefined): ManagerWaitAge =>
   value === 'minutes' || value === 'two-days' ? value : 'hours'
 
-/** A run stopped on its checks, its manager holding the stop on a condition — fake data only. */
+/** A stopped run, its manager holding the stop until something is done — fake data only. */
 export function managerWaitRun(
   which: ManagerWaitCase,
   reading: ManagerWaitReading = 'read',
 ): ProcessRun {
   const fixture = CASES[which]
+  const projectId = fixture.run?.projectId ?? 'thefactory-backend'
   const hold: ProcessManagerHold = {
     runId: 'run-wait',
     parkedAt: PARKED_AT,
@@ -120,16 +210,18 @@ export function managerWaitRun(
   }
   return {
     id: 'run-wait',
-    projectId: 'thefactory-backend',
-    scope: { kind: 'project', projectId: 'thefactory-backend' },
-    title: 'Stop causes in the briefing',
+    projectId,
+    scope: { kind: 'project', projectId },
+    title: fixture.run?.title ?? 'Stop causes in the briefing',
     status: 'parked',
     plan: {
       definitionId: 'story-default',
       definitionScope: 'global',
       definitionVersion: 1,
       name: 'Story',
-      steps: [{ id: 'checks', name: 'Checks', kind: 'check' }],
+      steps: fixture.run
+        ? [{ id: 'develop', name: fixture.run.step, kind: 'agent' }]
+        : [{ id: 'checks', name: 'Checks', kind: 'check' }],
       loops: [],
       frozenAt: 0,
     },
@@ -142,12 +234,19 @@ export function managerWaitRun(
     },
     loopCounts: {},
     ledger: [],
-    park: {
-      reason: 'step-unchecked',
-      stepId: 'checks',
-      message: 'Checks did not pass.',
-      parkedAt: PARKED_AT,
-    },
+    park: fixture.run
+      ? {
+          reason: 'step-waiting',
+          stepId: 'develop',
+          message: fixture.run.stopped,
+          parkedAt: PARKED_AT,
+        }
+      : {
+          reason: 'step-unchecked',
+          stepId: 'checks',
+          message: 'Checks did not pass.',
+          parkedAt: PARKED_AT,
+        },
     manager: { hold },
     startedAt: 0,
     updatedAt: NOW,

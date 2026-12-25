@@ -9,30 +9,41 @@ import type {
 
 import {
   PARK_ANSWER_CONFIRM,
+  PARK_ANSWERS_COPY,
   PARK_ANSWER_NOTE_LABEL,
   PARK_ANSWER_NOTE_LABELS,
   PARK_MINOR_CHOICES,
   PARK_OWN_ANSWER_CHOICES,
 } from './processParkAnswersConstants'
-import type { ParkAnswerHolds, ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
+import type { ParkNoteReach } from './processAnswerNoteTypes'
+import type {
+  ParkAnswerHolds,
+  ParkAnswerKept,
+  ParkAnswerOpenedAt,
+  ParkAnswerView,
+  ParkAnswersView,
+} from './processParkAnswersTypes'
 import { processRetryPickStart } from './processTurnLimitView'
 import type { ProcessRetryPick } from './processTurnLimitViewTypes'
 
 /**
- * A stop's answers for the "Needs you" card. The manager's answers come first,
- * in its order, each with the words it sends; every choice the stop offers that
- * the manager did not answer with — a way on told apart by its id — follows as
- * plain, carrying on unchecked last of them, so no choice is ever lost — and
- * the plain accept stays beside a manager's accept in its own words,
- * and with no manager answers the card offers the plain choices. The tags
+ * A stop's answers for the "Needs you" card, each its own button. The
+ * manager's come first, in its order, each with the words it sends and, when
+ * it is named otherwise, what the stop itself calls it (`stopLabel`); two that
+ * send the same thing are one, the first. An answer with no note stands for
+ * its choice; every other choice the stop offers — a way on told apart by its
+ * id, and one the manager answered only with a note — follows as plain, carrying on unchecked last of them, so no choice is ever lost, and
+ * with no manager answers the card offers the plain choices. One with no note
+ * named the same as one that carries a note says so (`withoutNote`). The tags
  * are read off the stop's pick ({@link processManagerStopPick}): the
- * manager's pick on its answer wherever it sits, held included, or in its own
- * words (`managerPick`) when no answer carries it; Overseer's own first answer
- * as a suggestion when the manager picked none. The one in front is the one
- * the person picked (`selectedKey`), else the manager's pick, else the
- * suggestion, else the stop's primary choice, else the first. The endings are
- * links unless picked. An answer `holds` names is held, with its reason, and
- * never goes in front: the next one does. Pure.
+ * manager's pick on its answer, held included, or in its own words
+ * (`managerPick`) when no answer carries it; Overseer's own first answer as a
+ * suggestion when the manager picked none. The one that `leads` is the pick,
+ * else the suggestion, else the stop's primary choice, else the first — never
+ * one an answer `holds` names, which shows held, with its reason. The pick is
+ * listed first, held or not, then the one that leads; the endings are quiet
+ * links apart (`minor`). `noteReach` says which answers offer a note beside
+ * them ({@link processAnswerNoteReach}). Pure.
  */
 export function processParkAnswersView(
   choices: readonly ProcessParkChoice[],
@@ -40,12 +51,11 @@ export function processParkAnswersView(
     answers?: readonly ProcessManagerAnswer[]
     recommendedChoice?: ProcessParkAction
     recommendation?: string
-    hostAnswers?: true
   },
-  selectedKey?: string,
   holds: ParkAnswerHolds = {},
+  noteReach: (offer: ProcessParkChoice) => ParkNoteReach | undefined = () => undefined,
 ): ParkAnswersView {
-  const written = processManagerOfferedAnswers(manager?.answers, choices)
+  const written = eachSentOnce(processManagerOfferedAnswers(manager?.answers, choices))
   const stopPick = manager
     ? processManagerStopPick(
         {
@@ -61,38 +71,43 @@ export function processParkAnswersView(
   const suggestedKey = stopPick.suggested ? pickedKey(stopPick.suggested) : undefined
   const fromManager: ParkAnswerView[] = written.flatMap((answer, i) => {
     const offer = choices.find((c) => choiceKey(c) === writtenKey(answer))
-    return offer ? [answerView(offer, `${answer.choice}:${i}`, false, answer)] : []
+    return offer
+      ? [answerView(offer, `${answer.choice}:${i}`, false, noteReach(offer), answer)]
+      : []
   })
-  const answered = new Set(written.map(writtenKey))
-  const reworded = written.some(
-    (a) => a.choice === 'continue' && a.label !== undefined && a.label !== acceptOf(choices)?.label,
-  )
-  const unanswered = choices.filter(
-    (c) => !answered.has(choiceKey(c)) || (c.choice === 'continue' && reworded),
-  )
+  const stoodFor = new Set(written.filter((answer) => !answer.note).map(writtenKey))
+  const unanswered = choices.filter((c) => !stoodFor.has(choiceKey(c)))
   const plain = [
     ...unanswered.filter((c) => c.choice !== 'continue'),
     ...unanswered.filter((c) => c.choice === 'continue'),
-  ].map((c) => answerView(c, choiceKey(c), false))
-  const listed = [...fromManager, ...plain]
+  ].map((c) => answerView(c, choiceKey(c), false, noteReach(c)))
+  const named = (a: ParkAnswerView) => JSON.stringify([answerKey(a), a.label])
+  const namedWithNote = new Set(fromManager.filter((a) => a.note).map(named))
+  const listed = [...fromManager, ...plain].map((a) =>
+    !a.note && namedWithNote.has(named(a))
+      ? { ...a, withoutNote: PARK_ANSWERS_COPY.withoutNote }
+      : a,
+  )
   const pickAt = pickKey ? listed.findIndex((a) => answerKey(a) === pickKey) : -1
   const suggestedAt = suggestedKey ? listed.findIndex((a) => answerKey(a) === suggestedKey) : -1
   const all = listed
     .map((a, i) => (i === pickAt ? { ...a, pick: true } : i === suggestedAt ? suggestedOf(a) : a))
     .map((a) => heldOf(a, holds))
-  const open = all.filter((a) => !a.held)
-  const lead =
-    open.find((a) => a.key === selectedKey) ??
+  const buttons = all.filter((a) => !parkAnswerIsMinor(a.offer))
+  const open = buttons.filter((a) => !a.held)
+  const leading =
     open.find((a) => a.pick) ??
     open.find((a) => a.suggested) ??
     open.find((a) => fromManager.length === 0 && a.offer.primary === true) ??
-    open.find((a) => !parkAnswerIsMinor(a.offer)) ??
     open[0]
-  const rest = all.filter((a) => a !== lead)
+  const first = buttons.filter((a) => a.pick || a === leading)
   return {
-    lead,
-    others: rest.filter((a) => !parkAnswerIsMinor(a.offer)),
-    minor: rest.filter((a) => parkAnswerIsMinor(a.offer)),
+    answers: [
+      ...first.filter((a) => a.pick),
+      ...first.filter((a) => !a.pick),
+      ...buttons.filter((a) => !first.includes(a)),
+    ].map((a) => (a === leading ? { ...a, leads: true as const } : a)),
+    minor: all.filter((a) => parkAnswerIsMinor(a.offer)),
     fromManager: fromManager.length > 0,
     ...(managerPick && 'text' in managerPick && managerPick.text
       ? { managerPick: managerPick.text }
@@ -112,10 +127,9 @@ function answerKey(answer: ParkAnswerView): string {
   return choiceKey(answer.offer)
 }
 
-/** Each reason a held answer of the card is held for, once, in the card's order. Pure. */
+/** Each reason a held quiet link of the card is held for, once, in the card's order; a button shows its own. Pure. */
 export function parkAnswersHeldReasons(view: ParkAnswersView): string[] {
-  const answers = [view.lead, ...view.others, ...view.minor]
-  return [...new Set(answers.flatMap((a) => (a?.heldReason ? [a.heldReason] : [])))]
+  return [...new Set(view.minor.flatMap((a) => (a.heldReason ? [a.heldReason] : [])))]
 }
 
 function heldOf(answer: ParkAnswerView, holds: ParkAnswerHolds): ParkAnswerView {
@@ -129,17 +143,12 @@ export function parkAnswerIsMinor(offer: Pick<ProcessParkChoice, 'choice'>): boo
 }
 
 /**
- * The choice an answer in the person's own words goes with at a stop: the one
- * they picked (`picked`), when the stop offers it and it is no ending; else the
+ * The choice an answer in the person's own words goes with at a stop: the
  * first the stop offers that takes words — none when none does. Pure.
  */
 export function parkOwnAnswerChoice(
   choices: readonly Pick<ProcessParkChoice, 'choice'>[],
-  picked?: ProcessParkChoice['choice'],
 ): ProcessParkChoice['choice'] | undefined {
-  if (picked && !PARK_MINOR_CHOICES.has(picked) && choices.some((c) => c.choice === picked)) {
-    return picked
-  }
   return PARK_OWN_ANSWER_CHOICES.find((c) => choices.some((offer) => offer.choice === c))
 }
 
@@ -152,8 +161,10 @@ function writtenKey(answer: ProcessManagerAnswer): string {
   return offerKey(answer.choice, answer.recovery)
 }
 
-function acceptOf(choices: readonly ProcessParkChoice[]): ProcessParkChoice | undefined {
-  return choices.find((c) => c.choice === 'continue')
+/** The manager's answers without any that sends what an earlier one sends, whatever its label. */
+function eachSentOnce(answers: readonly ProcessManagerAnswer[]): ProcessManagerAnswer[] {
+  const sent = answers.map((a) => JSON.stringify([writtenKey(a), a.note, a.turnLimit]))
+  return answers.filter((_, i) => sent.indexOf(sent[i]!) === i)
 }
 
 function choiceKey(offer: ProcessParkChoice): string {
@@ -174,6 +185,7 @@ function answerView(
   offer: ProcessParkChoice,
   key: string,
   pick: boolean,
+  reach: ParkNoteReach | undefined,
   written?: ProcessManagerAnswer,
 ): ParkAnswerView {
   const confirm = PARK_ANSWER_CONFIRM[offer.choice]
@@ -181,6 +193,7 @@ function answerView(
     key,
     choice: offer.choice,
     label: written?.label ?? offer.label,
+    ...(written?.label && written.label !== offer.label ? { stopLabel: offer.label } : {}),
     does: raisedTo(offer, written) ?? offer.detail,
     pick,
     offer,
@@ -195,8 +208,16 @@ function answerView(
     ...(!written?.note && parkAnswerTakesOptionalNote(offer)
       ? { optionalNote: PARK_ANSWER_NOTE_LABEL }
       : {}),
+    ...(!written?.note && reach ? { addsNote: reach } : {}),
     ...(confirm ? { confirm } : {}),
   }
+}
+
+/** The muted lines under an answer's name: what the stop calls it, and that it goes without the note its twin carries. Pure. */
+export function parkAnswerSubs(
+  answer: Pick<ParkAnswerView, 'stopLabel' | 'withoutNote'>,
+): string[] {
+  return [answer.stopLabel, answer.withoutNote].filter((sub) => sub !== undefined)
 }
 
 /**
@@ -221,4 +242,45 @@ export function parkAnswerRetryPickStart(
 ): ProcessRetryPick {
   const start = processRetryPickStart(retryChoice)
   return answer?.turnLimit ? { ...start, turnLimit: answer.turnLimit } : start
+}
+
+/**
+ * How an answer opens again once the question after it was cancelled: on the
+ * words it carries where they went as they are, else on the person's own.
+ * Nothing where it had none to give, or is no longer offered. Pure.
+ */
+export function parkAnswerReopened(
+  view: Pick<ParkAnswersView, 'answers'>,
+  kept: ParkAnswerKept | undefined,
+): ParkAnswerOpenedAt | undefined {
+  const answer = view.answers.find((one) => one.key === kept?.key)
+  if (!kept || !answer) return undefined
+  const draft = kept.note ?? ''
+  const on = answerKey(answer)
+  if (answer.note === undefined)
+    return draft ? { key: answer.key, as: 'add', draft, on } : undefined
+  return { key: answer.key, as: draft === answer.note ? 'words' : 'edit', draft, on }
+}
+
+/**
+ * Where an open answer is now that the stop's answers may have been laid out
+ * anew: the row it was opened on, else the first on the same choice — with the
+ * person's words, edited where that row carries words of its own. Pure.
+ */
+export function parkAnswerOpenedOn(
+  view: Pick<ParkAnswersView, 'answers'>,
+  opened: ParkAnswerOpenedAt | undefined,
+): ParkAnswerOpenedAt | undefined {
+  if (!opened) return undefined
+  const there = view.answers.find((one) => one.key === opened.key)
+  if (there && (opened.on === undefined || answerKey(there) === opened.on)) return opened
+  const moved = view.answers.find((one) => answerKey(one) === opened.on)
+  if (!moved || opened.as === 'words') return undefined
+  if (moved.note !== undefined) return { ...opened, key: moved.key, as: 'edit' }
+  return moved.optionalNote ? { ...opened, key: moved.key, as: 'add' } : undefined
+}
+
+/** The offered choice an answer is on, the same whoever worded it. Pure. */
+export function parkAnswerChoiceKey(answer: ParkAnswerView): string {
+  return answerKey(answer)
 }

@@ -1,7 +1,11 @@
 import { Text, View } from 'react-native'
 
-import { PROCESS_MANAGER_WAITS_COPY, type ProcessManagerWaitRowView } from '../../../headless'
-import { nativeRadii, nativeSpace } from '../../../tokens/native'
+import {
+  knowledgeTextParts,
+  PROCESS_MANAGER_WAITS_COPY,
+  type ProcessManagerWaitRowView,
+} from '../../../headless'
+import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 
 export type RunManagerWaitsProps = {
@@ -12,7 +16,7 @@ export type RunManagerWaitsProps = {
  * Native peer of
  * [web's `RunManagerWaits`](../../../web/compound/process/RunManagerWaits.tsx).
  * The waits the run's manager keeps on it: what each waits for, its newest
- * reading — muted, with "still waiting", while it cannot be read —, how long
+ * reading, its commands as code — muted, with "still waiting", while it cannot be read —, how long
  * it has waited, why, and how the run goes on once it ends. A wait has no
  * time limit.
  */
@@ -57,7 +61,7 @@ export default function RunManagerWaits({ waits }: RunManagerWaitsProps) {
                 width: 8,
                 height: 8,
                 borderRadius: 4,
-                backgroundColor: wait.unread ? theme.text.muted : status.on_hold.fg,
+                backgroundColor: wait.unread ? theme.text.muted : status.on_hold.softFg,
               }}
             />
             <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
@@ -71,7 +75,22 @@ export default function RunManagerWaits({ waits }: RunManagerWaitsProps) {
                   color: wait.unread ? theme.text.muted : theme.text.secondary,
                 }}
               >
-                {wait.reading}
+                {knowledgeTextParts(wait.reading).map((part, i) =>
+                  part.code ? (
+                    <Text
+                      key={i}
+                      style={{
+                        fontFamily: nativeFontFamilies.mono,
+                        fontSize: 11.5,
+                        backgroundColor: theme.surface.muted,
+                      }}
+                    >
+                      {part.text}
+                    </Text>
+                  ) : (
+                    <Text key={i}>{part.text}</Text>
+                  ),
+                )}
               </Text>
             ) : null}
           </View>

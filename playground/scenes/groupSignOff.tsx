@@ -1454,6 +1454,13 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () => withFiles(signOffBoard({ requesting: true })),
       },
       {
+        id: 'request-changes-sent',
+        title: 'Request changes, on its way',
+        description:
+          'Sent: the card says “Sending it back…”, its button spins and nothing more can be sent. The note stays until the host answers.',
+        render: () => withFiles(signOffBoard({ requesting: true, acting: 'request-changes' })),
+      },
+      {
         id: 'unsaved-edit',
         title: 'An edit not saved',
         description: 'The decision waits for it, as a pull request opens from what is saved.',
@@ -1660,7 +1667,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'base-conflict-approve',
         title: 'A repo conflicts with its base, before any pull request',
         description:
-          'Without Complete, Approve is held: shown disabled under Or with why, and Request changes goes in front. The row keeps Bring in main, and the held reason stands in for its approve warning.',
+          'Without Complete, Approve is held: shown disabled with why, and Request changes is the main button. The row keeps Bring in main, and the held reason stands in for its approve warning.',
         render: () => page(signOffBoard({ view: BASE_CONFLICT_APPROVE })),
       },
       {

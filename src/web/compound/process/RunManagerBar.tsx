@@ -40,7 +40,7 @@ export default function RunManagerBar({ status, headline, onOpenChat, waits }: R
       <span
         aria-hidden
         className="size-2.5 shrink-0 animate-pulse rounded-full"
-        style={{ background: `var(--status-${tone}-fg)` }}
+        style={{ background: `var(--status-${tone}-soft-fg)` }}
       />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         {shown ? (

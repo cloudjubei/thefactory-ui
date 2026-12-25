@@ -28,6 +28,7 @@ import {
 } from '../scenes/fullAutoFixtures'
 import { useBoardWorkQueue } from '../scenes/supervisorQueueFixtures'
 import type { NativeView } from './views'
+import { waitingNoteReach } from '../scenes/waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -96,6 +97,7 @@ function Ask({ which }: { which: AskCase }) {
                 <WaitingCard
                   key={which}
                   view={askWaitingView(which)}
+                  noteReach={waitingNoteReach(askWaitingView(which))}
                   managerLine={undefined}
                   {...(noteFor ? { noteForStart: noteFor } : {})}
                   onChoose={noop}

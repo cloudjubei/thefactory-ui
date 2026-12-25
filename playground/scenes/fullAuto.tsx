@@ -29,6 +29,7 @@ import {
   type RunChatFullAutoCase,
 } from './fullAutoFixtures'
 import { useBoardWorkQueue } from './supervisorQueueFixtures'
+import { waitingNoteReach } from './waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -90,6 +91,7 @@ function Ask({ which }: { which: AskCase }): ReactNode {
                   <WaitingCard
                     key={which}
                     view={askWaitingView(which)}
+                    noteReach={waitingNoteReach(askWaitingView(which))}
                     managerLine={undefined}
                     {...(noteFor ? { noteForStart: noteFor } : {})}
                     onChoose={noop}

@@ -1,10 +1,16 @@
 import type { ProcessParkAction, ProcessParkChoice, ProcessTurnLimit } from 'thefactory-tools/types'
 
+import type { ParkNoteReach } from './processAnswerNoteTypes'
+
 /** One answer a stop offers the person: one of its choices, and what it sends when the manager wrote it. */
 export interface ParkAnswerView {
   key: string
   choice: ProcessParkAction
   label: string
+  /** What the stop itself calls it, when the manager named it in its own words. */
+  stopLabel?: string
+  /** Beside an answer of the same name that carries a note: says this one goes without it. */
+  withoutNote?: string
   /** What happens, in a line. */
   does: string
   /** Why, or why not, in the manager's words. */
@@ -13,7 +19,9 @@ export interface ParkAnswerView {
   note?: string
   /** Whom the words go to — the caption above them. */
   noteLabel?: string
-  /** The answer can go with a note the person adds: the caption of its field. */
+  /** It goes at once, with a note composer a press away beside it: where that note goes. */
+  addsNote?: ParkNoteReach
+  /** The answer can go with a note the person adds in its place: the caption of its field. */
   optionalNote?: string
   /** A manager's raise of the turn limit: the limit it sends. */
   turnLimit?: ProcessTurnLimit
@@ -25,7 +33,9 @@ export interface ParkAnswerView {
   confirm?: { text: string; label: string }
   /** The stop's own offer behind it — a retry's offer, a proof change's plan. */
   offer: ProcessParkChoice
-  /** Shown but not sendable for now; never the one in front. */
+  /** The one the card puts forward, as its main button. */
+  leads?: true
+  /** Shown but not sendable for now; never the one that leads. */
   held?: true
   /** Why it is held and when it comes back, in a line. */
   heldReason?: string
@@ -35,15 +45,29 @@ export interface ParkAnswerView {
 export type ParkAnswerHolds = Partial<Record<ProcessParkAction, string>>
 
 /**
- * A stop's answers as the "Needs you" card lays them out: the one in front,
- * the other answers one click away, and the quiet ones (accept, stop, reject)
- * as links. `fromManager` when the manager wrote them.
+ * A stop's answers as the "Needs you" card lays them out: a button each, the
+ * manager's pick first and one that `leads`; and the endings (stop, reject,
+ * close unmerged) as quiet links. `fromManager` when the manager wrote them.
  */
 export interface ParkAnswersView {
-  lead: ParkAnswerView | undefined
-  others: ParkAnswerView[]
+  answers: ParkAnswerView[]
   minor: ParkAnswerView[]
   fromManager: boolean
   /** The manager's pick in its own words, when no answer carries it: one line above the answers. */
   managerPick?: string
 }
+
+/** What an opened answer shows in place: the words it carries, those words being edited, or a note being added. */
+export type ParkAnswerOpened = 'words' | 'edit' | 'add'
+
+/** The answer that is open in place, and the words in its field. */
+export type ParkAnswerOpenedAt = {
+  key: string
+  as: ParkAnswerOpened
+  draft: string
+  /** The offered choice it is on, to find it by once the manager's answers change its key. */
+  on?: string
+}
+
+/** An answer sent on to its next question, by its key, and the words it went with. */
+export type ParkAnswerKept = { key: string; note?: string }

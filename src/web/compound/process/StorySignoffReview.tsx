@@ -92,6 +92,7 @@ import {
   type ProcessDroppedChangeGroup,
   type ParkAnswerHolds,
   type ParkAnswerView,
+  type ProcessAnswerInFlight,
   type ProcessManagerEscalationView,
   type ProcessParkChoice,
   type ProcessResumeChoice,
@@ -113,6 +114,8 @@ import {
   signoffFeatureScope,
   runOpenDecision,
   type StopFindingView,
+  useSignOffDecision,
+  type StopRef,
 } from '../../../headless'
 import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
 import type { ProjectChecksListing } from '../../../headless/api'
@@ -195,7 +198,12 @@ export type StorySignoffReviewProps = {
     note?: string,
     integration?: ProcessIntegrationDecision,
     requestedProof?: readonly ProofKind[],
+    parkedAt?: number,
   ) => Promise<boolean>
+  /** The stop being decided: what is open on it — a note, a question, how the work comes in — ends with it. */
+  stop?: StopRef
+  /** The answer on its way for the run, wherever it was sent from: shown in place of the answers. */
+  answering?: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>
   /** Why the last decision was refused, said where it was made. */
   error?: string | null
   /** A group leg that cannot merge yet — no Approve, and why. */
@@ -332,8 +340,6 @@ function SignoffFrame({
   )
 }
 
-type DecisionStep = 'idle' | 'note' | 'integration'
-
 function StorySignoffPanel({
   projectId,
   storyId,
@@ -343,7 +349,9 @@ function StorySignoffPanel({
   workBranch,
   wayless = false,
   integrationModes,
+  answering,
   onChoose,
+  stop,
   error,
   mergeHold,
   onReportText,
@@ -398,13 +406,14 @@ function StorySignoffPanel({
   )
   const navigate = useNavigate()
   const [openPairKey, setOpenPairKey] = useState<string | undefined>()
-  const [step, setStep] = useState<DecisionStep>('idle')
-  const [sending, setSending] = useState<ProcessResumeChoice | undefined>()
-  const busy = sending !== undefined
+  const { step, setStep, approving, setApproving, decide } = useSignOffDecision({
+    stop,
+    manager,
+    onChoose,
+  })
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set())
   const [focusRow, setFocusRow] = useState<string | undefined>()
   const [chipKey, setChipKey] = useState<string | undefined>()
-  const [selected, setSelected] = useState<string | undefined>()
   const rowRefs = useRef(new Map<string, HTMLDivElement>())
   const soleMode = workBranch?.shadow
     ? soleIntegrationMode(workBranch, integrationModes)
@@ -811,21 +820,6 @@ function StorySignoffPanel({
     evidenceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const decide = (
-    choice: ProcessResumeChoice,
-    note?: string,
-    integration?: ProcessIntegrationDecision,
-    requestedProof?: readonly ProofKind[],
-  ) => {
-    if (!onChoose) return
-    setSending(choice)
-    void onChoose(choice, note, integration, requestedProof)
-      .then((ok) => {
-        if (ok) setStep('idle')
-      })
-      .finally(() => setSending(undefined))
-  }
-
   const offered = (choices ?? [])
     .filter(isResumeParkChoice)
     .filter((c) => !(mergeHold && c.choice === 'approve'))
@@ -841,7 +835,7 @@ function StorySignoffPanel({
     )
   const canDecide = offered.length > 0 && onChoose !== undefined
   const headline = signoff.headline?.title ?? signoff.verdict.title
-  const answers = processParkAnswersView(offered, manager, selected, answerHolds)
+  const answers = processParkAnswersView(offered, manager, answerHolds)
   const ticketView = canDecide ? ticketPostView(ticketRead.post) : undefined
   const ticketFailed = canDecide && !ticketView && ticketRead.failed
   const detailsView = signoffDetailsView({
@@ -856,6 +850,7 @@ function StorySignoffPanel({
       if (acceptReport) return decide('approve', note, acceptReport.decision)
       if (alreadyOnBase) return decide('approve', note, alreadyOnBase.decision)
       if (soleMode) return decide('approve', note, { mode: soleMode })
+      setApproving({ key: answer.key, ...(note ? { note } : {}) })
       return setStep('integration')
     }
     if (answer.choice === 'request-changes') {
@@ -1078,15 +1073,17 @@ function StorySignoffPanel({
 
         {manager ? <ManagerLine view={manager} /> : null}
 
-        {sending ? (
-          <AnswerPendingLine line={processAnswerPendingLine({ choice: sending }, {})} />
+        {answering ? (
+          <AnswerPendingLine
+            line={processAnswerPendingLine(answering, workBranch ? { workBranch } : {})}
+          />
         ) : null}
 
-        {canDecide && !sending && step === 'idle' ? (
+        {canDecide && !answering && step === 'idle' ? (
           <ParkAnswers
+            key={stop?.key}
             view={answers}
-            busy={busy}
-            onSelect={setSelected}
+            {...(approving ? { kept: approving } : {})}
             onSend={send}
             onOwnAnswer={() => setStep('note')}
             {...(namedLanding
@@ -1095,7 +1092,7 @@ function StorySignoffPanel({
           />
         ) : null}
 
-        {canDecide && !sending && step === 'note' ? (
+        {canDecide && !answering && step === 'note' ? (
           <ParkNoteComposer
             proofChoices={requestProofChoices(proofUnavailable)}
             proofPreset={proofPreset}
@@ -1106,7 +1103,7 @@ function StorySignoffPanel({
           />
         ) : null}
 
-        {canDecide && !sending && step === 'integration' && workBranch ? (
+        {canDecide && !answering && step === 'integration' && workBranch ? (
           <div className="rounded-lg border border-(--status-review-soft-border) bg-(--status-review-soft-bg) p-3">
             <IntegrationChooser
               runId={storyRunId}
@@ -1120,8 +1117,7 @@ function StorySignoffPanel({
                     },
                   }
                 : {})}
-              busy={busy}
-              onChoose={(decision) => decide('approve', undefined, decision)}
+              onChoose={(decision) => decide('approve', approving?.note, decision)}
               onCancel={() => setStep('idle')}
             />
           </div>

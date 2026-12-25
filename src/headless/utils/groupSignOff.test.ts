@@ -4,6 +4,7 @@ import type { ProcessGroupLeg, ProcessPlan, ProcessRun } from 'thefactory-tools/
 
 import {
   groupSignOffAnswers,
+  groupSignOffPending,
   groupSignOffPhase,
   groupSignOffRepoRowsPlace,
   groupSignOffScreen,
@@ -1703,9 +1704,9 @@ describe('groupSignOffScreen — Complete', () => {
 
     it('leads with the next answer while Approve is held', () => {
       const screen = groupSignOffScreen(data({ repos: [conflicting('be')] }), state(), nameOf)
-      const view = groupSignOffAnswers(screen.choices, undefined, screen.answerHolds)
-      expect(view.lead?.choice).toBe('request-changes')
-      expect(view.others).toEqual([
+      const view = groupSignOffAnswers(screen.choices, screen.answerHolds)
+      expect(view.answers.find((a) => a.leads)?.choice).toBe('request-changes')
+      expect(view.answers.filter((a) => !a.leads)).toEqual([
         expect.objectContaining({
           choice: 'approve',
           held: true,
@@ -1776,23 +1777,40 @@ describe('groupSignOffScreen — Complete', () => {
   })
 })
 
+describe('groupSignOffPending', () => {
+  const answers = () => groupSignOffAnswers(groupSignOffScreen(data(), state(), nameOf).choices)
+
+  it('names the decision on its way, on its own answer', () => {
+    expect(groupSignOffPending(answers(), 'approve')).toEqual({
+      key: 'approve',
+      line: 'Approving…',
+    })
+    expect(groupSignOffPending(answers(), 'reject')).toEqual({ key: 'reject', line: 'Rejecting…' })
+    expect(groupSignOffPending(answers(), 'request-changes')?.line).toBe('Sending it back…')
+  })
+
+  it('reads completing as its Approve', () => {
+    expect(groupSignOffPending(answers(), 'complete')).toMatchObject({ key: 'approve' })
+  })
+
+  it('is nothing for anything else being done, or nothing', () => {
+    expect(groupSignOffPending(answers(), undefined)).toBeUndefined()
+    expect(groupSignOffPending(answers(), 'resolve-base')).toBeUndefined()
+  })
+})
+
 describe('groupSignOffAnswers', () => {
   it('leads with Approve, and Reject asks about every repo first', () => {
     const screen = groupSignOffScreen(data(), state(), nameOf)
     const view = groupSignOffAnswers(screen.choices)
-    expect(view.lead?.choice).toBe('approve')
-    expect(view.others.map((a) => a.choice)).toEqual(['request-changes'])
+    expect(view.answers.map((a) => [a.choice, a.leads ?? false])).toEqual([
+      ['approve', true],
+      ['request-changes', false],
+    ])
     expect(view.minor[0]).toMatchObject({
       choice: 'reject',
       confirm: { text: expect.stringContaining('every repo') },
     })
-  })
-
-  it('puts the answer picked in front', () => {
-    const screen = groupSignOffScreen(data(), state(), nameOf)
-    expect(groupSignOffAnswers(screen.choices, 'request-changes').lead?.choice).toBe(
-      'request-changes',
-    )
   })
 })
 

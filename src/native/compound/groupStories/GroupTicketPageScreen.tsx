@@ -4,16 +4,20 @@ import { ScrollView } from 'react-native'
 
 import {
   launchAgentPickMetadata,
+  processStopRef,
+  StopDrafts,
   useGroupTicketPage,
   useLaunchAgentPick,
   type LaunchModelChipSlot,
 } from '../../../headless'
 import type { ChatContext } from '../../../headless/api'
 import type { ChatAttachmentFile } from '../../../headless/api/chatAttachmentUploadTypes'
+import { nativeSpace } from '../../../tokens/native'
 import ColleagueReviewPasteBox from './ColleagueReviewPasteBox'
 import GroupTicketPage from './GroupTicketPage'
 import { ticketReviewClose } from './ReviewCloseControl'
 import { openStartedReview } from './GroupTicketsScreen'
+import UnsentStopWords from '../process/UnsentStopWords'
 import TicketReviewRunCard from './TicketReviewRunCard'
 
 export type GroupTicketPageScreenProps = {
@@ -44,14 +48,16 @@ export function GroupTicketPageScreen({
 }: GroupTicketPageScreenProps) {
   const { pick, slot } = useLaunchAgentPick()
   const page = useGroupTicketPage(groupId, ticketKey)
+  const reviewStop = page.reviewRun.run && processStopRef(page.reviewRun.run)?.key
   const open = (going: Promise<{ context: ChatContext } | undefined>) => {
     void going.then((started) => {
       if (started) onOpenChat(started.context)
     })
   }
   return (
-    <>
+    <StopDrafts stop={reviewStop} owner={JSON.stringify([groupId, ticketKey])}>
       <ScrollView keyboardShouldPersistTaps="handled">
+        <UnsentStopWords style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }} />
         <GroupTicketPage
           state={page.state}
           starting={page.starting}
@@ -94,6 +100,6 @@ export function GroupTicketPageScreen({
           {...(pickFiles ? { pickFiles } : {})}
         />
       ) : null}
-    </>
+    </StopDrafts>
   )
 }

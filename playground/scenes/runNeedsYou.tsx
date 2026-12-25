@@ -402,8 +402,8 @@ const card = (
 
 /**
  * A run's whole page on fixtures, with “Bring in main” pressed as a person
- * would: once to put it in front, once to send it. The host leaves the answer
- * unanswered, or refuses it.
+ * would, once: it sends itself. The host leaves the answer unanswered, or
+ * refuses it.
  */
 function AnswerFlow({ runId, which }: { runId: string; which: RunAnswerCase }) {
   return (
@@ -411,7 +411,7 @@ function AnswerFlow({ runId, which }: { runId: string; which: RunAnswerCase }) {
       <FilesProvider>
         <MemoryRouter>
           <div className="h-[760px] w-full max-w-[1180px] overflow-auto">
-            <ClickEach labels={[ANSWER_BRING_IN, ANSWER_BRING_IN]}>
+            <ClickEach labels={[ANSWER_BRING_IN]}>
               <ProcessPipeline runId={runId} />
             </ClickEach>
           </div>
@@ -558,13 +558,13 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
     component: 'RunNeedsYouCard · ParkBlock · ParkAnswers · ManagerLine · RunManagerBar',
     group: 'Process',
     description:
-      'The one thing that needs the person leads the run page: where it stopped, what happened, the manager’s word on it in one line (its reasons behind “Why”) and its prepared answers — its pick shown whole with the words it sends, the other answers one click away under “Or:” — accepting and carrying on among them, after the manager’s own — the endings as quiet links under “Also:”, and “Write my own answer” as the last resort. A stop inside a feature is answered here too; the feature’s row only points up to it. Until the manager has its answers, nothing is asked: a slim line says it is looking.',
+      'The one thing that needs the person leads the run page: where it stopped, what happened, the manager’s word on it in one line (its reasons behind “Why”) and its prepared answers — each its own button that sends that answer on one press, with what it does and why beside it: its pick first with its tag, one that carries words opening them in place, accepting and carrying on after the manager’s own — the endings as quiet links under “Also:”, and “Write my own answer” as the last resort. A stop inside a feature is answered here too; the feature’s row only points up to it. Until the manager has its answers, nothing is asked: a slim line says it is looking.',
     states: [
       {
         id: 'feature-checks-failed',
         title: 'Checks failed inside a feature, and main moved',
         description:
-          'Feature #37.1’s checks failed on two type-check errors that main has since fixed. The manager’s pick is “Bring in main (2 new commits) and re-check”, with the note it sends; “Try again with a note” is one click away.',
+          'Feature #37.1’s checks failed on two type-check errors that main has since fixed. The manager’s pick is “Bring in main (2 new commits) and re-check”, with the note it sends; “Try again with a note” is under it.',
         render: () =>
           card(CHECKS_FAILED, { feature: '#37.1', step: 'Checks' }, CHECKS_FAILED_MANAGER),
       },
@@ -587,7 +587,7 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         id: 'feature-out-of-turns-stuck',
         title: 'Out of turns, and more turns won’t help',
         description:
-          'The manager says more tries won’t help, with the evidence, and its pick changes the approach with a note. The stop’s one retry is the raise, so the pick is “Raise the limit and try again”, its turns starting on the suggested 200; there is no try again on the same limit.',
+          'The manager says more tries won’t help, with the evidence, and its pick changes the approach with a note. The stop’s one retry is the raise, so the pick is “Raise the limit and try again”, its turns starting on the suggested 200, and the same raise with no words sits under it, marked “Without the note”; there is no try again on the same limit.',
         render: () => card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }, STUCK_MANAGER),
       },
       {
@@ -602,7 +602,7 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         id: 'carry-on-answer',
         title: 'Carrying on is a normal answer',
         description:
-          'Whenever the stop offers “Accept and carry on”, it is a normal answer button under “Or:”, after the manager’s own answers (here “Bring in main” and “Try again with a note”) and the stop’s other choices — never a quiet link. Only the endings (“Stop here”, closing unmerged, rejecting) stay quiet links under “Also:”.',
+          'Whenever the stop offers “Accept and carry on”, it is a normal answer button, after the manager’s own answers (here “Bring in main” and “Try again with a note”) and the stop’s other choices — never a quiet link. Only the endings (“Stop here”, closing unmerged, rejecting) stay quiet links under “Also:”.',
         render: () =>
           card(CHECKS_FAILED, { feature: '#37.1', step: 'Checks' }, CHECKS_FAILED_MANAGER),
       },
@@ -631,7 +631,7 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         id: 'plain-choices',
         title: 'No answers from the manager',
         description:
-          'When the manager is off, or could not write answers, the card offers the stop’s own choices the same way — the stop’s primary choice in front, “Bring in main” among them when main moved.',
+          'When the manager is off, or could not write answers, the card offers the stop’s own choices the same way — the stop’s primary choice first, “Bring in main” among them when main moved.',
         render: () => card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }),
       },
       {

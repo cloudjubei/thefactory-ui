@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { PROCESS_MANAGER_STATUS_LOOKING } from 'thefactory-tools/constants'
-import type { ProcessGroupRun, ProcessRun, ProcessRunManager } from 'thefactory-tools/types'
+import type {
+  ProcessGroupRun,
+  ProcessManagerStoryWait,
+  ProcessRun,
+  ProcessRunManager,
+} from 'thefactory-tools/types'
 
 import {
   processGroupRunManagerView,
   processManagerLimitsSummary,
+  processManagerWaitRows,
   processRunManagerView,
 } from './processManagerView'
 
@@ -319,6 +325,63 @@ describe('processGroupRunManagerView', () => {
       label: 'Manager · Run’s model',
       title: 'Manager · Run’s model · Act',
       detail: 'Act · 20 turns · $10 · 2h · 5 questions',
+    })
+  })
+})
+
+describe('processManagerWaitRows', () => {
+  const story = { projectId: 'demo-api', storyId: 's1', title: 'Serve the menu' }
+  const heldOn = (stories: ProcessManagerStoryWait[], seen: string, state: 'waiting' | 'unknown') =>
+    processManagerWaitRows(
+      run(
+        {},
+        {
+          hold: {
+            runId: 'run-1',
+            parkedAt: 1,
+            dependsOn: { kind: 'story', stories },
+            resume: 'resolved',
+            why: 'The page needs the route.',
+            at: 0,
+            checked: { state, seen, at: 0 },
+          },
+        },
+      ),
+      3 * 60 * 60_000,
+    )[0]
+
+  it('names a prerequisite story once: its reading goes on from its name', () => {
+    expect(
+      heldOn([story], 'demo-api story “Serve the menu” is done, not merged yet', 'waiting'),
+    ).toEqual({
+      key: 'run-1:1',
+      label: 'demo-api story “Serve the menu”',
+      reading: 'is done, not merged yet',
+      unread: false,
+      since: 'Waiting 3h',
+      why: 'The page needs the route.',
+      then: 'Then: tell the agent it’s resolved',
+    })
+  })
+
+  it('says which of several stories the reading is about', () => {
+    const other = { ...story, storyId: 's2', title: 'Print the menu' }
+    const row = heldOn([story, other], 'demo-api story “Print the menu” is in progress', 'waiting')
+    expect(row?.label).toBe('2 stories')
+    expect(row?.reading).toBe('demo-api story “Print the menu” is in progress')
+  })
+
+  it('keeps a reading that only starts like the label', () => {
+    const plain = { projectId: 'demo-api', storyId: 'abc' }
+    expect(heldOn([plain], 'demo-api story abcdef is in progress', 'waiting')?.reading).toBe(
+      'demo-api story abcdef is in progress',
+    )
+  })
+
+  it('goes on waiting on a story it cannot read now', () => {
+    expect(heldOn([story], 'Story not read', 'unknown')).toMatchObject({
+      unread: true,
+      reading: 'Story not read · still waiting',
     })
   })
 })

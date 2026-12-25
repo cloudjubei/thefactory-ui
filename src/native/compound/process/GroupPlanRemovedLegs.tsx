@@ -1,15 +1,18 @@
 import { Text, View } from 'react-native'
 
-import { GROUP_PLAN_COPY, type GroupPlanRemovedRow } from '../../../headless'
+import { GROUP_PLAN_COPY, type GroupPlanAction, type GroupPlanRemovedRow } from '../../../headless'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import GroupPlanActions from './GroupPlanActions'
 
 export type GroupPlanRemovedLegsProps = {
   rows: GroupPlanRemovedRow[]
+  /** Sends an action on a story: Bring back; no buttons when unset. */
+  onAction?: (action: GroupPlanAction, legId: string) => void
 }
 
 /** Native peer of the web `GroupPlanRemovedLegs`. */
-export default function GroupPlanRemovedLegs({ rows }: GroupPlanRemovedLegsProps) {
+export default function GroupPlanRemovedLegs({ rows, onAction }: GroupPlanRemovedLegsProps) {
   const { theme } = useNativeTheme()
   if (rows.length === 0) return null
   return (
@@ -58,6 +61,13 @@ export default function GroupPlanRemovedLegs({ rows }: GroupPlanRemovedLegsProps
             {row.title}
           </Text>
           <Text style={{ fontSize: 12, color: theme.text.muted }}>{row.line}</Text>
+          {onAction && row.actions.length > 0 ? (
+            <GroupPlanActions
+              actions={row.actions}
+              onAction={(action) => onAction(action, row.legId)}
+              inRow
+            />
+          ) : null}
         </View>
       ))}
     </View>

@@ -5,6 +5,7 @@ import { processIntegrationFormStart } from 'thefactory-tools/utils'
 import {
   processIntegrationAccountLabel,
   processIntegrationFormPreview,
+  processIntegrationFormWords,
   processIntegrationIdentityLabel,
 } from './processIntegrationForm'
 
@@ -207,5 +208,20 @@ describe('processIntegrationAccountLabel', () => {
     expect(processIntegrationAccountLabel(options().accounts[1]!)).toBe(
       'kamil on github.com (Kamil on GitHub)',
     )
+  })
+})
+
+describe('processIntegrationFormWords', () => {
+  const words = (mode: 'squash' | 'pull-request', change: object) => {
+    const form = processIntegrationFormStart(mode, options())
+    return processIntegrationFormWords({ ...form, ...change }, options())
+  }
+
+  it('is what the person changed of the texts the chosen way uses, and nothing else', () => {
+    expect(words('squash', {})).toBe('')
+    expect(words('squash', { prTitle: 'Mine', checkMerge: false })).toBe('')
+    expect(words('squash', { message: ' Read PDFs ' })).toBe('Read PDFs')
+    expect(words('pull-request', { prTitle: 'Mine', message: 'Not this' })).toBe('Mine')
+    expect(words('pull-request', { prTitle: 'Mine', prBody: 'Why\n' })).toBe('Mine\n\nWhy')
   })
 })

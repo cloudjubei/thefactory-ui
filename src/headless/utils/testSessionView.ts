@@ -1,10 +1,17 @@
 import {
+  PROJECT_APP_FIXTURE_BASE_STATE,
+  PROJECT_APP_FIXTURE_LABEL_PREFIX,
+} from 'thefactory-tools/constants'
+
+import {
   TEST_SESSION_COPY,
   TEST_SESSION_LINE_LABELS,
+  TEST_SESSION_NO_FIXTURE,
   TEST_SESSION_SHOWN_LINES,
 } from './testSessionViewConstants'
 import type {
   TestSession,
+  TestSessionAppBuild,
   TestSessionAction,
   TestSessionCount,
   TestSessionDisplay,
@@ -60,8 +67,29 @@ function actionOf(shown: Shown, offered: boolean, pending: boolean): TestSession
   }
 }
 
-function detailOf(shown: Shown, session: TestSession | undefined): string | undefined {
+/** The Overseer App a person opens: the part served once one is up, else the build the view names. */
+function appBuildOf({ view }: TestSessionState): TestSessionAppBuild | undefined {
+  const session = view?.session
+  const entry = session?.parts.find((part) => part.url === session.url)
+  return entry?.fakeData?.startsWith(PROJECT_APP_FIXTURE_LABEL_PREFIX) ? entry : view?.appBuild
+}
+
+function appDataOf({ fakeData, fakeDataState, problem }: TestSessionAppBuild): string | undefined {
+  if (problem) return problem
+  if (!fakeData) return undefined
+  if (fakeData === TEST_SESSION_NO_FIXTURE) return TEST_SESSION_COPY.noFixture
+  return fakeDataState && fakeDataState !== PROJECT_APP_FIXTURE_BASE_STATE
+    ? TEST_SESSION_COPY.fakeDataState(fakeDataState)
+    : TEST_SESSION_COPY.fakeData
+}
+
+function detailOf(
+  shown: Shown,
+  session: TestSession | undefined,
+  app: TestSessionAppBuild | undefined,
+): string | undefined {
   if (session?.problem && (shown === 'failed' || shown === 'stopped')) return session.problem
+  if (app) return appDataOf(app)
   if (!session) return undefined
   return session.environment
     ? TEST_SESSION_COPY.data(session.environment)
@@ -108,7 +136,8 @@ function countsOf(session: TestSession | undefined): TestSessionCount[] {
 /**
  * The "Test with me" block on a run's sign-off, from the session read and what the person asked:
  * a press shows at once as starting or stopping, before the backend answers. `undefined` until
- * the session is read, and for a run with nothing to serve and no session kept. Pure.
+ * the session is read, and for a run with nothing to serve and no session kept. An Overseer
+ * App's build says its data is fake, or that it has none, and has no helper. Pure.
  */
 export function testSessionDisplay(state: TestSessionState): TestSessionDisplay | undefined {
   const { view } = state
@@ -116,11 +145,12 @@ export function testSessionDisplay(state: TestSessionState): TestSessionDisplay 
   const session = view.session
   const shown = shownStatus(state, session)
   const action = actionOf(shown, view.offered, !!state.pending)
-  const detail = detailOf(shown, session)
+  const app = appBuildOf(state)
+  const detail = detailOf(shown, session, app)
   const allLines = session?.log.lines ?? []
   const lines = allLines.slice(-TEST_SESSION_SHOWN_LINES)
   const hidden = allLines.length - lines.length
-  const helper = helperOf(session)
+  const helper = app ? undefined : helperOf(session)
   return {
     title: TEST_SESSION_COPY.title,
     headline: HEADLINES[shown],
@@ -152,7 +182,7 @@ export function testSessionDisplay(state: TestSessionState): TestSessionDisplay 
     proofTitle: TEST_SESSION_COPY.proofTitle,
     proofEmpty: TEST_SESSION_COPY.proofEmpty,
     ...(helper ? { helper } : {}),
-    picksAgent: action?.kind === 'start',
+    picksAgent: action?.kind === 'start' && !app,
     showsFindings: !!session,
   }
 }

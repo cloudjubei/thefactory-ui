@@ -1,4 +1,9 @@
-import type { ProcessLedgerEntry, ProcessRun, ProcessStepState } from 'thefactory-tools/types'
+import type {
+  ProcessEntryOverride,
+  ProcessLedgerEntry,
+  ProcessRun,
+  ProcessStepState,
+} from 'thefactory-tools/types'
 import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 import {
   getChatContextKey,
@@ -13,6 +18,7 @@ import {
   PROCESS_SIGNOFF_DECIDED_VIA_TEXT,
   PROCESS_SIGNOFF_DECISION_VIEW,
   PROCESS_SIGNOFF_RECORD_TEXT,
+  PROCESS_SIGNOFF_STOP_ANSWER_VIEW,
 } from './processSignoffRecordConstants'
 import type {
   ProcessSignoffDecisionView,
@@ -25,12 +31,13 @@ import type {
  * how approved work came in — and, when its merge rebuilt conflicting generated
  * files with no one asked again, which and where its checks passed — and the
  * proof a request for changes required — then
- * the earlier ones, newest first. A run that changed nothing in the repo names
+ * the earlier ones, newest first, with the words the run keeps itself for an
+ * answer at the gate that did not decide it. A run that changed nothing in the repo names
  * no way its work came in by: its approval says it is done. `undefined` while
  * no attempt was decided.
  */
 export function processSignoffRecord(
-  run: Pick<ProcessRun, 'id' | 'scope' | 'workBranch' | 'integration' | 'plan'>,
+  run: Pick<ProcessRun, 'id' | 'scope' | 'workBranch' | 'integration' | 'plan' | 'stopAnswers'>,
   state: Pick<ProcessStepState, 'entries'>,
 ): ProcessSignoffRecordView | undefined {
   const unchanged = isProcessRunRepoUnchanged(run)
@@ -67,13 +74,38 @@ export function processSignoffRecord(
       : unchanged
         ? PROCESS_REPO_UNCHANGED_TEXT.done
         : processRegeneratedMergeNote(run.integration)
-  return { latest: outcome ? { ...last, outcome } : last, earlier: decisions.reverse() }
+  const earlier = [...decisions, ...stopAnswersOf(run, state.entries)].sort((a, b) => b.at - a.at)
+  return { latest: outcome ? { ...last, outcome } : last, earlier }
+}
+
+/** The answers given at the gate whose words the run keeps itself, as no attempt of the gate does. */
+function stopAnswersOf(
+  run: Pick<ProcessRun, 'id' | 'scope' | 'stopAnswers'>,
+  entries: readonly ProcessLedgerEntry[],
+): ProcessSignoffDecisionView[] {
+  return (run.stopAnswers ?? []).flatMap((answer) => {
+    const index = entries.findIndex((entry) => entry.id === answer.entryId)
+    if (index < 0) return []
+    const decidedBy = answer.decision ? decidedByText(run, answer.decision) : undefined
+    return [
+      {
+        entryId: entries[index]!.id,
+        attempt: index + 1,
+        choice: answer.choice,
+        ...(PROCESS_SIGNOFF_STOP_ANSWER_VIEW[answer.choice] ??
+          PROCESS_SIGNOFF_DECISION_VIEW[answer.choice]),
+        at: answer.at,
+        ...(decidedBy ? { decidedBy } : {}),
+        note: answer.note.trim(),
+      },
+    ]
+  })
 }
 
 /** Who took a decision and where, in words; none when the decision does not say. */
 function decidedByText(
   run: Pick<ProcessRun, 'id' | 'scope'>,
-  override: NonNullable<ProcessLedgerEntry['override']>,
+  override: Pick<ProcessEntryOverride, 'decidedBy' | 'decidedVia' | 'toolName' | 'chatContextId'>,
 ): string | undefined {
   if (override.decidedBy === 'person') {
     const via =

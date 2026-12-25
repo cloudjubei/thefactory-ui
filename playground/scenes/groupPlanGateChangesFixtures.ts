@@ -3,7 +3,12 @@ import type { GroupPlanView } from 'thefactory-ui/headless'
 
 import { PLAN_READY } from './planGateFixtures'
 
-const AT_GATE = { reason: 'gate', stepId: 'plan-gate', message: 'Approve the plan to start.' }
+const AT_GATE = {
+  reason: 'gate',
+  stepId: 'plan-gate',
+  parkedAt: 7,
+  message: 'Approve the plan to start.',
+}
 
 const plan = (
   storyId: string,

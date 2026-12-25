@@ -1,16 +1,26 @@
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { ApiProvider, AuthProvider } from 'thefactory-ui/headless'
+import {
+  ApiProvider,
+  AuthProvider,
+  PARK_ANSWERS_COPY,
+  parkPendingAnswerKey,
+  type ParkAnswerView,
+  type ProcessRetryPick,
+} from 'thefactory-ui/headless'
 import ToneBadge from '../../src/web/compound/chips/ToneBadge'
 import ParkAnswers from '../../src/web/compound/process/ParkAnswers'
+import { RetryChoiceOptions } from '../../src/web/compound/process/RetryChoiceOptions'
 import RunNeedsYouCard, { ManagerLine } from '../../src/web/compound/process/RunNeedsYouCard'
 import SupervisorAskCard from '../../src/web/compound/supervisor/SupervisorAskCard'
 import type { Scene } from '../showcase/types'
 import {
   MANAGER_PICK_CASES,
-  MANAGER_PICK_RUN,
   MANAGER_PICK_SUPERVISOR_ASKS,
+  MANAGER_PICK_RETRY,
   managerPickAnswers,
+  managerPickCase,
+  managerPickStopped,
   type ManagerPickCase,
 } from './managerPickFixtures'
 
@@ -30,22 +40,35 @@ function frame(children: ReactNode): ReactNode {
   )
 }
 
-/** The stop card of a turn-limit stop: the manager's line, then the answers with their tags. */
+/** The stop card: the manager's line, then the answers with their tags. */
 function StopCard({ which }: { which: ManagerPickCase }) {
-  const [selected, setSelected] = useState<string>()
+  const { step, message } = managerPickStopped(which)
+  const [pick, setPick] = useState<ProcessRetryPick>({ retryMode: MANAGER_PICK_RETRY.defaultMode })
+  const view = managerPickAnswers(which)
+  const pendingKey = parkPendingAnswerKey(view, which.answering)
   return (
     <RunNeedsYouCard
       tone="on_hold"
-      where={<ToneBadge tone="on_hold">Implement</ToneBadge>}
+      {...(which.answering ? { label: PARK_ANSWERS_COPY.answerSent } : {})}
+      where={<ToneBadge tone="on_hold">{step}</ToneBadge>}
       onAskManager={noop}
     >
-      <div className="text-[15px] font-semibold leading-snug text-(--text-primary)">
-        {MANAGER_PICK_RUN.park?.message}
-      </div>
+      <div className="text-[15px] font-semibold leading-snug text-(--text-primary)">{message}</div>
       <ManagerLine view={which.manager} />
       <ParkAnswers
-        view={managerPickAnswers(which, selected)}
-        onSelect={setSelected}
+        view={view}
+        busy={which.answering !== undefined}
+        {...(pendingKey ? { pendingKey } : {})}
+        onAddNote={noop}
+        {...(which.stop
+          ? {
+              onOwnAnswer: noop,
+              extra: (answer: ParkAnswerView) =>
+                answer.choice === 'retry' ? (
+                  <RetryChoiceOptions retry={MANAGER_PICK_RETRY} pick={pick} onPick={setPick} />
+                ) : null,
+            }
+          : {})}
         onSend={noop}
       />
     </RunNeedsYouCard>
@@ -59,7 +82,7 @@ export const MANAGER_PICK_SCENES: Scene[] = [
     component: 'RunNeedsYouCard · ManagerLine · ParkAnswers · PickTag · SupervisorAskCard',
     group: 'Process',
     description:
-      'Which answer the manager picked shows as a tag on the answers: “Manager’s pick” (blue) wherever it sits, held included; a pick no answer carries is one line above them. When the manager picked none, Overseer’s own top answer is “Suggested” (dashed, grey). On a stop handed over because the manager used its limits, its line offers “Ask it once”: one manager turn on this stop, its limits unchanged.',
+      'Which answer the manager picked shows as a tag on the answers: “Manager’s pick” (blue) wherever it sits, held included; a pick no answer carries is one line above them. When the manager picked none, Overseer’s own top answer is “Suggested” (dashed, grey). On a stop handed over because the manager used its limits, its line offers “Ask it once”: one manager turn on this stop, its limits unchanged. An answer the manager named in its own words says under it what the stop calls it, and each choice is listed once — beside one that carries a note, the stop’s own stays.',
     states: [
       ...MANAGER_PICK_CASES.map((which) => ({
         id: which.id,
@@ -80,5 +103,18 @@ export const MANAGER_PICK_SCENES: Scene[] = [
           ),
       },
     ],
+    controls: [
+      {
+        id: 'stop',
+        label: 'Stop',
+        kind: 'choice',
+        options: MANAGER_PICK_CASES.map(({ id, title }) => ({ id, label: title })),
+        default: 'reworded-answers',
+      },
+    ],
+    play: (values) => {
+      const which = managerPickCase(values.stop ?? null)
+      return frame(<StopCard key={which.id} which={which} />)
+    },
   },
 ]

@@ -34,6 +34,7 @@ import type {
   GroupSignOffDecision,
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
+import { groupPullRequestsRead } from '../utils/stopKey'
 import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_BASE_STANDING_COPY } from '../utils/signOffBaseStandingConstants'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore } from './signOffOutputsStore'
@@ -82,6 +83,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       this._resumeError = false
       this._set({ actionError: null })
     }
+    this._set({ pullRequestsRead: groupPullRequestsRead(data, this._state.pullRequestsRead) })
     super._take(data)
     this._stopReadRetry()
     const handoff = data.reviewHandoff

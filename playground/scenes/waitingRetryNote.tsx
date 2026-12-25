@@ -12,6 +12,7 @@ import { WaitingCard } from '../../src/web/compound/process/ProcessPipeline'
 import { RETRY_DEFINITIONS_NEWER } from './retryDefinitionsFixtures'
 import { WAITING_RETRY_PICK, WAITING_RETRY_VIEW } from './waitingRetryNoteFixtures'
 import type { Scene } from '../showcase/types'
+import { waitingNoteReach } from './waitingNoteReach'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -39,10 +40,11 @@ function Card({ noteOpen }: { noteOpen: boolean }): ReactNode {
                 <div className="max-w-[720px] bg-(--surface-base) p-4">
                   <WaitingCard
                     view={WAITING_RETRY_VIEW}
+                    noteReach={waitingNoteReach(WAITING_RETRY_VIEW)}
                     managerLine={undefined}
                     retry={{
                       definitions: RETRY_DEFINITIONS_NEWER,
-                      pick: WAITING_RETRY_PICK,
+                      pickOf: () => WAITING_RETRY_PICK,
                       onPick: noop,
                     }}
                     {...(noteOpen ? { noteForStart: 'retry' as const } : {})}

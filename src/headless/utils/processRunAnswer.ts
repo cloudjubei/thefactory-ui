@@ -3,6 +3,7 @@ import type {
   ProcessResumeChoice,
   ProcessRun,
   ProcessRunCursor,
+  ProcessWorkBranch,
 } from 'thefactory-tools/types'
 import {
   isProcessIntegrationRequired,
@@ -31,12 +32,14 @@ export function processResumeAnswer(
   choice: ProcessResumeChoice,
   recovery?: string,
   integration?: ProcessIntegrationDecision,
-): Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'wayless'> & {
+  pressed?: string,
+): Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'pressed' | 'wayless'> & {
   choice: ProcessResumeChoice
 } {
   return {
     choice,
     ...(recovery ? { recovery } : {}),
+    ...(pressed ? { pressed } : {}),
     ...(choice === 'approve' && !integration ? { wayless: true as const } : {}),
   }
 }
@@ -181,7 +184,7 @@ export function processRunRecordIsStale(
 /** What the stop's card says in place of its headline while an answer is on its way. Pure. */
 export function processAnswerPendingLine(
   answer: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>,
-  run: Pick<ProcessRun, 'workBranch'>,
+  run: { workBranch?: Pick<ProcessWorkBranch, 'baseRef'> },
 ): string {
   if (answer.recovery) return PROCESS_ANSWER_PENDING_FALLBACK
   if (answer.choice === PROCESS_FINISH_BY_HAND) return PROCESS_ANSWER_PENDING_BY_HAND
@@ -194,13 +197,13 @@ export function processAnswerPendingLine(
 }
 
 /**
- * Which of a stop's answers is the one on its way — the one in front when
- * several are on its choice — by its key; none when the stop does not offer
- * it. A way on the stopped step offers is sent as `retry` with its id. Pure.
+ * Which of a stop's answers is the one on its way, by its key: the one that was
+ * pressed, else — an answer in the person's own words — one on its choice that
+ * carries none; none when the stop does not offer it. A way on the stopped step offers is sent as `retry` with its id. Pure.
  */
 export function parkPendingAnswerKey(
   view: ParkAnswersView,
-  answer: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'> | undefined,
+  answer: Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'pressed'> | undefined,
 ): string | undefined {
   if (!answer) return undefined
   const sends = (one: ParkAnswerView) =>
@@ -209,8 +212,12 @@ export function parkPendingAnswerKey(
         answer.recovery !== undefined &&
         one.offer.recovery?.id === answer.recovery
       : answer.recovery === undefined && one.choice === answer.choice
-  const all = [...(view.lead ? [view.lead] : []), ...view.others, ...view.minor]
-  return all.find(sends)?.key
+  const sent = [...view.answers, ...view.minor].filter(sends)
+  const shown =
+    sent.find((one) => one.key === answer.pressed) ??
+    sent.find((one) => one.note === undefined) ??
+    sent[0]
+  return shown?.key
 }
 
 function goingOn<T extends ProcessRun>(run: T, stepId = run.park?.stepId): T {
