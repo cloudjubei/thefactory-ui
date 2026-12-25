@@ -97,7 +97,7 @@ function SignIn({ address }: { address: URLSearchParams }) {
 /**
  * A sign-in on mobile, at `?view=sign-in-session&state=…`: page, page-opening, page-reconnecting,
  * prompt-starting, prompt-waiting, prompt-device-code, prompt-paste-code, prompt-code-asked,
- * prompt-finishing, prompt-alternative, prompt-switching, prompt-paste, prompt-failed, flow — as the web scene. It is a screen of its
+ * prompt-choice, prompt-finishing, prompt-alternative, prompt-switching, prompt-paste, prompt-failed, flow — as the web scene. It is a screen of its
  * own; a recording site's line under the page types into the field the person tapped, and every
  * other sign-in finishes in the phone's own browser.
  */
