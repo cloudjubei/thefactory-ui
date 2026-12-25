@@ -124,7 +124,7 @@ export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopSt
       ) : null}
       <GoalLoopTile size="lg" />
       <GoalLoopText accessibilityRole="header" size={20} weight="600">
-        {WORDS.none}
+        {start.back ? GOAL_LOOP_COPY.banner.newLoop : WORDS.none}
       </GoalLoopText>
       <GoalLoopText tone="secondary" style={{ maxWidth: 320, textAlign: 'center' }}>
         {WORDS.about}

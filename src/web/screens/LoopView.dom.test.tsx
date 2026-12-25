@@ -112,4 +112,15 @@ describe('LoopView', () => {
     expect(sent()).toHaveLength(1)
     expect(screen.getByRole('alert').textContent).toContain(why)
   })
+
+  it('says there is no loop yet only where there is none', async () => {
+    await open('reached')
+    await press('New loop')
+    expect(screen.getByRole('heading', { name: 'New loop' })).toBeTruthy()
+    expect(screen.queryByText('No loop yet')).toBeNull()
+    cleanup()
+
+    await open('none')
+    expect(screen.getByRole('heading', { name: 'No loop yet' })).toBeTruthy()
+  })
 })

@@ -100,7 +100,9 @@ export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopSt
         </button>
       ) : null}
       <GoalLoopTile size="lg" />
-      <h1 className="m-0 text-[20px] font-semibold text-(--text-primary)!">{WORDS.none}</h1>
+      <h1 className="m-0 text-[20px] font-semibold text-(--text-primary)!">
+        {start.back ? GOAL_LOOP_COPY.banner.newLoop : WORDS.none}
+      </h1>
       <p className="m-0 max-w-[44ch] text-(--text-secondary)">{WORDS.about}</p>
       <GoalLoopCard title={WORDS.title} className="mt-3 w-full text-left">
         {start.goals.length > 0 ? (

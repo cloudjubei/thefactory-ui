@@ -56,6 +56,16 @@ const budget = () => screen.getByLabelText('Budget (required)')
 const goalNamed = (name: string) => screen.getByText(name).closest('[role="button"]')!
 
 describe('GoalLoopStartCard (native)', () => {
+  it('says there is no loop yet only where there is none', () => {
+    show()
+    expect(screen.getByRole('heading', { name: 'New loop' })).toBeTruthy()
+    expect(screen.queryByText('No loop yet')).toBeNull()
+    cleanup()
+
+    show({ back: undefined })
+    expect(screen.getByRole('heading', { name: 'No loop yet' })).toBeTruthy()
+  })
+
   it('starts from the keyboard once it can, and not before', () => {
     const early = show({ canStart: false })
     fireEvent.keyDown(budget(), { key: 'Enter' })
