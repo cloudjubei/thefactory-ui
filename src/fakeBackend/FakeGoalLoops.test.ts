@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { GoalLoopView } from 'thefactory-tools/types'
+import type { StartGoalLoopData } from '../headless/api/generated/types.gen'
 import { FakeGoalLoops } from './FakeGoalLoops'
 import {
   FAKE_GOAL_ID,
@@ -8,6 +9,15 @@ import {
   FAKE_GOAL_LOOP_SCENES,
 } from './fixtures/goalLoopConstants'
 import { FAKE_GROUP_ID, FAKE_PROJECT_ID } from './fixtures/projects'
+
+const VIA = { decidedVia: 'web' } as const
+const startOf = (over: Partial<StartGoalLoopData['body']> = {}): StartGoalLoopData['body'] => ({
+  ...VIA,
+  projectId: FAKE_PROJECT_ID,
+  goalId: FAKE_GOAL_ID,
+  spendCapUsd: 250,
+  ...over,
+})
 
 const refuse = (status: number, message: string): never => {
   throw new Error(`${status} ${message}`)
@@ -49,27 +59,32 @@ describe('FakeGoalLoops', () => {
     const { fake } = loops()
     expect(fake.read('thefactory-ui', refuse)).toEqual({ projectId: 'thefactory-ui', goals: [] })
     expect(() => fake.read(FAKE_GROUP_ID, refuse)).toThrow(/^400 Goals for groups come later/)
-    expect(() => fake.read('nope', refuse)).toThrow(/^404 /)
+    expect(() => fake.read('nope', refuse)).toThrow('404 There is no project nope.')
   })
 
   it('approves the measured commit only, and goes on with the next round in a new batch', () => {
     const { fake, loop } = loops()
     const { commit } = loop().waits!.signOff!.confirmation
-    expect(() => fake.signOff(ID, { choice: 'approve', commit: 'x' }, refuse)).toThrow(/^409 /)
-    fake.signOff(ID, { choice: 'approve', commit }, refuse)
+    expect(() => fake.signOff(ID, { ...VIA, choice: 'approve', commit: 'x' }, refuse)).toThrow(
+      /^409 /,
+    )
+    fake.signOff(ID, { ...VIA, choice: 'approve', commit }, refuse)
     expect(loop()).toMatchObject({ state: 'working', now: 12, live: { round: 16, step: 'Build' } })
     expect(loop()).not.toHaveProperty('waits')
     expect(loop().rounds.at(-1)).toMatchObject({ n: 16, batch: 4 })
-    expect(() => fake.signOff(ID, { choice: 'approve', commit }, refuse)).toThrow(/^409 /)
+    expect(() => fake.signOff(ID, { ...VIA, choice: 'approve', commit }, refuse)).toThrow(/^409 /)
   })
 
   it('takes a rejected batch off, and only that one', () => {
     const { fake, loop } = loops()
     const { commit } = loop().waits!.signOff!.confirmation
-    fake.signOff(ID, { choice: 'reject', note: 'Wrong direction', commit }, refuse)
+    fake.signOff(ID, { ...VIA, choice: 'reject', note: 'Wrong direction', commit }, refuse)
     expect(loop()).toMatchObject({ state: 'working', now: 19 })
     expect(loop().rounds.filter((round) => round.result === 'kept')).toHaveLength(5)
-    expect(loop().rounds[14]).toMatchObject({ result: 'dropped', why: 'rejected by you' })
+    expect(loop().rounds[14]).toMatchObject({
+      result: 'dropped',
+      why: 'rejected by you: Wrong direction',
+    })
     expect(loop().rounds.at(-1)).toMatchObject({ before: 19 })
   })
 
@@ -116,33 +131,43 @@ describe('FakeGoalLoops', () => {
     })
     expect(notStarted.loop().rounds.at(-1)!.batch).toBe(3)
 
+    const behind = loops('checkout-behind')
+    behind.fake.goOn(ID, refuse)
+    expect(behind.loop()).toMatchObject({ state: 'working', now: 12 })
+    expect(behind.loop().rounds.at(-1)!.batch).toBe(4)
+
     const moved = loops('not-confirmed')
+    const { rounds } = moved.loop()
     moved.fake.goOn(ID, refuse)
     expect(moved.loop()).toMatchObject({ state: 'working', now: 19 })
-    expect(moved.loop().rounds[14]).toMatchObject({
-      result: 'dropped',
-      why: 'did not hold on the project as it is now: 2 tests that passed now fail',
-    })
+    expect(moved.loop().rounds.slice(0, -1)).toEqual(rounds)
     expect(() => loops('needs').fake.goOn(ID, refuse)).toThrow(/^409 /)
   })
 
-  it('goes on once its budget is raised, and refuses to raise it by nothing', () => {
+  it('goes on once a round fits in its raised budget, and refuses to raise it by nothing', () => {
     const { fake, loop } = loops('budget')
-    expect(() => fake.raise(ID, 0, refuse)).toThrow(/^400 /)
-    expect(() => fake.raise(ID, undefined, refuse)).toThrow(/^400 /)
-    fake.raise(ID, 250, refuse)
-    expect(loop()).toMatchObject({ state: 'working', budgetUsd: 510 })
+    expect(() => fake.raise(ID, { ...VIA, byUsd: 0 }, refuse)).toThrow(/^400 /)
+    fake.raise(ID, { ...VIA, byUsd: 30 }, refuse)
+    expect(loop()).toMatchObject({ state: 'budget', budgetUsd: 290 })
+    fake.raise(ID, { ...VIA, byUsd: 250 }, refuse)
+    expect(loop()).toMatchObject({ state: 'working', budgetUsd: 540 })
     const waiting = loops('needs')
-    waiting.fake.raise(ID, 250, refuse)
+    waiting.fake.raise(ID, { ...VIA, byUsd: 250 }, refuse)
     expect(waiting.loop()).toMatchObject({ state: 'needs', budgetUsd: 750 })
+    const over = loops('stopped')
+    expect(() => over.fake.raise(ID, { ...VIA, byUsd: 250 }, refuse)).toThrow(/^409 /)
   })
 
   it('starts a goal it has, one loop at a time, with a budget for a round', () => {
     const { fake, loop } = loops('none')
-    expect(() => fake.start({ goalId: 'x', spendCapUsd: 250 }, refuse)).toThrow(/^404 /)
-    expect(() => fake.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 39 }, refuse)).toThrow(/^400 /)
-    expect(() => fake.start({ goalId: FAKE_GOAL_ID }, refuse)).toThrow(/^400 /)
-    fake.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250 }, refuse)
+    const refused = (over: Partial<StartGoalLoopData['body']>) =>
+      expect(() => fake.start(startOf(over), refuse))
+    refused({ projectId: FAKE_GROUP_ID }).toThrow(/^400 Goals for groups come later/)
+    refused({ projectId: 'nope' }).toThrow(/^404 /)
+    refused({ projectId: 'thefactory-ui' }).toThrow(/^404 There is no approved goal/)
+    refused({ goalId: 'x' }).toThrow(/^404 There is no approved goal/)
+    refused({ spendCapUsd: 39 }).toThrow(/^400 /)
+    fake.start(startOf(), refuse)
     expect(loop()).toMatchObject({
       state: 'working',
       budgetUsd: 250,
@@ -151,18 +176,21 @@ describe('FakeGoalLoops', () => {
       live: { round: 1 },
     })
     expect(loop()).not.toHaveProperty('look')
-    expect(() => fake.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250 }, refuse)).toThrow(/^409 /)
+    refused({}).toThrow(/^409 /)
+    refused({ spendCapUsd: 39 }).toThrow(/^400 /)
     fake.stop(loop().id, refuse)
     const stopped = loop().id
-    fake.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250 }, refuse)
+    expect(loop().agent).toMatchObject({ runner: 'api' })
+    fake.start(startOf({ runner: 'cli', cliTool: 'codex', cliModel: 'gpt-5' }), refuse)
     expect(loop().id).not.toBe(stopped)
+    expect(loop().agent).toEqual({ runner: 'cli', cli: 'codex', model: 'gpt-5' })
   })
 
   it('reaches the target when the approved change is there', () => {
     const { fake, loop } = loops('needs')
     const { commit } = loop().waits!.signOff!.confirmation
     loop().waits!.signOff!.after = 0
-    fake.signOff(ID, { choice: 'approve', commit }, refuse)
+    fake.signOff(ID, { ...VIA, choice: 'approve', commit }, refuse)
     expect(loop()).toMatchObject({ state: 'reached', line: 'Target reached' })
   })
 
@@ -175,8 +203,8 @@ describe('FakeGoalLoops', () => {
       () => fake.stop('x', refuse),
       () => fake.revive('x', refuse),
       () => fake.goOn('x', refuse),
-      () => fake.raise('x', 250, refuse),
-      () => fake.signOff('x', {}, refuse),
+      () => fake.raise('x', { ...VIA, byUsd: 250 }, refuse),
+      () => fake.signOff('x', { ...VIA, choice: 'approve', commit: 'c' }, refuse),
     ])
       expect(act).toThrow(/^404 /)
   })

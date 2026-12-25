@@ -1,76 +1,85 @@
-import type { GoalLoopAnswer, ProcessDecisionClient } from 'thefactory-tools/types'
+import type { GoalLoopAnswer } from 'thefactory-tools/types'
 import type {
+  GoalLoopBudgetBody,
+  GoalLoopDecidedBody,
   GoalLoopDiffRef,
   GoalLoopSignOffBody,
   GoalLoopStartBody,
 } from '../utils/goalLoopViewTypes'
-import { client } from './generated/client.gen'
-import { getGitBranchDiffSummary } from './generated/sdk.gen'
+import {
+  getGitBranchDiffSummary,
+  getGoalLoop,
+  goOnGoalLoop as postGoOn,
+  noteGoalLoopLooked,
+  raiseGoalLoopBudget as postBudget,
+  reviveGoalLoop as postRevive,
+  signOffGoalLoop as postSignOff,
+  startGoalLoop as postStart,
+  stopGoalLoop as postStop,
+} from './generated/sdk.gen'
 import type { GitDiffSummary } from './generated/types.gen'
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' }
-const LOOPS = '/api/v1/goal-loops'
-
-const loopBase = (loopId: string): string => `${LOOPS}/${encodeURIComponent(loopId)}`
-
-type Decided = { decidedVia: ProcessDecisionClient }
-
-async function post(url: string, body: object): Promise<GoalLoopAnswer> {
-  const { data } = await client.post({ url, body, headers: JSON_HEADERS, throwOnError: true })
-  return data as GoalLoopAnswer
-}
-
-/**
- * A project's approved goals and its loop. This and the calls below are written
- * by hand until the SDK is generated from their routes.
- */
+/** A project's approved goals and its loop. */
 export async function readGoalLoop(projectId: string): Promise<GoalLoopAnswer> {
-  const { data } = await client.get({
-    url: `/api/v1/projects/${encodeURIComponent(projectId)}/goal-loop`,
-    throwOnError: true,
-  })
-  return data as GoalLoopAnswer
+  const { data } = await getGoalLoop({ path: { projectId }, throwOnError: true })
+  return data
 }
 
 /** Start a loop on an approved goal; one loop runs at a time over the whole Overseer. */
-export function startGoalLoop(body: GoalLoopStartBody): Promise<GoalLoopAnswer> {
-  return post(LOOPS, body)
+export async function startGoalLoop(body: GoalLoopStartBody): Promise<GoalLoopAnswer> {
+  const { data } = await postStart({ body, throwOnError: true })
+  return data
 }
 
 /** Stop a loop: the round in progress is dropped, everything kept stays. */
-export function stopGoalLoop(loopId: string, body: Decided): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/stop`, body)
+export async function stopGoalLoop(
+  loopId: string,
+  body: GoalLoopDecidedBody,
+): Promise<GoalLoopAnswer> {
+  const { data } = await postStop({ path: { loopId }, body, throwOnError: true })
+  return data
 }
 
 /** Start an ended loop again from its last kept commit. */
-export function reviveGoalLoop(loopId: string, body: Decided): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/revive`, body)
+export async function reviveGoalLoop(
+  loopId: string,
+  body: GoalLoopDecidedBody,
+): Promise<GoalLoopAnswer> {
+  const { data } = await postRevive({ path: { loopId }, body, throwOnError: true })
+  return data
 }
 
 /** Go on after a fault of the host, or without changes that no longer hold. */
-export function goOnGoalLoop(loopId: string, body: Decided): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/go-on`, body)
+export async function goOnGoalLoop(
+  loopId: string,
+  body: GoalLoopDecidedBody,
+): Promise<GoalLoopAnswer> {
+  const { data } = await postGoOn({ path: { loopId }, body, throwOnError: true })
+  return data
 }
 
-/** Raise the budget by some dollars; a loop that waited for it goes on. */
-export function raiseGoalLoopBudget(
+/** Raise the budget by some dollars; a loop that waited for it goes on once a round fits in it. */
+export async function raiseGoalLoopBudget(
   loopId: string,
-  body: Decided & { byUsd: number },
+  body: GoalLoopBudgetBody,
 ): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/budget`, body)
+  const { data } = await postBudget({ path: { loopId }, body, throwOnError: true })
+  return data
 }
 
 /** Approve or reject what a loop kept; another commit than the measured one is refused (409). */
-export function signOffGoalLoop(
+export async function signOffGoalLoop(
   loopId: string,
   body: GoalLoopSignOffBody,
 ): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/sign-off`, body)
+  const { data } = await postSignOff({ path: { loopId }, body, throwOnError: true })
+  return data
 }
 
 /** Note that the person has looked at the loop now. */
-export function lookAtGoalLoop(loopId: string): Promise<GoalLoopAnswer> {
-  return post(`${loopBase(loopId)}/look`, {})
+export async function lookAtGoalLoop(loopId: string): Promise<GoalLoopAnswer> {
+  const { data } = await noteGoalLoopLooked({ path: { loopId }, throwOnError: true })
+  return data
 }
 
 /** The change between two commits of a loop: a round's, or the one an approval brings in. */

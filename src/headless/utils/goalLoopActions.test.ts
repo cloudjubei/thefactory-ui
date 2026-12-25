@@ -69,21 +69,16 @@ describe('an action shown before the backend answered', () => {
     expect(after(goalLoopAtSignOff(), add)).toMatchObject({ state: 'needs', budgetUsd: 450 })
   })
 
-  it('go on after a fault changes no result, and after a changed project takes the open batch off', () => {
+  it('go on changes no result: what no longer held was taken off when that was found', () => {
     const goOn = { kind: 'go-on', loopId } as const
-    const fault = goalLoop({ state: 'needs', waits: { kind: 'host-fault', text: 'x', since: 0 } })
-    expect(after(fault, goOn)).toMatchObject({ state: 'working', now: 15, rounds: fault.rounds })
-    const moved = goalLoop({
-      state: 'needs',
-      waits: { kind: 'not-confirmed', text: 'x', since: 0 },
-    })
-    const next = after(moved, goOn)
-    expect(next).toMatchObject({ state: 'working', now: 17 })
-    expect(resultOf(next, 3)!.result).toBe('dropped')
-    expect(resultOf(next, 1)!.result).toBe('kept')
-    expect(resultOf(next, 4)!.result).toBe('void')
-    const working = goalLoopAtWork()
-    expect(after(working, goOn)).toBe(working)
+    for (const kind of ['host-fault', 'not-confirmed'] as const) {
+      const loop = goalLoop({ state: 'needs', line: 'x', waits: { kind, text: 'x', since: 0 } })
+      const next = after(loop, goOn)
+      expect(next).toMatchObject({ state: 'working', now: 15, rounds: loop.rounds })
+      expect(next).not.toHaveProperty('waits')
+      expect(next).not.toHaveProperty('line')
+    }
+    for (const loop of [goalLoopAtWork(), goalLoopAtSignOff()]) expect(after(loop, goOn)).toBe(loop)
   })
 
   it('approve goes on, or reaches the target', () => {
@@ -94,7 +89,12 @@ describe('an action shown before the backend answered', () => {
   it('reject takes the kept rounds off and the number back', () => {
     const next = after(goalLoopAtSignOff(), signOff({ choice: 'reject', note: 'Wrong direction' }))
     expect(next).toMatchObject({ state: 'working', now: 17 })
-    expect(resultOf(next, 3)).toMatchObject({ result: 'dropped', why: 'rejected by you' })
+    expect(resultOf(next, 3)).toMatchObject({
+      result: 'dropped',
+      why: 'rejected by you: Wrong direction',
+    })
+    const wordless = after(goalLoopAtSignOff(), signOff({ choice: 'reject' }))
+    expect(resultOf(wordless, 3)!.why).toBe('rejected by you')
   })
 
   it('never decides another commit, or another loop', () => {

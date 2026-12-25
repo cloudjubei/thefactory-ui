@@ -11,6 +11,7 @@ export const FAKE_GOAL_LOOP_SCENES = [
   'ended',
   'host-fault',
   'not-started',
+  'checkout-behind',
   'not-confirmed',
   'none',
 ] as const
@@ -89,7 +90,7 @@ export const FAKE_GOAL_LOOP_TEXT = {
   reportMissing: 'the test report was missing',
   agentNotStarted: 'its agent did not start',
   stopped: 'stopped by you',
-  rejected: 'rejected by you',
+  rejected: (note?: string) => (note ? `rejected by you: ${note}` : 'rejected by you'),
   notConfirmed: (why: string) => `did not hold on the project as it is now: ${why}`,
   limit: (from: string, to: string) => `A limit changed: ${from} → ${to}`,
   fixtureName: (name: string) => `Names something from the tests’ own data: ${name}`,
@@ -103,6 +104,8 @@ export const FAKE_GOAL_LOOP_TEXT = {
   waitOverlap: (paths: readonly string[]) =>
     `Nothing was brought in: your uncommitted work is in the same files: ${paths.join(', ')}. Commit or move it, then approve again.`,
   waitHostFault: (why: string) => `It could not go on, twice in a row: ${why}`,
+  waitPartlyBroughtIn: (why: string) =>
+    `The work is in the base branch, but your checkout could not be brought along whole. Put its files right before you commit there, then go on. ${why}`,
   waitNotConfirmed: (why: string) =>
     `The kept changes do not hold on the project as it is now: ${why}`,
   endedTarget: 'Target reached',
@@ -144,5 +147,5 @@ export const FAKE_GOAL_LOOP_REFUSED = {
   alreadyEnded: 'This loop has already ended.',
   noScene: (id: string, known: readonly string[]) =>
     `There is no goal loop scene '${id}'. The fake holds ${known.join(', ')}.`,
-  noProject: (id: string) => `Project ${id} not found.`,
+  noProject: (id: string) => `There is no project ${id}.`,
 } as const

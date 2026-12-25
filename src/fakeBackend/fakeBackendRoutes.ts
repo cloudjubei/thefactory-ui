@@ -9,6 +9,22 @@ import type {
 import type {
   GetGitBranchDiffSummaryData,
   GetGitBranchDiffSummaryResponse,
+  GetGoalLoopData,
+  GetGoalLoopResponse,
+  GoOnGoalLoopData,
+  GoOnGoalLoopResponse,
+  NoteGoalLoopLookedData,
+  NoteGoalLoopLookedResponse,
+  RaiseGoalLoopBudgetData,
+  RaiseGoalLoopBudgetResponse,
+  ReviveGoalLoopData,
+  ReviveGoalLoopResponse,
+  SignOffGoalLoopData,
+  SignOffGoalLoopResponse,
+  StartGoalLoopData,
+  StartGoalLoopResponse,
+  StopGoalLoopData,
+  StopGoalLoopResponse,
   AnswerRunThroughIssueData,
   AddToGroupQueueData,
   AddToGroupQueueResponse,
@@ -1290,35 +1306,39 @@ function groupRunRoutes(fake: FakeGroupRuns): FakeRoute[] {
 
 /** A project's goal loop, the person's actions on it, its changes and its rounds' runs. */
 function goalLoopRoutes(loops: FakeGoalLoops): FakeRoute[] {
-  const act = (
-    action: string,
-    answer: (id: string, body: unknown, refuse: FakeRouteRequest['refuse']) => unknown,
-  ): FakeRoute => ({
-    method: 'POST',
-    path: `/api/v1/goal-loops/{id}/${action}`,
-    answer: ({ params, body, refuse }) => answer(params.id ?? '', body ?? {}, refuse),
-  })
   return [
-    {
-      method: 'GET',
-      path: '/api/v1/projects/{projectId}/goal-loop',
-      answer: ({ params, refuse }) => loops.read(params.projectId ?? '', refuse),
-    },
-    {
-      method: 'POST',
-      path: '/api/v1/goal-loops',
-      answer: ({ body, refuse }) =>
-        loops.start((body ?? {}) as { goalId?: string; spendCapUsd?: number }, refuse),
-    },
-    act('stop', (id, _body, refuse) => loops.stop(id, refuse)),
-    act('revive', (id, _body, refuse) => loops.revive(id, refuse)),
-    act('go-on', (id, _body, refuse) => loops.goOn(id, refuse)),
-    act('look', (id, _body, refuse) => loops.look(id, refuse)),
-    act('budget', (id, body, refuse) =>
-      loops.raise(id, (body as { byUsd?: number }).byUsd, refuse),
+    read<GetGoalLoopData, GetGoalLoopResponse>(
+      '/api/v1/projects/{projectId}/goal-loop',
+      ({ params, refuse }) => loops.read(params.projectId ?? '', refuse),
     ),
-    act('sign-off', (id, body, refuse) =>
-      loops.signOff(id, body as { choice?: string; commit?: string }, refuse),
+    write<StartGoalLoopData, StartGoalLoopResponse>('/api/v1/goal-loops', ({ body, refuse }) =>
+      loops.start(body as StartGoalLoopData['body'], refuse),
+    ),
+    write<StopGoalLoopData, StopGoalLoopResponse>(
+      '/api/v1/goal-loops/{loopId}/stop',
+      ({ params, refuse }) => loops.stop(params.loopId ?? '', refuse),
+    ),
+    write<ReviveGoalLoopData, ReviveGoalLoopResponse>(
+      '/api/v1/goal-loops/{loopId}/revive',
+      ({ params, refuse }) => loops.revive(params.loopId ?? '', refuse),
+    ),
+    write<GoOnGoalLoopData, GoOnGoalLoopResponse>(
+      '/api/v1/goal-loops/{loopId}/go-on',
+      ({ params, refuse }) => loops.goOn(params.loopId ?? '', refuse),
+    ),
+    write<NoteGoalLoopLookedData, NoteGoalLoopLookedResponse>(
+      '/api/v1/goal-loops/{loopId}/look',
+      ({ params, refuse }) => loops.look(params.loopId ?? '', refuse),
+    ),
+    write<RaiseGoalLoopBudgetData, RaiseGoalLoopBudgetResponse>(
+      '/api/v1/goal-loops/{loopId}/budget',
+      ({ params, body, refuse }) =>
+        loops.raise(params.loopId ?? '', body as RaiseGoalLoopBudgetData['body'], refuse),
+    ),
+    write<SignOffGoalLoopData, SignOffGoalLoopResponse>(
+      '/api/v1/goal-loops/{loopId}/sign-off',
+      ({ params, body, refuse }) =>
+        loops.signOff(params.loopId ?? '', body as SignOffGoalLoopData['body'], refuse),
     ),
     {
       method: 'GET',

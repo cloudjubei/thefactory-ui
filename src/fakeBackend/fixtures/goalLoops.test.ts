@@ -51,7 +51,9 @@ describe('the sample goal loop', () => {
       [FAKE.reportMissing, reading.reportMissing],
       [FAKE.stopped, round.stopped],
       [FAKE.agentNotStarted, round.agentNotStarted],
-      [FAKE.rejected, round.rejected],
+      [FAKE.rejected(), round.rejected],
+      [FAKE.waitPartlyBroughtIn('a'), wait.partlyBroughtIn('a')],
+      [FAKE.rejected('a'), `${round.rejected}: a`],
       [FAKE.notConfirmed('a'), round.notConfirmed('a')],
       [FAKE.limit('a', 'b'), shown.limit('a', 'b')],
       [FAKE.fixtureName('a'), shown.fixtureName('a')],
@@ -93,6 +95,8 @@ describe('the sample goal loop', () => {
     expect(FAKE_GOAL_LOOP_EVENT).toBe(GOAL_LOOP_UPDATE_EVENT)
   })
 
+  const isMoved = ({ why }: GoalLoopView['rounds'][number]) => why.startsWith(FAKE.notConfirmed(''))
+
   it('adds up in every scene: numbers, money, commits and batches', () => {
     for (const scene of WITH_LOOP) {
       const loop = loopOf(scene)
@@ -111,12 +115,15 @@ describe('the sample goal loop', () => {
         if (round.after !== undefined)
           expect(round.repaired, at).toHaveLength(round.before - round.after)
         if (round.endedAt) expect(round.startedAt, at).toBeLessThan(round.endedAt)
-        if (round.result !== 'kept') continue
+        const wasKept = round.result === 'kept' || isMoved(round)
+        if (!wasKept) continue
         expect(round.repaired.length, at).toBeGreaterThanOrEqual(2)
         level = round.after!
         tip = round.commit!
       }
-      expect(loop.now, scene).toBe(level)
+      const taken = loop.rounds.find(isMoved)
+      expect(taken !== undefined, scene).toBe(scene === 'not-confirmed')
+      expect(loop.now, scene).toBe(taken ? taken.before : level)
       const cost = loop.rounds.reduce((sum, round) => sum + round.costUsd, 0)
       expect(loop.spentUsd, scene).toBeCloseTo(cost)
       expect(loop.spentUsd, scene).toBeLessThanOrEqual(loop.budgetUsd)
@@ -131,6 +138,7 @@ describe('the sample goal loop', () => {
       needs: { 2: 'its budget, raised since' },
       'needs-pasted': { 2: 'its budget, raised since' },
       'not-brought-in': { 2: 'its budget, raised since' },
+      'checkout-behind': { 2: 'its budget, raised since' },
       'not-confirmed': { 2: 'its budget, raised since' },
       budget: { 3: 'its budget' },
       reached: { 4: 'the target' },
@@ -155,7 +163,7 @@ describe('the sample goal loop', () => {
     const { signedOff, keptOnly } = GOAL_LOOP_COPY.round
     for (const scene of ['working', 'needs', 'host-fault', 'stopped'] as const)
       expect(note(scene), scene).toBe(keptOnly)
-    for (const scene of ['budget', 'reached', 'ended'] as const)
+    for (const scene of ['budget', 'reached', 'ended', 'checkout-behind'] as const)
       expect(note(scene), scene).toBe(signedOff)
   })
 
@@ -193,6 +201,10 @@ describe('the sample goal loop', () => {
       title: 'The loop could not go on, twice',
       body: 'Its agent did not start. Nothing kept was lost.',
     })
+    expect(page('checkout-behind').banner).toMatchObject({
+      title: 'Your checkout did not follow',
+      body: expect.stringMatching(/^The work is in the base branch/),
+    })
     expect(page('between')).toMatchObject({
       header: { tone: { label: 'Working' } },
       quiet: 'Nothing yet. It goes on by itself.',
@@ -204,6 +216,10 @@ describe('the sample goal loop', () => {
     })
     expect(page('needs').needs).not.toHaveProperty('notice')
     expect(page('not-confirmed').banner?.body).toContain('2 tests that passed now fail.')
+    expect(loopOf('not-confirmed').rounds[14]).toMatchObject({
+      result: 'dropped',
+      why: 'did not hold on the project as it is now: 2 tests that passed now fail',
+    })
     expect(answer('none')).not.toHaveProperty('loop')
     expect(answer('none').goals[0]!.line).toBe('Counted tests failing: down to 0')
   })

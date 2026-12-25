@@ -105,9 +105,9 @@ describe('staying out of what the clients ship', () => {
   }
   const tsup = read(join(ROOT, 'tsup.config.ts'))
 
-  it('is reached by no other source of the package', () => {
+  it('is reached by no other source of the package but its tests, which never ship', () => {
     const reaching = sourcesUnder(join(ROOT, 'src'))
-      .filter((path) => !path.startsWith(HERE))
+      .filter((path) => !path.startsWith(HERE) && !isTest(path))
       .filter((path) => importsOf(read(path)).some(({ from }) => from.includes('fakeBackend')))
     expect(reaching.map((path) => relative(ROOT, path))).toEqual([])
   })

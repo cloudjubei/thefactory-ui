@@ -356,6 +356,7 @@ describe('the budget, going on and a start', () => {
     api.startGoalLoop.mockResolvedValue(AT_WORK)
     expect(await store.start(input)).toBe(true)
     expect(api.startGoalLoop).toHaveBeenLastCalledWith({
+      projectId: 'shop',
       goalId: 'goal-1',
       spendCapUsd: 250,
       runner: 'api',

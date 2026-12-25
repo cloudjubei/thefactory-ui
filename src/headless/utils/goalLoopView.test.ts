@@ -208,6 +208,20 @@ describe('the banner', () => {
     expect(banner!.body).toBe('The test report was missing. Nothing kept was lost.')
   })
 
+  it('says when the work is in the project and only the checkout did not follow', () => {
+    const text = GOAL_LOOP_TEXT.wait.partlyBroughtIn('error: unable to unlink a.ts')
+    const loop = waiting('host-fault', text)
+    expect(page(loop).banner).toEqual({
+      kind: 'fault',
+      tone: 'stuck',
+      title: 'Your checkout did not follow',
+      body: text,
+      actions: [{ kind: 'go-on', label: 'Go on' }],
+    })
+    expect(goalRoundPanel(loop, 3)!.note).toBe(GOAL_LOOP_COPY.round.signedOff)
+    expect(goalRoundPanel(waiting('host-fault', 'x'), 3)!.note).toBe(GOAL_LOOP_COPY.round.keptOnly)
+  })
+
   it('says why the kept changes no longer hold, and what going on does', () => {
     const text = GOAL_LOOP_TEXT.wait.notConfirmed(GOAL_LOOP_TEXT.round.damage(2))
     expect(page(waiting('not-confirmed', text)).banner).toMatchObject({
