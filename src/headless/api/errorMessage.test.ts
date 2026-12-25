@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorBodyField, errorStatus, isTimedOut } from './errorMessage'
+import { errorBodyField, errorStatus, extractErrorMessage, isTimedOut } from './errorMessage'
 
 describe('errorStatus', () => {
   it('reads the HTTP status of a failed backend call', () => {
@@ -42,5 +42,36 @@ describe('errorBodyField', () => {
     expect(errorBodyField(err, 'other')).toBeUndefined()
     expect(errorBodyField(new Error('boom'), 'signIn')).toBeUndefined()
     expect(errorBodyField({ isAxiosError: true }, 'signIn')).toBeUndefined()
+  })
+})
+
+describe('extractErrorMessage', () => {
+  const refused = (status: number, data: unknown) => ({
+    isAxiosError: true,
+    message: `Request failed with status code ${status}`,
+    response: { status, data },
+  })
+
+  it('says what the backend said', () => {
+    expect(extractErrorMessage(refused(409, { error: ' Not now. ' }), 'x')).toBe('Not now.')
+  })
+
+  it('says what a schema found wrong, not only the name of the status', () => {
+    const data = {
+      statusCode: 400,
+      code: 'FST_ERR_VALIDATION',
+      error: 'Bad Request',
+      message: 'body/note: Expected string length less or equal to 2000',
+    }
+    expect(extractErrorMessage(refused(400, data), 'x')).toBe(data.message)
+    const named = { error: 'Bad Request', code: 'FST_ERR_VALIDATION' }
+    expect(extractErrorMessage(refused(400, named), 'It did not go through.')).toBe(
+      'It did not go through.',
+    )
+  })
+
+  it('keeps the backend’s own sentence when its answer holds a message beside it', () => {
+    const data = { error: 'The push was refused.', message: 'exit code 1' }
+    expect(extractErrorMessage(refused(500, data), 'x')).toBe('The push was refused.')
   })
 })

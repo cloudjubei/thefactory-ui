@@ -179,6 +179,7 @@ export const GOAL_LOOP_COPY = {
     couldNotRun: 'The loop could not go on, twice',
     faultBody: (why: string) => `${why} The round’s work is safe and nothing was decided.`,
     faultBodyNoWork: (why: string) => `${why} Nothing kept was lost.`,
+    checkoutBehind: 'Your checkout did not follow',
     moved: 'The kept changes no longer hold',
     movedBody: (why: string) =>
       `The project changed since they were measured: ${why}. Going on drops these changes and starts from the project as it is now.`,
@@ -231,8 +232,7 @@ export const GOAL_LOOP_COPY = {
     whyReject: 'Why? The next rounds will know.',
     back: 'Back',
     reading: 'Reading the changes…',
-    rejectedWhy: 'rejected by you',
-    movedWhy: 'did not hold on the project as it is now',
+    rejectedWhy: (note?: string) => (note ? `rejected by you: ${note}` : 'rejected by you'),
   },
 
   start: {

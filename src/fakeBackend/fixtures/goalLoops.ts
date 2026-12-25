@@ -228,6 +228,7 @@ const WITH_OPEN_BATCH: readonly FakeGoalLoopSceneId[] = [
   'needs',
   'needs-pasted',
   'not-brought-in',
+  'checkout-behind',
   'not-confirmed',
 ]
 
@@ -285,6 +286,19 @@ export function fakeGoalLoopStopped(loop: GoalLoopView, now: number): GoalLoopVi
             endedAt: now,
             steps: endedSteps(round.steps.find((step) => step.state === 'now')?.name),
           },
+    ),
+  }
+}
+
+/** A loop with the kept rounds of its newest batch taken off, back at the number the batch began with. */
+export function fakeGoalBatchTakenOff(loop: GoalLoopView, why: string): GoalLoopView {
+  const batch = Math.max(...loop.rounds.map((round) => round.batch))
+  const off = loop.rounds.filter((round) => round.batch === batch && round.result === 'kept')
+  return {
+    ...loop,
+    now: off[0]?.before ?? loop.now,
+    rounds: loop.rounds.map((round) =>
+      off.includes(round) ? { ...round, result: 'dropped', why } : round,
     ),
   }
 }
@@ -470,8 +484,12 @@ export function fakeFreshGoalLoop(
 
 /** Why the sample loop could not go on: in the words of the tools. */
 const FAULT = TEXT.waitHostFault(TEXT.dockerAway)
+const CHECKOUT_BEHIND = TEXT.waitPartlyBroughtIn(
+  'unable to unlink src/graph/affectedSubgraph.ts: Permission denied',
+)
 const NOT_STARTED_FAULT = TEXT.waitHostFault(TEXT.agentNotStarted)
 const MOVED = TEXT.waitNotConfirmed(TEXT.damage(2))
+const MOVED_ROUNDS = TEXT.notConfirmed(TEXT.damage(2))
 
 function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): GoalLoopView {
   const rounds = sampleRounds(scene, now)
@@ -555,9 +573,16 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
         line: NOT_STARTED_FAULT,
         waits: { kind: 'host-fault', text: NOT_STARTED_FAULT, since },
       }
-    case 'not-confirmed':
+    case 'checkout-behind':
       return {
         ...base,
+        state: 'needs',
+        line: CHECKOUT_BEHIND,
+        waits: { kind: 'host-fault', text: CHECKOUT_BEHIND, since },
+      }
+    case 'not-confirmed':
+      return {
+        ...fakeGoalBatchTakenOff(base, MOVED_ROUNDS),
         state: 'needs',
         line: MOVED,
         waits: { kind: 'not-confirmed', text: MOVED, since },

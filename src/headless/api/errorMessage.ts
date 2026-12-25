@@ -35,11 +35,26 @@ export function isTimedOut(err: unknown): boolean {
   return ax.code === 'ECONNABORTED' || ax.code === 'ETIMEDOUT' || ax.response?.status === 408
 }
 
+const said = (text: unknown): string => (typeof text === 'string' ? text.trim() : '')
+
+const SCHEMA_REFUSAL_CODE = 'FST_ERR_VALIDATION'
+
+/**
+ * What a refusal says. A route answers with its own sentence in `error`. A
+ * request refused before its route, by a schema say, names only the status there:
+ * what was wrong is in `message`, where the route's answer let it through, else
+ * `fallback` says it better than “Bad Request”.
+ */
+function refusalText(data: Record<string, unknown> | undefined, fallback: string): string {
+  const isBeforeRoute = typeof data?.statusCode === 'number' || data?.code === SCHEMA_REFUSAL_CODE
+  return isBeforeRoute ? said(data?.message) || fallback : said(data?.error)
+}
+
 export function extractErrorMessage(err: unknown, fallback: string): string {
   const ax = asAxiosLike(err)
   if (ax) {
-    const fromBody = ax.response?.data?.error
-    if (typeof fromBody === 'string' && fromBody.trim().length > 0) return fromBody.trim()
+    const fromBody = refusalText(ax.response?.data, fallback)
+    if (fromBody) return fromBody
     const status = ax.response?.status
     if (status === 401)
       return 'Not authorized. Check the backend bearer token in Developer settings.'

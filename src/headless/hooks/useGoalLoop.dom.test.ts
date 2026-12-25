@@ -164,6 +164,7 @@ describe('useGoalLoop', () => {
     api.startGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
     await act(async () => void (await result.current.start.go()))
     expect(api.startGoalLoop).toHaveBeenCalledWith({
+      projectId: 'shop',
       goalId: 'goal-2',
       spendCapUsd: 1250.5,
       runner: 'cli',

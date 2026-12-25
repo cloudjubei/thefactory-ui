@@ -164,6 +164,13 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('not-started')} />,
       },
       {
+        id: 'checkout-behind',
+        title: 'Brought in, but not into the checkout',
+        description:
+          'An approved change is in the project, and the person’s checkout did not follow whole: what to put right, and Go on.',
+        render: () => <Loop answer={at('checkout-behind')} />,
+      },
+      {
         id: 'action-refused',
         title: 'An action refused',
         description:

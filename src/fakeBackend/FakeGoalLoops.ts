@@ -1,5 +1,10 @@
-import type { GoalLoopAnswer, GoalLoopView, GoalLoopWait, ProcessRun } from 'thefactory-tools/types'
-import type { GitDiffSummary } from '../headless/api/generated/types.gen'
+import type { GoalLoopAnswer, GoalLoopView, ProcessRun } from 'thefactory-tools/types'
+import type {
+  GitDiffSummary,
+  RaiseGoalLoopBudgetData,
+  SignOffGoalLoopData,
+  StartGoalLoopData,
+} from '../headless/api/generated/types.gen'
 import type { FakeRouteRequest } from './fakeBackendTypes'
 import {
   FAKE_GOAL_LOOP_EVENT,
@@ -11,6 +16,7 @@ import {
 } from './fixtures/goalLoopConstants'
 import {
   fakeFreshGoalLoop,
+  fakeGoalBatchTakenOff,
   fakeGoalLoopDiffOf,
   fakeGoalLoopScene,
   fakeGoalLoopStopped,
@@ -29,8 +35,6 @@ export interface FakeGoalLoopsOptions {
   now?: () => number
   emit?: (event: string, data: unknown) => void
 }
-
-type SignOffBody = { choice?: string; note?: string; commit?: string }
 
 /**
  * The fake's one goal loop, on the project the clients open first: it stands in
@@ -84,13 +88,16 @@ export class FakeGoalLoops {
     return { projectId, goals: [] }
   }
 
-  start(body: { goalId?: string; spendCapUsd?: number }, refuse: Refuse): GoalLoopAnswer {
-    const goal = this._answer.goals.find((held) => held.id === body.goalId)
+  start(body: StartGoalLoopData['body'], refuse: Refuse): GoalLoopAnswer {
+    const { goals } = this.read(body.projectId, refuse)
+    const goal = goals.find((held) => held.id === body.goalId)
     if (!goal) return refuse(404, REFUSED.goalMissing)
+    const budgetUsd = body.spendCapUsd
+    if (!(budgetUsd >= FAKE_GOAL_ROUND_USD)) {
+      return refuse(400, REFUSED.budget(FAKE_GOAL_ROUND_USD))
+    }
     const { loop } = this._answer
     if (loop && !this._isOver(loop)) return refuse(409, REFUSED.live(loop.name))
-    const budgetUsd = body.spendCapUsd ?? 0
-    if (budgetUsd < FAKE_GOAL_ROUND_USD) return refuse(400, REFUSED.budget(FAKE_GOAL_ROUND_USD))
     this._stoppedAt = undefined
     const fresh = fakeFreshGoalLoop(
       this._answer.projectId,
@@ -98,7 +105,12 @@ export class FakeGoalLoops {
       goal,
       { now: this._now(), budgetUsd },
     )
-    return this._put(this._nextRound(fresh))
+    const { runner, cliTool, cliModel } = body
+    const agent: GoalLoopView['agent'] =
+      runner === 'cli'
+        ? { runner, ...(cliTool ? { cli: cliTool } : {}), ...(cliModel ? { model: cliModel } : {}) }
+        : fresh.agent
+    return this._put(this._nextRound({ ...fresh, agent }))
   }
 
   stop(loopId: string, refuse: Refuse): GoalLoopAnswer {
@@ -131,7 +143,10 @@ export class FakeGoalLoops {
     const { waits } = loop
     if (waits?.kind === 'host-fault') {
       const open = loop.rounds.find((round) => !round.result)
-      if (!open) return this._put(this._nextRound(loop, this._openBatch(loop)))
+      if (!open) {
+        const isApproved = waits.text.startsWith(TEXT.waitPartlyBroughtIn(''))
+        return this._put(this._nextRound(loop, isApproved ? undefined : this._openBatch(loop)))
+      }
       const rounds = loop.rounds.filter((round) => round !== open)
       return this._put(
         fakeGoalLoopWithRound(
@@ -148,24 +163,32 @@ export class FakeGoalLoops {
       )
     }
     if (waits?.kind !== 'not-confirmed') return refuse(409, REFUSED.nothingToGoOnFrom)
-    return this._put(this._nextRound(this._without(loop, this._why(waits))))
+    return this._put(this._nextRound(loop))
   }
 
-  /** Raise the budget; a loop that waited for it goes on with its next round. */
-  raise(loopId: string, byUsd: number | undefined, refuse: Refuse): GoalLoopAnswer {
+  /** Raise the budget; a loop that waited for it goes on once a whole round fits in what is left. */
+  raise(
+    loopId: string,
+    { byUsd }: RaiseGoalLoopBudgetData['body'],
+    refuse: Refuse,
+  ): GoalLoopAnswer {
     const loop = this._loop(loopId, refuse)
-    if (!byUsd || !(byUsd > 0)) return refuse(400, REFUSED.raise)
+    if (!(byUsd > 0)) return refuse(400, REFUSED.raise)
+    if (this._isOver(loop)) return refuse(409, REFUSED.alreadyEnded)
     const raised = { ...loop, budgetUsd: loop.budgetUsd + byUsd }
-    return this._put(loop.waits?.kind === 'budget' ? this._nextRound(raised) : raised)
+    const goesOn =
+      loop.waits?.kind === 'budget' && raised.budgetUsd - raised.spentUsd >= FAKE_GOAL_ROUND_USD
+    return this._put(goesOn ? this._nextRound(raised) : raised)
   }
 
-  signOff(loopId: string, body: SignOffBody, refuse: Refuse): GoalLoopAnswer {
+  signOff(loopId: string, body: SignOffGoalLoopData['body'], refuse: Refuse): GoalLoopAnswer {
     const loop = this._loop(loopId, refuse)
     const pack = loop.waits?.signOff
     if (!pack) return refuse(409, REFUSED.notAtSignOff)
     if (body.commit !== pack.confirmation.commit) return refuse(409, REFUSED.otherCommit)
     if (body.choice === 'reject') {
-      return this._put(this._nextRound(this._without(loop, TEXT.rejected)))
+      const why = TEXT.rejected(body.note?.trim())
+      return this._put(this._nextRound(fakeGoalBatchTakenOff(loop, why)))
     }
     if (pack.after > loop.target) return this._put(this._nextRound(loop))
     const { waits: _waits, ...rest } = loop
@@ -213,22 +236,6 @@ export class FakeGoalLoops {
       since: this._now(),
       costUsd: 0,
     })
-  }
-
-  private _why({ text }: GoalLoopWait): string {
-    const said = TEXT.waitNotConfirmed('')
-    return TEXT.notConfirmed(text.startsWith(said) ? text.slice(said.length) : text)
-  }
-
-  /** The loop with its newest batch taken off again, back at the number it began with. */
-  private _without(loop: GoalLoopView, why: string): GoalLoopView {
-    const batch = this._openBatch(loop)
-    const off = loop.rounds.filter((r) => r.batch === batch && r.result === 'kept')
-    return {
-      ...loop,
-      now: off[0]?.before ?? loop.now,
-      rounds: loop.rounds.map((r) => (off.includes(r) ? { ...r, result: 'dropped', why } : r)),
-    }
   }
 
   private _put(loop: GoalLoopView): GoalLoopAnswer {

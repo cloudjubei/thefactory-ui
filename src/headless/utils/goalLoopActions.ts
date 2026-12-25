@@ -23,12 +23,6 @@ function takenOff(loop: GoalLoopView, rounds: readonly number[], why: string): G
   }
 }
 
-/** The kept rounds nobody signed off yet: those of the newest batch. */
-function openBatch(loop: GoalLoopView): number[] {
-  const batch = Math.max(0, ...loop.rounds.map((round) => round.batch))
-  return loop.rounds.filter((round) => round.batch === batch).map((round) => round.n)
-}
-
 /** The steps of a round dropped where it stood: it has its verdict, and was not measured. */
 const droppedSteps = (steps: GoalRoundView['steps']): GoalRoundView['steps'] =>
   steps.map((step, at) => {
@@ -76,14 +70,14 @@ export function applyGoalLoopAction(
         budgetUsd: action.toUsd,
       }
     case 'go-on':
-      if (loop.waits?.kind === 'host-fault') return goingOn(loop)
-      if (loop.waits?.kind !== 'not-confirmed') return loop
-      return goingOn(takenOff(loop, openBatch(loop), signOff.movedWhy))
+      return loop.waits?.kind === 'host-fault' || loop.waits?.kind === 'not-confirmed'
+        ? goingOn(loop)
+        : loop
     case 'sign-off': {
       const pack = loop.waits?.signOff
       if (!pack || pack.confirmation.commit !== action.commit) return loop
       if (action.choice === 'reject') {
-        return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy))
+        return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy(action.note)))
       }
       const next = goingOn(loop)
       return pack.after <= loop.target ? { ...next, state: 'reached' } : next

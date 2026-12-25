@@ -5,9 +5,14 @@ import type {
   GoalRoundStepName,
   GoalRoundView,
   GoalSummary,
-  ProcessDecisionClient,
 } from 'thefactory-tools/types'
-import type { GitDiffSummary } from '../api/generated'
+import type {
+  GitDiffSummary,
+  RaiseGoalLoopBudgetData,
+  SignOffGoalLoopData,
+  StartGoalLoopData,
+  StopGoalLoopData,
+} from '../api/generated'
 import type { LaunchAgentPickMetadata } from './launchAgentPickTypes'
 import type { GitChangeFile } from './processRunChangesTypes'
 import type { ProcessStatusTone } from './processView'
@@ -56,19 +61,16 @@ export type GoalLoopAction =
     }
 
 /** Body of `POST /goal-loops`. */
-export type GoalLoopStartBody = LaunchAgentPickMetadata & {
-  goalId: string
-  spendCapUsd: number
-  decidedVia: ProcessDecisionClient
-}
+export type GoalLoopStartBody = StartGoalLoopData['body']
 
-/** Body of `POST /goal-loops/:id/sign-off`. */
-export type GoalLoopSignOffBody = {
-  choice: 'approve' | 'reject'
-  note?: string
-  commit: string
-  decidedVia: ProcessDecisionClient
-}
+/** Body of what is only decided, not filled in: stop, start again, go on. */
+export type GoalLoopDecidedBody = StopGoalLoopData['body']
+
+/** Body of `POST /goal-loops/:loopId/budget`. */
+export type GoalLoopBudgetBody = RaiseGoalLoopBudgetData['body']
+
+/** Body of `POST /goal-loops/:loopId/sign-off`. */
+export type GoalLoopSignOffBody = SignOffGoalLoopData['body']
 
 /** The two ends of a change: its base, and the commit that holds it. */
 export type GoalLoopDiffRef = { from: string; commit: string }

@@ -1,7 +1,7 @@
 import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
-import { readFileSync } from 'node:fs'
 import { FAKE_GROUP_ID, FAKE_GROUPS } from './fixtures/projects'
 import { describe, expect, it, vi } from 'vitest'
+import { sdkOperations } from '../headless/utils/testUtils/sdkContract'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import {
   FAKE_BACKEND_HAND_WRITTEN_ROUTES,
@@ -34,17 +34,6 @@ import { FAKE_VARIANT_RUN_ID } from './fixtures/variantRun'
 
 const TOKEN = 'fake-token'
 const FAKE_BACKEND_ROUTES = fakeBackendRoutes()
-
-const sdkOperations = () => {
-  const sdk = readFileSync(new URL('../headless/api/generated/sdk.gen.ts', import.meta.url), 'utf8')
-  const operations = new Set<string>()
-  for (const [, method, url] of sdk.matchAll(
-    /\.(get|post|put|patch|delete)<[\s\S]*?url: '([^']+)'/g,
-  )) {
-    operations.add(`${method?.toUpperCase()} ${url}`)
-  }
-  return operations
-}
 
 const get = (pathname: string, search = '') =>
   answerFakeRequest(
@@ -277,8 +266,11 @@ describe('fakeBackendRoutes', () => {
     const project = `/api/v1/projects/${FAKE_PROJECT_ID}`
     const read = () =>
       (answer('GET', `${project}/goal-loop`).body as { loop: Record<string, unknown> }).loop
-    const act = (action: string, body: unknown = {}) =>
-      answer('POST', `/api/v1/goal-loops/${String(read().id)}/${action}`, body)
+    const act = (action: string, body: object = {}) =>
+      answer('POST', `/api/v1/goal-loops/${String(read().id)}/${action}`, {
+        ...body,
+        decidedVia: 'web',
+      })
     const show = (scene: string) => answer('POST', '/api/v1/fake/goal-loop-scene', { scene })
 
     const { signOff } = read().waits as {
@@ -306,7 +298,12 @@ describe('fakeBackendRoutes', () => {
     expect(show('none').status).toBe(200)
     expect(read()).toBeUndefined()
     expect(
-      answer('POST', '/api/v1/goal-loops', { goalId: 'fake-goal-breaks', spendCapUsd: 250 }).status,
+      answer('POST', '/api/v1/goal-loops', {
+        projectId: FAKE_PROJECT_ID,
+        goalId: 'fake-goal-breaks',
+        spendCapUsd: 250,
+        decidedVia: 'web',
+      }).status,
     ).toBe(200)
     expect(answer('GET', '/api/v1/fake/goal-loop-scene').body).toMatchObject({ scene: 'none' })
     expect(show('x').status).toBe(404)

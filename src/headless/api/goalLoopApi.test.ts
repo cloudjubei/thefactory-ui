@@ -23,10 +23,11 @@ beforeEach(() => {
 })
 
 describe('the goal loop’s calls', () => {
-  it('reads a project’s answer, its id encoded', async () => {
+  it('reads a project’s answer', async () => {
     expect(await readGoalLoop('web app')).toBe('answer')
-    expect(client.get).toHaveBeenCalledWith({
-      url: '/api/v1/projects/web%20app/goal-loop',
+    expect(client.get.mock.calls[0]![0]).toMatchObject({
+      url: '/api/v1/projects/{projectId}/goal-loop',
+      path: { projectId: 'web app' },
       throwOnError: true,
     })
   })
@@ -35,7 +36,6 @@ describe('the goal loop’s calls', () => {
     ['stop', () => stopGoalLoop('a b', VIA), VIA],
     ['revive', () => reviveGoalLoop('a b', VIA), VIA],
     ['go-on', () => goOnGoalLoop('a b', VIA), VIA],
-    ['look', () => lookAtGoalLoop('a b'), {}],
     ['budget', () => raiseGoalLoopBudget('a b', { ...VIA, byUsd: 250 }), { ...VIA, byUsd: 250 }],
     [
       'sign-off',
@@ -46,14 +46,32 @@ describe('the goal loop’s calls', () => {
     expect(await call()).toBe('answer')
     expect(client.post).toHaveBeenCalledTimes(1)
     expect(client.post.mock.calls[0]![0]).toMatchObject({
-      url: `/api/v1/goal-loops/a%20b/${action}`,
+      url: `/api/v1/goal-loops/{loopId}/${action}`,
+      path: { loopId: 'a b' },
       body,
       throwOnError: true,
     })
   })
 
-  it('starts one with the agent in a launch’s own fields', async () => {
-    const body = { ...VIA, goalId: 'g', spendCapUsd: 250, runner: 'cli', cliTool: 'codex' } as const
+  it('notes a look without a body, which its route does not take', async () => {
+    expect(await lookAtGoalLoop('a b')).toBe('answer')
+    expect(client.post.mock.calls[0]![0]).toMatchObject({
+      url: '/api/v1/goal-loops/{loopId}/look',
+      path: { loopId: 'a b' },
+      throwOnError: true,
+    })
+    expect(client.post.mock.calls[0]![0]).not.toHaveProperty('body')
+  })
+
+  it('starts one on a project’s goal, with the agent in a launch’s own fields', async () => {
+    const body = {
+      ...VIA,
+      projectId: 'p',
+      goalId: 'g',
+      spendCapUsd: 250,
+      runner: 'cli',
+      cliTool: 'codex',
+    } as const
     await startGoalLoop(body)
     expect(client.post.mock.calls[0]![0]).toMatchObject({ url: '/api/v1/goal-loops', body })
   })

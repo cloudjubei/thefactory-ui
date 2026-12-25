@@ -82,6 +82,7 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     'not-brought-in': { answer: at('not-brought-in') },
     'host-fault': { answer: at('host-fault') },
     'not-started': { answer: at('not-started') },
+    'checkout-behind': { answer: at('checkout-behind') },
     'action-refused': {
       answer: at('host-fault'),
       steps: [{ press: 'Go on' }],

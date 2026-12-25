@@ -25,6 +25,7 @@ import {
 import { GOAL_LOOP_COPY } from '../utils/goalLoopViewConstants'
 import type {
   GoalLoopAction,
+  GoalLoopDecidedBody,
   GoalLoopDiffRef,
   GoalLoopDiffState,
   GoalLoopStart,
@@ -149,7 +150,7 @@ export class GoalLoopStore {
 
   private async _act(
     action: GoalLoopAction,
-    send: (decided: { decidedVia: ProcessDecisionClient }) => Promise<GoalLoopAnswer>,
+    send: (decided: GoalLoopDecidedBody) => Promise<GoalLoopAnswer>,
   ): Promise<boolean> {
     const { pending } = this._state
     const twice = goalLoopActionWaits(action)
@@ -181,7 +182,7 @@ export class GoalLoopStore {
 
   private async _send(
     action: GoalLoopAction,
-    send: (decided: { decidedVia: ProcessDecisionClient }) => Promise<GoalLoopAnswer>,
+    send: (decided: GoalLoopDecidedBody) => Promise<GoalLoopAnswer>,
   ): Promise<boolean> {
     const answers = this._answers
     try {
@@ -216,7 +217,13 @@ export class GoalLoopStore {
     try {
       await this._settle(
         answers,
-        await startGoalLoop({ ...agent, goalId, spendCapUsd, decidedVia: this._client() }),
+        await startGoalLoop({
+          ...agent,
+          projectId: this._projectId,
+          goalId,
+          spendCapUsd,
+          decidedVia: this._client(),
+        }),
       )
       this._set({ starting: false, choosing: false })
       return true

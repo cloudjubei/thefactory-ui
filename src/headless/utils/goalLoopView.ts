@@ -99,6 +99,12 @@ const withStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text
 const withoutStop = (text: string): string => text.replace(/\.$/, '')
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
+const [PARTLY_IN = ''] = GOAL_LOOP_TEXT.wait.partlyBroughtIn('\n').split('\n')
+
+/** Whether it waits because an approved change is in the project, and only the person's checkout did not follow. */
+const isPartlyIn = ({ waits }: GoalLoopView): boolean =>
+  waits?.kind === 'host-fault' && waits.text.startsWith(PARTLY_IN)
+
 /**
  * What stopped it, twice: a round that could not be measured, or something before
  * that. Only a round still open keeps its work: one that ended void was taken off.
@@ -142,6 +148,15 @@ function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
     }
   }
   if (loop.state !== 'needs' || !loop.waits) return undefined
+  if (isPartlyIn(loop)) {
+    return {
+      kind: 'fault',
+      tone: 'stuck',
+      title: banner.checkoutBehind,
+      body: loop.waits.text,
+      actions: goOn,
+    }
+  }
   if (loop.waits.kind === 'host-fault') {
     const why = reasonOf(loop.waits.text, GOAL_LOOP_TEXT.wait.hostFault)
     return {
@@ -429,13 +444,14 @@ const [GOAL_CHANGED = ''] = ENDED.goalChanged(['\n']).split('\n')
 
 /**
  * Whether a kept round is in the project already. A loop's answer does not say
- * so of a round: a batch after it, a reached target, an empty budget and an end
- * by its own limit each mean that its own batch was signed off. A loop that ended
- * because its goal changed brought nothing more in.
+ * so of a round: a batch after it, a reached target, an empty budget, an end by
+ * its own limit and a checkout that did not follow an approved change each mean
+ * that its own batch was signed off. A loop that ended because its goal changed
+ * brought nothing more in.
  */
 function isSignedOff(loop: GoalLoopView, round: GoalRoundView): boolean {
   const { state, line = '' } = loop
-  if (state === 'reached' || state === 'budget') return true
+  if (state === 'reached' || state === 'budget' || isPartlyIn(loop)) return true
   if (state === 'ended' && line !== ENDED.specChanged && !line.startsWith(GOAL_CHANGED)) return true
   return loop.rounds.some((other) => other.batch > round.batch)
 }
