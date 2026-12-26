@@ -7583,6 +7583,12 @@ export type ExternalFetchResult = {
   note?: string
 }
 
+export type ChatReviewInMerge = {
+  runId: string
+  branch: string
+  reason: string
+}
+
 export type CliChatCursorMessage = {
   id: string
   text: string
@@ -7996,6 +8002,16 @@ export type CliRunReviewUnfit = {
   fileCount: number
 }
 
+export type CliRunReviewRange = {
+  baseSha: string
+  headSha: string
+}
+
+export type CliRunReviewDiscard = {
+  ranges: Array<CliRunReviewRange>
+  takenOutBy?: string
+}
+
 export type CliRunReview = {
   branch: string
   baseSha: string
@@ -8033,6 +8049,8 @@ export type CliRunReview = {
     fileCount: number
   }
   discardedOnBranch?: Array<string>
+  replaced?: Array<CliRunReviewRange>
+  discards?: Array<CliRunReviewDiscard>
 }
 
 export type CliRunLandFailureReason =
@@ -8224,6 +8242,8 @@ export type CliRun = {
       fileCount: number
     }
     discardedOnBranch?: Array<string>
+    replaced?: Array<CliRunReviewRange>
+    discards?: Array<CliRunReviewDiscard>
   }
   landFailure?: {
     reason: CliRunLandFailureReason
@@ -8561,6 +8581,8 @@ export type CliRunSummary = {
       fileCount: number
     }
     discardedOnBranch?: Array<string>
+    replaced?: Array<CliRunReviewRange>
+    discards?: Array<CliRunReviewDiscard>
   }
   landFailure?: {
     reason: CliRunLandFailureReason
@@ -8699,6 +8721,8 @@ export type ChatOpenChangesRebuild =
           fileCount: number
         }
         discardedOnBranch?: Array<string>
+        replaced?: Array<CliRunReviewRange>
+        discards?: Array<CliRunReviewDiscard>
       }
       alreadyInCheckout?: boolean
       replacedRunIds: Array<string>
@@ -9480,6 +9504,8 @@ export type CliRunApproveResult = {
         fileCount: number
       }
       discardedOnBranch?: Array<string>
+      replaced?: Array<CliRunReviewRange>
+      discards?: Array<CliRunReviewDiscard>
     }
     landFailure?: {
       reason: CliRunLandFailureReason
@@ -35245,6 +35271,16 @@ export type WebStartSpec = {
   args: Array<string>
   readyPath: string
   timeoutMs: number
+}
+
+export type ProjectTestFileOutcome = 'passed' | 'failed' | 'timed-out' | 'error' | 'not-run'
+
+export type ProjectTestFileRun = {
+  file: string
+  sha: string
+  outcome: ProjectTestFileOutcome
+  summary: string
+  run: ProjectCheckRunResult
 }
 
 export type ConfigLiteral =
