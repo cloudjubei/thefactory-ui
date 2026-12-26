@@ -129,6 +129,7 @@ export const FAKE_GOAL_LOOP_LIMITS_SHOWN: readonly string[] = [
   'If these tests run on small sample projects, passing them does not show that a real project gets better.',
   'The changed code runs in the same container as the tests and writes the same report. Code written to fake a pass would show only in the change itself.',
   'Where a test takes its limit from the product’s code, a round may change that limit: it is listed first, not refused.',
+  'A unit test that a round adds to an old test file is mostly not listed. What it changes and leaves changed can make the older tests of that file pass.',
 ]
 
 /** Why the fake refuses, word for word as the real backend does. */
