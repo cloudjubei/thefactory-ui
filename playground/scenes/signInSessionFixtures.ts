@@ -57,6 +57,13 @@ const WITH_ALTERNATIVE = prompt({
   alternative: 'Use a code instead',
 })
 
+const PLAN_QUESTION = 'Select a plan for sam@acme.dev'
+const PLANS = [
+  { label: 'Starter quota', answer: '1' },
+  { label: 'Pro', answer: '2' },
+  { label: 'Team standard (business)', answer: '3' },
+]
+
 /** Every state of a sign-in that shows a prompt, by the id its scene state and its mobile view share. */
 export const SIGN_IN_PROMPTS: Record<string, SignInSessionView> = {
   starting: view(prompt({ message: 'Starting the sign-in…' })),
@@ -76,8 +83,14 @@ export const SIGN_IN_PROMPTS: Record<string, SignInSessionView> = {
   ),
   choice: view(
     prompt({
-      message: 'Select a plan for sam@acme.dev:\n1. Starter quota\n2. Work plan',
-      input: { label: 'Type the number of your choice' },
+      input: { label: PLAN_QUESTION, choices: PLANS.slice(0, 1) },
+    }),
+  ),
+  choices: view(prompt({ input: { label: PLAN_QUESTION, choices: PLANS } })),
+  'choice-refused': view(
+    prompt({
+      problem: 'That choice was not taken. Choose again.',
+      input: { label: PLAN_QUESTION, choices: PLANS },
     }),
   ),
   alternative: view(WITH_ALTERNATIVE),

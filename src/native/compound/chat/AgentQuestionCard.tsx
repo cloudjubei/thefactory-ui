@@ -24,6 +24,7 @@ import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import QuestionPicker, { AgentsPickPill } from './QuestionPicker'
 import AnswerFiles from '../process/AnswerFiles'
+import ChoiceRow from '../ChoiceRow'
 import type { ChatAttachmentFile } from '../../../headless/api'
 
 export interface AgentQuestionCardProps {
@@ -49,61 +50,6 @@ function formatRaw(v: unknown): string {
   } catch {
     return String(v)
   }
-}
-
-function OptionRow({
-  option,
-  disabled,
-  onSend,
-}: {
-  option: AgentQuestionOption
-  disabled: boolean
-  onSend: () => void
-}) {
-  const { theme } = useNativeTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onSend}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderWidth: 1,
-        borderColor: theme.border.default,
-        borderRadius: nativeRadii[2],
-        backgroundColor: theme.surface.raised,
-        opacity: disabled ? 0.6 : 1,
-      }}
-    >
-      <View
-        style={{
-          width: 18,
-          height: 18,
-          borderRadius: 9,
-          borderWidth: 1.5,
-          borderColor: theme.border.strong,
-        }}
-      />
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
-            {option.label}
-          </Text>
-          {option.recommended ? <AgentsPickPill /> : null}
-        </View>
-        {option.detail ? (
-          <Text style={{ fontSize: 12, color: theme.text.secondary }}>{option.detail}</Text>
-        ) : null}
-      </View>
-      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.accent.primary }}>
-        {QUESTION_OPTION_SEND}
-      </Text>
-    </Pressable>
-  )
 }
 
 /**
@@ -145,11 +91,14 @@ export default function AgentQuestionCard({
 
   const locked = busy || disabled === true
   const renderOption = (option: AgentQuestionOption) => (
-    <OptionRow
+    <ChoiceRow
       key={option.label}
-      option={option}
+      label={option.label}
+      detail={option.detail}
+      badge={option.recommended ? <AgentsPickPill /> : null}
+      action={QUESTION_OPTION_SEND}
       disabled={locked}
-      onSend={() => send(option.label)}
+      onPress={() => send(option.label)}
     />
   )
   const longContext = context !== undefined && context.length > LONG_CONTEXT

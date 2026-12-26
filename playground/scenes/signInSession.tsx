@@ -62,7 +62,15 @@ const CARD: Record<Device, string> = {
   phone: 'h-[640px] w-[390px]',
 }
 
-function PromptScene({ view, device = 'desktop' }: { view: SignInSessionView; device?: Device }) {
+function PromptScene({
+  view,
+  device = 'desktop',
+  onAnswer = noop,
+}: {
+  view: SignInSessionView
+  device?: Device
+  onAnswer?: () => void
+}) {
   return (
     <div
       className={`${CARD[device]} flex max-w-full flex-col overflow-hidden rounded-lg border border-(--border-subtle)`}
@@ -70,12 +78,17 @@ function PromptScene({ view, device = 'desktop' }: { view: SignInSessionView; de
       <SignInSessionPanel
         view={view}
         onClose={noop}
-        onAnswer={noop}
+        onAnswer={onAnswer}
         onOpenPage={noop}
         onAlternative={noop}
       />
     </div>
   )
+}
+
+function ChoiceScene({ view }: { view: SignInSessionView }) {
+  const [answering, setAnswering] = useState(false)
+  return <PromptScene view={{ ...view, answering }} onAnswer={() => setAnswering(true)} />
 }
 
 function ReturnScene({ state }: { state: SignInReturnState }) {
@@ -146,7 +159,7 @@ export const SIGN_IN_SESSION_SCENES: Scene[] = [
     group: 'Settings',
     wide: true,
     description:
-      'One way to sign in to an outside service, used wherever the app needs one. Pressing a sign-in button opens the provider’s page in the device’s own default browser, from that same press: a new tab on the web, the system browser on the desktop and the phone. Saved passwords, passkeys, autocomplete, existing sessions and copying all work there. The app keeps a small card open: "Finish signing in in your browser", Open sign-in page to open it again, a code to type there shown large with Copy (copied as the page opened), a field for a code the page gives back, and under "Not back in Overseer?" the way back when the browser cannot reach this machine: the provider’s own other way when it has one, else a field for the address the browser ended on, with Paste. When the provider sends the browser back, the backend keeps the sign-in and the browser goes back into the app (overseer:// on the desktop, thefactory-overseer:// on the phone; on the web the tab closes itself); the card closes by itself, with nothing to press. A recording site is the one exception: the backend fetches recordings through its own browser profile, so its sign-in stays inside the app as a live page, opened out of sight on the backend and shown here as it paints; clicks, scrolling and typing go to that page, with no address bar and no pick or mark tools. Above either: what is being signed in to, the line "This closes by itself once you’re signed in", and Close. Close ends the sign-in by hand. A press beside the dialog or Escape does not close it. Nobody signing in for 15 minutes closes it too, and whoever started it says so. On a phone it is a screen of its own, pushed over the screen pressed on.',
+      'One way to sign in to an outside service, used wherever the app needs one. Pressing a sign-in button opens the provider’s page in the device’s own default browser, from that same press: a new tab on the web, the system browser on the desktop and the phone. Saved passwords, passkeys, autocomplete, existing sessions and copying all work there. The app keeps a small card open: "Finish signing in in your browser", Open sign-in page to open it again, a code to type there shown large with Copy (copied as the page opened), a field for a code the page gives back, a row to press for each answer to a question, and under "Not back in Overseer?" the way back when the browser cannot reach this machine: the provider’s own other way when it has one, else a field for the address the browser ended on, with Paste. When the provider sends the browser back, the backend keeps the sign-in and the browser goes back into the app (overseer:// on the desktop, thefactory-overseer:// on the phone; on the web the tab closes itself); the card closes by itself, with nothing to press. A recording site is the one exception: the backend fetches recordings through its own browser profile, so its sign-in stays inside the app as a live page, opened out of sight on the backend and shown here as it paints; clicks, scrolling and typing go to that page, with no address bar and no pick or mark tools. Above either: what is being signed in to, the line "This closes by itself once you’re signed in", and Close. Close ends the sign-in by hand. A press beside the dialog or Escape does not close it. Nobody signing in for 15 minutes closes it too, and whoever started it says so. On a phone it is a screen of its own, pushed over the screen pressed on.',
     states: [
       {
         id: 'page',
@@ -205,8 +218,20 @@ export const SIGN_IN_SESSION_SCENES: Scene[] = [
         id: 'prompt-choice',
         title: 'A question after the code',
         description:
-          'A command-line tool can ask one more thing once its code is taken, such as which plan to use. Its question shows with its numbered options as the tool prints them, and the field takes the number. When the tool turns a number down, its words come above the question.',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS.choice!} />,
+          'A command-line tool can ask one more thing once its code is taken, such as which plan to use. Each answer is a row, the same row an agent’s question offers, and one press sends it. The pressed row turns while its answer is on its way, and the others wait. Press one to see it.',
+        render: () => <ChoiceScene view={SIGN_IN_PROMPTS.choice!} />,
+      },
+      {
+        id: 'prompt-choices',
+        title: 'A question after the code: several answers',
+        description: 'One row each, in the order the tool gives them.',
+        render: () => <ChoiceScene view={SIGN_IN_PROMPTS.choices!} />,
+      },
+      {
+        id: 'prompt-choice-refused',
+        title: 'A question after the code: the answer was not taken',
+        description: 'Why, above the question; the rows can be pressed again.',
+        render: () => <ChoiceScene view={SIGN_IN_PROMPTS['choice-refused']!} />,
       },
       {
         id: 'prompt-finishing',

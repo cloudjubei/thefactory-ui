@@ -19,6 +19,7 @@ import type { AgentQuestionOption } from '../../../headless/utils/agentQuestionT
 import type { PendingQuestionGrant } from '../../../headless/utils/chatTypes'
 import QuestionPicker, { AgentsPickPill } from './QuestionPicker'
 import AnswerFiles from '../process/AnswerFiles'
+import ChoiceRow from '../ChoiceRow'
 
 export type AgentQuestionCardProps = {
   /** The parked `askUser` action — its parsed question and its answer channel. */
@@ -41,41 +42,6 @@ function formatRaw(v: unknown): string {
   } catch {
     return String(v)
   }
-}
-
-function OptionRow({
-  option,
-  disabled,
-  onSend,
-}: {
-  option: AgentQuestionOption
-  disabled: boolean
-  onSend: () => void
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onSend}
-      className="flex w-full items-center gap-2.5 rounded-lg border border-(--border-default) bg-(--surface-raised) px-3 py-2.5 text-left hover:border-(--accent-primary) hover:bg-(--accent-soft-bg) disabled:opacity-60"
-    >
-      <span className="h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-(--border-strong)" />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 text-[13px] font-semibold text-(--text-primary) wrap-break-word">
-            {option.label}
-          </span>
-          {option.recommended ? <AgentsPickPill /> : null}
-        </span>
-        {option.detail ? (
-          <span className="text-[12px] text-(--text-secondary)">{option.detail}</span>
-        ) : null}
-      </span>
-      <span className="shrink-0 text-[12px] font-semibold text-(--accent-primary)">
-        {QUESTION_OPTION_SEND}
-      </span>
-    </button>
-  )
 }
 
 /**
@@ -117,11 +83,14 @@ export default function AgentQuestionCard({
 
   const locked = busy || disabled === true
   const renderOption = (option: AgentQuestionOption) => (
-    <OptionRow
+    <ChoiceRow
       key={option.label}
-      option={option}
+      label={option.label}
+      detail={option.detail}
+      badge={option.recommended ? <AgentsPickPill /> : null}
+      action={QUESTION_OPTION_SEND}
       disabled={locked}
-      onSend={() => send(option.label)}
+      onPress={() => send(option.label)}
     />
   )
   const longContext = context !== undefined && context.length > LONG_CONTEXT

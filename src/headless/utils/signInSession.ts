@@ -1,4 +1,9 @@
-import type { SignInPromptInput, SignInSessionState, SignInSurface } from 'thefactory-tools/types'
+import type {
+  SignInPromptChoice,
+  SignInPromptInput,
+  SignInSessionState,
+  SignInSurface,
+} from 'thefactory-tools/types'
 import type {
   RemoteBrowserActionResult,
   RemoteBrowserApi,
@@ -33,25 +38,40 @@ type PromptSurface = Extract<SignInSurface, { kind: 'prompt' }>
 
 const text = (value: unknown): value is string => typeof value === 'string'
 
+function choicesOf(told: unknown): SignInPromptChoice[] | undefined {
+  if (!Array.isArray(told)) return undefined
+  const choices = told.flatMap((one: unknown) => {
+    const { label, answer } = (one ?? {}) as Record<string, unknown>
+    return text(label) && text(answer) ? [{ label, answer }] : []
+  })
+  return choices.length > 0 ? choices : undefined
+}
+
+function inputOf(told: unknown): SignInPromptInput | undefined {
+  const { label, choices, secret, fallback } = (told ?? {}) as Record<string, unknown>
+  if (!text(label)) return undefined
+  const offered = choicesOf(choices)
+  return {
+    label,
+    ...(offered ? { choices: offered } : {}),
+    ...(typeof secret === 'boolean' ? { secret } : {}),
+    ...(typeof fallback === 'boolean' ? { fallback } : {}),
+  }
+}
+
 function surfaceOf(told: unknown): SignInSurface | undefined {
   if (!told || typeof told !== 'object') return undefined
-  const { kind, message, url, code, input, alternative } = told as Record<string, unknown>
+  const { kind, problem, message, url, code, input, alternative } = told as Record<string, unknown>
   if (kind === 'browser') return { kind }
   if (kind !== 'prompt') return undefined
-  const field = (input ?? undefined) as { label?: unknown; secret?: unknown } | undefined
+  const asked = inputOf(input)
   return {
     kind,
+    ...(text(problem) ? { problem } : {}),
     ...(text(message) ? { message } : {}),
     ...(text(url) ? { url } : {}),
     ...(text(code) ? { code } : {}),
-    ...(field && text(field.label)
-      ? {
-          input: {
-            label: field.label,
-            ...(typeof field.secret === 'boolean' ? { secret: field.secret } : {}),
-          },
-        }
-      : {}),
+    ...(asked ? { input: asked } : {}),
     ...(text(alternative) && alternative !== '' ? { alternative } : {}),
   }
 }
@@ -208,8 +228,8 @@ function fallbackOf(surface: PromptSurface, page: boolean): SignInFallbackView |
     : undefined
 }
 
-function inputViewOf({ label, secret }: SignInPromptInput): SignInSessionInputView {
-  return secret ? { label, secret } : { label }
+function inputViewOf({ label, choices, secret }: SignInPromptInput): SignInSessionInputView {
+  return { label, ...(choices ? { choices } : {}), ...(secret ? { secret } : {}) }
 }
 
 const sentence = (line: string) =>
@@ -235,6 +255,7 @@ export function signInSessionView(snapshot: SignInSessionsSnapshot): SignInSessi
   return {
     ...base,
     surface: 'prompt',
+    ...(surface.problem ? { problem: surface.problem } : {}),
     ...(surface.message && !repeatsHeading
       ? { message: surface.message }
       : nothingYet

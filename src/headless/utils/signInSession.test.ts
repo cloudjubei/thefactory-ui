@@ -43,6 +43,11 @@ const PROMPT: SignInSessionState = {
   },
 }
 
+const CHOICES = [
+  { label: 'Starter', answer: '1' },
+  { label: 'Pro', answer: '2' },
+]
+
 describe('signInSessionChangeOf', () => {
   it('reads the session an event tells, a page’s and a prompt’s', () => {
     expect(signInSessionChangeOf({ session: PAGE })).toEqual(PAGE)
@@ -74,6 +79,41 @@ describe('signInSessionChangeOf', () => {
         }),
       ).toEqual(PROMPT)
     }
+  })
+
+  it.each([
+    [
+      'as they are told',
+      { label: 'Which?', choices: CHOICES },
+      { label: 'Which?', choices: CHOICES },
+    ],
+    [
+      'without what is no choice',
+      { label: 'Which?', choices: [{ label: 'Pro' }, null, 'Pro', { ...CHOICES[1], extra: 1 }] },
+      { label: 'Which?', choices: [CHOICES[1]] },
+    ],
+    [
+      'as a field when none is one',
+      { label: 'Which?', choices: [{ label: 'Pro' }] },
+      { label: 'Which?' },
+    ],
+    ['as a field when they are no list', { label: 'Which?', choices: 'Pro' }, { label: 'Which?' }],
+  ])('reads the choices a prompt offers, %s', (_how, input, read) => {
+    const surface = { kind: 'prompt', problem: 'Not taken.', input }
+    expect(signInSessionChangeOf({ session: { ...PROMPT, surface } })?.surface).toEqual({
+      kind: 'prompt',
+      problem: 'Not taken.',
+      input: read,
+    })
+  })
+
+  it('keeps a field that is only the way back as one', () => {
+    const surface = {
+      kind: 'prompt' as const,
+      url: 'https://a.example',
+      input: { label: 'Address', fallback: true },
+    }
+    expect(signInSessionChangeOf({ session: { ...PROMPT, surface } })?.surface).toEqual(surface)
   })
 
   it('reads a prompt with nothing shown yet', () => {
@@ -352,6 +392,18 @@ describe('signInSessionView', () => {
     )
     expect(view?.input).toEqual({ label: 'Code' })
     expect(view?.fallback).toBeUndefined()
+  })
+
+  it('shows a question’s choices, and why the last one was not taken', () => {
+    const surface = {
+      kind: 'prompt' as const,
+      problem: 'Not taken.',
+      input: { label: 'Which?', choices: CHOICES },
+    }
+    const view = signInSessionView(snapshot({ ...PROMPT, surface }))
+    expect(view?.input).toEqual({ label: 'Which?', choices: CHOICES })
+    expect(view?.problem).toBe('Not taken.')
+    expect(view?.message).toBeUndefined()
   })
 
   it('shows a prompt with nothing yet as starting', () => {

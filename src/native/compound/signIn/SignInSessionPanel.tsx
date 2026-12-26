@@ -13,6 +13,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import Spinner from '../../primitives/Spinner'
+import ChoiceRow from '../ChoiceRow'
 import { useClipboardHost } from '../ClipboardHostContext'
 
 export type SignInSessionPanelProps = {
@@ -92,10 +93,43 @@ function Code({ code }: { code: string }) {
   )
 }
 
+const CHOICE_ROW_HEIGHT = 44
+
+function Choices({
+  view,
+  input,
+  onAnswer,
+}: Pick<FieldsProps, 'view' | 'onAnswer'> & { input: SignInSessionInputView }) {
+  const { theme } = useNativeTheme()
+  const [pressed, setPressed] = useState<string>()
+  return (
+    <View style={{ gap: nativeSpace[3] }}>
+      <Text style={{ fontSize: 14, color: theme.text.primary }}>{input.label}</Text>
+      <View style={{ gap: 6 }}>
+        {input.choices?.map(({ label, answer }) => (
+          <ChoiceRow
+            key={answer}
+            label={label}
+            action={TEXT.send}
+            minHeight={CHOICE_ROW_HEIGHT}
+            disabled={!!view.answering}
+            busy={!!view.answering && pressed === answer}
+            onPress={() => {
+              setPressed(answer)
+              onAnswer(answer)
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  )
+}
+
 function AnswerField({ view, onAnswer }: Pick<FieldsProps, 'view' | 'onAnswer'>) {
   const { theme } = useNativeTheme()
   const [typed, setTyped] = useState('')
   if (!view.input) return null
+  if (view.input.choices) return <Choices view={view} input={view.input} onAnswer={onAnswer} />
   const submit = () => {
     if (!typed || view.answering) return
     onAnswer(typed)
@@ -223,6 +257,7 @@ function Fields({ view, onAnswer, onOpenPage, onAlternative }: FieldsProps) {
   const waiting = !view.input && !view.code
   return (
     <View style={{ gap: nativeSpace[3] }}>
+      {view.problem && !view.answering ? <Alert>{view.problem}</Alert> : null}
       {view.url ? (
         <View style={{ gap: nativeSpace[2] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
@@ -261,7 +296,7 @@ function Fields({ view, onAnswer, onOpenPage, onAlternative }: FieldsProps) {
  * signed in to, that it closes by itself, a way to close it by hand, and what
  * the session shows. A recording site shows its live page here. Any other
  * sign-in finishes in the device's own browser: the screen says so, opens the
- * page again, shows a code to type there with Copy and a value to give back,
+ * page again, shows a code to type there with Copy, a value to give back or answers to press one of,
  * and, for a browser that does not come back by itself, the provider's other
  * way or a field for the address the browser ended on, with Paste, offered
  * first once the app is back in front.

@@ -59,6 +59,7 @@ function Flow() {
 function SignIn({ address }: { address: URLSearchParams }) {
   const { theme } = useNativeTheme()
   const state = address.get('state') ?? 'page'
+  const [answering, setAnswering] = useState(false)
   const prompt = SIGN_IN_PROMPTS[state.replace(/^prompt-/, '')]
   return (
     <View
@@ -74,9 +75,9 @@ function SignIn({ address }: { address: URLSearchParams }) {
         <Flow />
       ) : prompt ? (
         <SignInSessionPanel
-          view={prompt}
+          view={answering ? { ...prompt, answering } : prompt}
           onClose={noop}
-          onAnswer={noop}
+          onAnswer={() => setAnswering(true)}
           onOpenPage={noop}
           onAlternative={noop}
         />
@@ -97,7 +98,7 @@ function SignIn({ address }: { address: URLSearchParams }) {
 /**
  * A sign-in on mobile, at `?view=sign-in-session&state=…`: page, page-opening, page-reconnecting,
  * prompt-starting, prompt-waiting, prompt-device-code, prompt-paste-code, prompt-code-asked,
- * prompt-choice, prompt-finishing, prompt-alternative, prompt-switching, prompt-paste, prompt-failed, flow — as the web scene. It is a screen of its
+ * prompt-choice, prompt-choices, prompt-choice-refused, prompt-finishing, prompt-alternative, prompt-switching, prompt-paste, prompt-failed, flow — as the web scene. It is a screen of its
  * own; a recording site's line under the page types into the field the person tapped, and every
  * other sign-in finishes in the phone's own browser.
  */
