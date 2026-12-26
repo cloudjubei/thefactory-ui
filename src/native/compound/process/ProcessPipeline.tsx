@@ -797,7 +797,9 @@ function ProcessPipelineAt({
   const stop = processStopRef(run)
   const shownStop =
     run.status === 'parked' || answering !== undefined ? processStopRef(stopRun)?.key : undefined
+  const ofLoop = run.goalRound !== undefined
   const showStopCard =
+    !ofLoop &&
     (run.status === 'parked' || answering !== undefined) &&
     !processRunAnsweredDone(run, answering) &&
     !signoff &&
@@ -858,7 +860,7 @@ function ProcessPipelineAt({
           onOpenPanel={openPanel}
           {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
           onChooseAtTop={chooseAtTop}
-          {...(agentPause.step?.stepId === state.step.id
+          {...(!ofLoop && agentPause.step?.stepId === state.step.id
             ? { agentPause: { view: agentPause.step, onDecide: agentPause.decide } }
             : {})}
         />
@@ -1820,7 +1822,7 @@ function RunHead({
             {...(stoppable && onSetTurnLimit ? { onSet: onSetTurnLimit } : {})}
           />
           <RunStepSpendChip run={run} />
-          {depth === 0 && processRunPublishesNow(run) ? (
+          {depth === 0 && !ofLoop && processRunPublishesNow(run) ? (
             <RunPublishNow
               runId={run.id}
               {...(run.park ? { parkedAt: run.park.parkedAt } : {})}
@@ -3031,7 +3033,7 @@ function RunEnding({
       {processRunSendBackGateId(run) ? (
         <RunEndingAction copy={PROCESS_SEND_BACK_COPY} onAct={onSendBack} />
       ) : null}
-      {processRunRevivable(run) ? (
+      {!run.goalRound && processRunRevivable(run) ? (
         <RunEndingAction copy={PROCESS_REVIVE_COPY} onAct={onRevive} />
       ) : null}
     </View>
