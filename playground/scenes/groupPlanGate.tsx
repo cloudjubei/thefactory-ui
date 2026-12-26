@@ -17,6 +17,7 @@ import { Gate as PlanGateFrame } from './planGate'
 import {
   GROUP_APPLY_FAILED,
   GROUP_APPROVED,
+  GROUP_PART_APPROVED,
   GROUP_PLANNING,
   GROUP_PROJECT_NAMES,
   GROUP_READY,
@@ -82,7 +83,7 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
     component: 'GroupPlanGatePanel · PlanGatePanel · PlanGateDecisions',
     group: 'Process',
     description:
-      'Start on a group story plans every story of the group that is not ready, in every project, before anything is built; one gate answers for them all. Each story shows with its project and the same panel a single story’s gate shows, each feature the plan adds or changes read field by field (the changes states). Approve & start applies every plan and then starts the group’s implementation; Request changes sends the note to every planner and the gate comes back; Reject is each story’s own and puts the group on hold (see group-plan-hold). Stories already ready are skipped, and when every story is ready the group starts its implementation at once; Plan first overrides. If a story’s plan cannot be applied nothing starts: that story’s run asks Try again or Start without the plan. The same gate shows on the group run and on the group story.',
+      'Start on a group story plans every story of the group that is not ready, in every project, before anything is built; one gate answers for them all, or for the ones still waiting once some are approved. Each story shows with its project and the same panel a single story’s gate shows, each feature the plan adds or changes read field by field (the changes states). Approve & start applies every plan and then starts the group’s implementation; Request changes sends the note to every planner and the gate comes back; Reject is each story’s own and puts the group on hold (see group-plan-hold). Stories already ready are skipped, and when every story is ready the group starts its implementation at once; Plan first overrides. If a story’s plan cannot be applied nothing starts: that story’s run asks Try again or Start without the plan. The same gate shows on the group run and on the group story.',
     states: [
       {
         id: 'planning',
@@ -97,6 +98,13 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
         description:
           'Both stories, each in its own project, with their changes and questions — one set of answers for the group.',
         render: () => <Gate view={GROUP_READY} />,
+      },
+      {
+        id: 'part-approved',
+        title: 'One story approved, the other waiting',
+        description:
+          'One story’s plan is approved already and says so. The group still offers Approve & start and Request changes: they go only to the story still waiting.',
+        render: () => <Gate view={GROUP_PART_APPROVED} />,
       },
       {
         id: 'approving',

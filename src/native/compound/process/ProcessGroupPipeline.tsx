@@ -21,8 +21,11 @@ import {
   processGroupCanRevive,
   processGroupLegRows,
   processGroupTotalsLine,
+  processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
+  processGroupStopKey,
+  StopDrafts,
   processGroupWorkMs,
   PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MARK_LANDED_LABEL,
@@ -79,6 +82,7 @@ import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDial
 import { MergeProgressRowView } from './MergeProgressList'
 import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
+import UnsentStopWords from './UnsentStopWords'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
 import RunPublishNow from './RunPublishNow'
@@ -164,7 +168,12 @@ export default function ProcessGroupPipeline({
   const managerLimitsSavesIn = useOptionalProjectsGroups()?.groups.find(
     (g) => g.id === group?.groupId,
   )?.title
-  const managerLimits = useRunManagerLimits({ kind: 'group-run', groupRunId }, managerLimitsSavesIn)
+  const managerRaisable = group !== undefined && processManagerRaisable(group)
+  const managerLimits = useRunManagerLimits(
+    { kind: 'group-run', groupRunId },
+    managerLimitsSavesIn,
+    managerRaisable,
+  )
   const addLeg = useGroupRunAddLeg(group)
   const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
@@ -229,402 +238,413 @@ export default function ProcessGroupPipeline({
   }
   if (!group) return <Alert variant="error">This group run no longer exists.</Alert>
 
+  const { park } = group
   const waves = processGroupLegRows(group)
   const ended = ENDED.includes(group.status)
   const resumeView = processGroupResumeView(group, resumePlans)
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
-      <ProcessGroupRunHeader
-        group={group}
-        now={now}
-        manager={{
-          view: processGroupRunManagerView(group),
-          budget: processManagerBudgetView(group, managerLimits.raised),
-          ...processManagerRaiseOffer(managerLimits.raise, processManagerRaisable(group)),
-        }}
-        {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
-        {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
-        {...(addLeg.button
-          ? { addLeg: <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} /> }
-          : {})}
-        {...(onOpenChat
-          ? {
-              chat: (
-                <ProcessGroupRunChatButton
-                  busy={chat.busy}
-                  onOpen={() => {
-                    void chat.open().then((opened) => {
-                      if (opened) onOpenChat(opened)
-                    })
-                  }}
-                />
-              ),
-            }
-          : {})}
-        {...(ended ? { onDelete: openDelete } : { onStop: () => setConfirmStop(true) })}
-      />
-
-      {onOpenParentRun ? <ProcessGroupParentLink group={group} onOpen={onOpenParentRun} /> : null}
-
-      {chat.error ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <Alert variant="error">{chat.error}</Alert>
-        </View>
-      ) : null}
-      {addLeg.button?.adding ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{
-            marginHorizontal: nativeSpace[3],
-            marginTop: nativeSpace[3],
-            fontSize: 12,
-            color: theme.text.secondary,
+    <StopDrafts stop={processGroupStopKey(group)} owner={group.id}>
+      <ScrollView contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
+        <ProcessGroupRunHeader
+          group={group}
+          now={now}
+          manager={{
+            view: processGroupRunManagerView(group),
+            budget: processManagerBudgetView(group, managerLimits.raised),
+            ...processManagerRaiseOffer(managerLimits.raise, managerRaisable),
           }}
-        >
-          {addLeg.button.adding}
-        </Text>
-      ) : null}
-      {addLeg.dialog ? (
-        <GroupRunAddLegDialog
-          view={addLeg.dialog}
-          picked={addLeg.picked}
-          onClose={addLeg.close}
-          onPickProject={addLeg.pickProject}
-          onPickStory={addLeg.pickStory}
-          onPickAfter={addLeg.pickAfter}
-          onConfirm={addLeg.confirm}
+          {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
+          {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
+          {...(addLeg.button
+            ? { addLeg: <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} /> }
+            : {})}
+          {...(onOpenChat
+            ? {
+                chat: (
+                  <ProcessGroupRunChatButton
+                    busy={chat.busy}
+                    onOpen={() => {
+                      void chat.open().then((opened) => {
+                        if (opened) onOpenChat(opened)
+                      })
+                    }}
+                  />
+                ),
+              }
+            : {})}
+          {...(ended ? { onDelete: openDelete } : { onStop: () => setConfirmStop(true) })}
         />
-      ) : null}
-      {actionError ? (
+
+        {onOpenParentRun ? <ProcessGroupParentLink group={group} onOpen={onOpenParentRun} /> : null}
+
+        {chat.error ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <Alert variant="error">{chat.error}</Alert>
+          </View>
+        ) : null}
+        {addLeg.button?.adding ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              marginHorizontal: nativeSpace[3],
+              marginTop: nativeSpace[3],
+              fontSize: 12,
+              color: theme.text.secondary,
+            }}
+          >
+            {addLeg.button.adding}
+          </Text>
+        ) : null}
+        {addLeg.dialog ? (
+          <GroupRunAddLegDialog
+            view={addLeg.dialog}
+            picked={addLeg.picked}
+            onClose={addLeg.close}
+            onPickProject={addLeg.pickProject}
+            onPickStory={addLeg.pickStory}
+            onPickAfter={addLeg.pickAfter}
+            onConfirm={addLeg.confirm}
+          />
+        ) : null}
+        {actionError ? (
+          <View
+            accessibilityRole="alert"
+            style={{
+              marginHorizontal: nativeSpace[3],
+              marginTop: nativeSpace[3],
+              paddingHorizontal: nativeSpace[2],
+              paddingVertical: nativeSpace[2],
+              borderRadius: nativeRadii[2],
+              borderWidth: 1,
+              backgroundColor: status.stuck.softBg,
+              borderColor: status.stuck.softBorder,
+            }}
+          >
+            <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
+          </View>
+        ) : null}
+
+        {resumeView && !resumeView.canResume ? (
+          <Text
+            style={{
+              marginHorizontal: nativeSpace[3],
+              marginTop: nativeSpace[3],
+              fontSize: 11.5,
+              color: theme.text.secondary,
+            }}
+          >
+            {resumeView.reason}
+          </Text>
+        ) : null}
+
+        {groupPlanShows({
+          held: Boolean(group.planHold),
+          planned: Boolean(group.plannedBy),
+          status: group.status,
+          dismissed: planDismissed || group.planDismissedAt !== undefined,
+        }) ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <GroupPlanGate
+              groupRunId={group.id}
+              revision={group.updatedAt}
+              onOpenRun={onOpenLegRun}
+            />
+          </View>
+        ) : null}
+
+        <UnsentStopWords style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }} />
+
+        {park && isGroupPublishPark(group) ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <GroupPublishCard
+              groupRunId={group.id}
+              parkedAt={park.parkedAt}
+              onStop={() => void resume(processGroupResumeInput('abandon', park))}
+            />
+          </View>
+        ) : park && park.reason !== 'awaiting-review' && !isGroupSignOffPark(park) ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <ProcessGroupParkReview
+              key={park.parkedAt}
+              group={group}
+              onResume={resume}
+              onLegSettings={setSettingsLeg}
+            />
+          </View>
+        ) : null}
+
+        {processGroupDraftsTicketUpdate(group) ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <GroupTicketUpdateDraftPanel
+              groupRunId={group.id}
+              revision={`${group.status}:${group.park?.parkedAt ?? ''}`}
+              {...(onOpenTemplate ? { onOpenTemplate } : {})}
+            />
+          </View>
+        ) : null}
+
+        {isProcessGroupOnBranch(group) ? (
+          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+            <GroupSignOffSection
+              group={group}
+              onOpenLegRun={onOpenLegRun}
+              {...(onSaveFile ? { onSaveFile } : {})}
+              {...(onCopy ? { onCopy } : {})}
+              {...(pickLoomVideo ? { pickLoomVideo } : {})}
+              {...(pickFiles ? { pickFiles } : {})}
+              {...(renderModelChip ? { renderModelChip } : {})}
+              {...(onOpenChat ? { onOpenChat } : {})}
+            />
+          </View>
+        ) : null}
+
         <View
-          accessibilityRole="alert"
           style={{
-            marginHorizontal: nativeSpace[3],
-            marginTop: nativeSpace[3],
-            paddingHorizontal: nativeSpace[2],
-            paddingVertical: nativeSpace[2],
-            borderRadius: nativeRadii[2],
-            borderWidth: 1,
-            backgroundColor: status.stuck.softBg,
-            borderColor: status.stuck.softBorder,
+            gap: nativeSpace[3],
+            paddingHorizontal: nativeSpace[3],
+            paddingTop: nativeSpace[3],
+            paddingBottom: nativeSpace[4],
           }}
         >
-          <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
-        </View>
-      ) : null}
-
-      {resumeView && !resumeView.canResume ? (
-        <Text
-          style={{
-            marginHorizontal: nativeSpace[3],
-            marginTop: nativeSpace[3],
-            fontSize: 11.5,
-            color: theme.text.secondary,
-          }}
-        >
-          {resumeView.reason}
-        </Text>
-      ) : null}
-
-      {groupPlanShows({
-        held: Boolean(group.planHold),
-        planned: Boolean(group.plannedBy),
-        status: group.status,
-        dismissed: planDismissed || group.planDismissedAt !== undefined,
-      }) ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <GroupPlanGate
-            groupRunId={group.id}
-            revision={group.updatedAt}
-            onOpenRun={onOpenLegRun}
-          />
-        </View>
-      ) : null}
-
-      {group.park && isGroupPublishPark(group) ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <GroupPublishCard
-            groupRunId={group.id}
-            parkedAt={group.park.parkedAt}
-            onStop={() => void resume({ choice: 'abandon' })}
-          />
-        </View>
-      ) : group.park &&
-        group.park.reason !== 'awaiting-review' &&
-        !isGroupSignOffPark(group.park) ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <ProcessGroupParkReview
-            key={group.park.parkedAt}
-            group={group}
-            onResume={resume}
-            onLegSettings={setSettingsLeg}
-          />
-        </View>
-      ) : null}
-
-      {processGroupDraftsTicketUpdate(group) ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <GroupTicketUpdateDraftPanel
-            groupRunId={group.id}
-            revision={`${group.status}:${group.park?.parkedAt ?? ''}`}
-            {...(onOpenTemplate ? { onOpenTemplate } : {})}
-          />
-        </View>
-      ) : null}
-
-      {isProcessGroupOnBranch(group) ? (
-        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <GroupSignOffSection
-            group={group}
-            onOpenLegRun={onOpenLegRun}
-            {...(onSaveFile ? { onSaveFile } : {})}
-            {...(onCopy ? { onCopy } : {})}
-            {...(pickLoomVideo ? { pickLoomVideo } : {})}
-            {...(pickFiles ? { pickFiles } : {})}
-            {...(renderModelChip ? { renderModelChip } : {})}
-            {...(onOpenChat ? { onOpenChat } : {})}
-          />
-        </View>
-      ) : null}
-
-      <View
-        style={{
-          gap: nativeSpace[3],
-          paddingHorizontal: nativeSpace[3],
-          paddingTop: nativeSpace[3],
-          paddingBottom: nativeSpace[4],
-        }}
-      >
-        {waves.map((wave, i) => (
-          <View key={i} style={{ gap: 6 }}>
-            <Text
-              style={{
-                fontSize: 10,
-                fontWeight: '600',
-                letterSpacing: 0.6,
-                textTransform: 'uppercase',
-                color: theme.text.muted,
-              }}
-            >
-              {i === 0 ? 'Starts at once' : `Then — step ${i + 1}`}
-            </Text>
-            {wave.map((row) => {
-              const legPublish = row.publishes ? delivery.legPublish(row.leg.projectId) : undefined
-              return (
-                <ProcessGroupLegCard
-                  key={row.leg.id}
-                  row={row}
-                  delivery={processDeliveryRepoOf(delivery.data, {
-                    legId: row.leg.id,
-                    projectId: row.leg.projectId,
-                  })}
-                  now={now}
-                  onOpen={onOpenLegRun}
-                  onMarkLanded={setLandingLeg}
-                  onSettings={setSettingsLeg}
-                  {...(row.leg.status === 'needs-you' && row.leg.runId
-                    ? {
-                        waitingOnYou: (
-                          <LegWaitingOnYouLive
-                            runId={row.leg.runId}
-                            leg={row.leg}
-                            now={now}
-                            tone={row.tone}
-                          />
-                        ),
-                      }
-                    : {})}
-                  {...(row.publishesNow && row.leg.runId
-                    ? { publish: <RunPublishNow runId={row.leg.runId} /> }
-                    : {})}
-                  {...(legPublish
-                    ? {
-                        publish: (
-                          <PublishCard
-                            view={legPublish.view}
-                            readError={delivery.readError}
-                            onEdit={delivery.setEdit}
-                            onPublish={() => void delivery.publishLeg(row.leg.projectId)}
-                            onPublishWhenReady={(runId) => void delivery.publishWhenReady(runId)}
-                            onWithdrawWhenReady={(runId) =>
-                              void delivery.withdrawPublishWhenReady(runId)
-                            }
-                          />
-                        ),
-                      }
-                    : {})}
-                  {...(row.leg.waitsFor?.length && row.leg.runId
-                    ? {
-                        wait: (
-                          <LegWait
-                            runId={row.leg.runId}
-                            {...(row.waitsFor ? { fallback: row.waitsFor } : {})}
-                          />
-                        ),
-                      }
-                    : {})}
-                />
-              )
-            })}
-            {wave.map((row) =>
-              row.packagePublish ? (
-                <GroupPackagePublishCard
-                  key={`publish-${row.leg.id}`}
-                  view={row.packagePublish}
-                  {...(row.packagePublish.deploymentRunId && !row.packagePublish.done
-                    ? {
-                        deployment: (
-                          <GroupPackagePublishDeployment
-                            projectId={row.packagePublish.projectId}
-                            runId={row.packagePublish.deploymentRunId}
-                          />
-                        ),
-                      }
-                    : {})}
-                />
-              ) : null,
-            )}
-          </View>
-        ))}
-      </View>
-
-      {group.error ? (
-        <Text
-          style={{
-            paddingHorizontal: nativeSpace[4],
-            fontSize: 11,
-            color: theme.text.secondary,
-          }}
-        >
-          {group.error}
-        </Text>
-      ) : null}
-
-      {settingsLeg ? (
-        <ProcessGroupLegSettingsDialog
-          group={group}
-          leg={settingsLeg}
-          setLegBase={setLegBase}
-          onClose={() => setSettingsLeg(undefined)}
-        />
-      ) : null}
-
-      {landingLeg ? (
-        <ProcessGroupLegLandingDialog
-          group={group}
-          leg={landingLeg}
-          planRebuild={planRebuild}
-          checkLanding={checkLanding}
-          markLanded={markLanded}
-          onClose={() => setLandingLeg(undefined)}
-        />
-      ) : null}
-
-      {confirmResume && resumeView?.canResume ? (
-        <Modal isOpen onClose={() => setConfirmResume(false)} title="Resume this group run?">
-          <View style={{ gap: nativeSpace[3] }}>
-            <Text style={{ fontSize: 13, color: theme.text.secondary }}>{resumeView.effect}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onPress={() => setConfirmResume(false)}
-                disabled={resuming}
-              >
-                Cancel
-              </Button>
-              <Button size="sm" variant="primary" onPress={runResume} disabled={resuming}>
-                {resuming ? 'Resuming…' : PROCESS_GROUP_RESUME_LABEL}
-              </Button>
-            </View>
-          </View>
-        </Modal>
-      ) : null}
-
-      {confirmStop ? (
-        <Modal
-          isOpen
-          onClose={() => setConfirmStop(false)}
-          title={PROCESS_GROUP_STOP_CONFIRM_COPY.title}
-        >
-          <View style={{ gap: nativeSpace[3] }}>
-            <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-              {PROCESS_GROUP_STOP_CONFIRM_COPY.body}
-            </Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
-              <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
-                {PROCESS_GROUP_STOP_CONFIRM_COPY.cancel}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onPress={() => {
-                  setConfirmStop(false)
-                  void cancel()
-                }}
-              >
-                {PROCESS_GROUP_STOP_CONFIRM_COPY.confirm}
-              </Button>
-            </View>
-          </View>
-        </Modal>
-      ) : null}
-
-      {confirmDelete ? (
-        <Modal isOpen onClose={() => setConfirmDelete(false)} title="Delete this group run?">
-          <View style={{ gap: nativeSpace[3] }}>
-            <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-              This removes the group run and every project’s runs — each step’s agent-run chat and
-              its record. This cannot be undone.
-            </Text>
-            {branches.length > 0 ? (
-              <View
+          {waves.map((wave, i) => (
+            <View key={i} style={{ gap: 6 }}>
+              <Text
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  gap: nativeSpace[2],
-                  borderRadius: nativeRadii[2],
-                  borderWidth: 1,
-                  borderColor: theme.border.subtle,
-                  backgroundColor: theme.surface.muted,
-                  padding: nativeSpace[3],
+                  fontSize: 10,
+                  fontWeight: '600',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                  color: theme.text.muted,
                 }}
               >
-                <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
-                    {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
-                  </Text>
-                  {branches.map((b) => (
-                    <Text
-                      key={`${b.projectId}:${b.branch}`}
-                      numberOfLines={1}
-                      style={{ fontSize: 11, color: theme.text.muted }}
-                    >
-                      {`${branchProject(b.projectId)} · ${b.branch}`}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onPress={() => setConfirmDelete(false)}
-                disabled={deleting}
-              >
-                Cancel
-              </Button>
-              <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
-                {deleting ? 'Deleting…' : 'Delete'}
-              </Button>
+                {i === 0 ? 'Starts at once' : `Then — step ${i + 1}`}
+              </Text>
+              {wave.map((row) => {
+                const legPublish = row.publishes
+                  ? delivery.legPublish(row.leg.projectId)
+                  : undefined
+                return (
+                  <ProcessGroupLegCard
+                    key={row.leg.id}
+                    row={row}
+                    delivery={processDeliveryRepoOf(delivery.data, {
+                      legId: row.leg.id,
+                      projectId: row.leg.projectId,
+                    })}
+                    now={now}
+                    onOpen={onOpenLegRun}
+                    onMarkLanded={setLandingLeg}
+                    onSettings={setSettingsLeg}
+                    {...(row.leg.status === 'needs-you' && row.leg.runId
+                      ? {
+                          waitingOnYou: (
+                            <LegWaitingOnYouLive
+                              runId={row.leg.runId}
+                              leg={row.leg}
+                              now={now}
+                              tone={row.tone}
+                            />
+                          ),
+                        }
+                      : {})}
+                    {...(row.publishesNow && row.leg.runId
+                      ? { publish: <RunPublishNow runId={row.leg.runId} /> }
+                      : {})}
+                    {...(legPublish
+                      ? {
+                          publish: (
+                            <PublishCard
+                              view={legPublish.view}
+                              readError={delivery.readError}
+                              onEdit={delivery.setEdit}
+                              onPublish={() => void delivery.publishLeg(row.leg.projectId)}
+                              onPublishWhenReady={(runId) => void delivery.publishWhenReady(runId)}
+                              onWithdrawWhenReady={(runId) =>
+                                void delivery.withdrawPublishWhenReady(runId)
+                              }
+                            />
+                          ),
+                        }
+                      : {})}
+                    {...(row.leg.waitsFor?.length && row.leg.runId
+                      ? {
+                          wait: (
+                            <LegWait
+                              runId={row.leg.runId}
+                              {...(row.waitsFor ? { fallback: row.waitsFor } : {})}
+                            />
+                          ),
+                        }
+                      : {})}
+                  />
+                )
+              })}
+              {wave.map((row) =>
+                row.packagePublish ? (
+                  <GroupPackagePublishCard
+                    key={`publish-${row.leg.id}`}
+                    view={row.packagePublish}
+                    {...(row.packagePublish.deploymentRunId && !row.packagePublish.done
+                      ? {
+                          deployment: (
+                            <GroupPackagePublishDeployment
+                              projectId={row.packagePublish.projectId}
+                              runId={row.packagePublish.deploymentRunId}
+                            />
+                          ),
+                        }
+                      : {})}
+                  />
+                ) : null,
+              )}
             </View>
-          </View>
-        </Modal>
-      ) : null}
-    </ScrollView>
+          ))}
+        </View>
+
+        {group.error ? (
+          <Text
+            style={{
+              paddingHorizontal: nativeSpace[4],
+              fontSize: 11,
+              color: theme.text.secondary,
+            }}
+          >
+            {group.error}
+          </Text>
+        ) : null}
+
+        {settingsLeg ? (
+          <ProcessGroupLegSettingsDialog
+            group={group}
+            leg={settingsLeg}
+            setLegBase={setLegBase}
+            onClose={() => setSettingsLeg(undefined)}
+          />
+        ) : null}
+
+        {landingLeg ? (
+          <ProcessGroupLegLandingDialog
+            group={group}
+            leg={landingLeg}
+            planRebuild={planRebuild}
+            checkLanding={checkLanding}
+            markLanded={markLanded}
+            onClose={() => setLandingLeg(undefined)}
+          />
+        ) : null}
+
+        {confirmResume && resumeView?.canResume ? (
+          <Modal isOpen onClose={() => setConfirmResume(false)} title="Resume this group run?">
+            <View style={{ gap: nativeSpace[3] }}>
+              <Text style={{ fontSize: 13, color: theme.text.secondary }}>{resumeView.effect}</Text>
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setConfirmResume(false)}
+                  disabled={resuming}
+                >
+                  Cancel
+                </Button>
+                <Button size="sm" variant="primary" onPress={runResume} disabled={resuming}>
+                  {resuming ? 'Resuming…' : PROCESS_GROUP_RESUME_LABEL}
+                </Button>
+              </View>
+            </View>
+          </Modal>
+        ) : null}
+
+        {confirmStop ? (
+          <Modal
+            isOpen
+            onClose={() => setConfirmStop(false)}
+            title={PROCESS_GROUP_STOP_CONFIRM_COPY.title}
+          >
+            <View style={{ gap: nativeSpace[3] }}>
+              <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                {PROCESS_GROUP_STOP_CONFIRM_COPY.body}
+              </Text>
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
+              >
+                <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
+                  {PROCESS_GROUP_STOP_CONFIRM_COPY.cancel}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onPress={() => {
+                    setConfirmStop(false)
+                    void cancel()
+                  }}
+                >
+                  {PROCESS_GROUP_STOP_CONFIRM_COPY.confirm}
+                </Button>
+              </View>
+            </View>
+          </Modal>
+        ) : null}
+
+        {confirmDelete ? (
+          <Modal isOpen onClose={() => setConfirmDelete(false)} title="Delete this group run?">
+            <View style={{ gap: nativeSpace[3] }}>
+              <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                This removes the group run and every project’s runs — each step’s agent-run chat and
+                its record. This cannot be undone.
+              </Text>
+              {branches.length > 0 ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: nativeSpace[2],
+                    borderRadius: nativeRadii[2],
+                    borderWidth: 1,
+                    borderColor: theme.border.subtle,
+                    backgroundColor: theme.surface.muted,
+                    padding: nativeSpace[3],
+                  }}
+                >
+                  <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+                      {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
+                    </Text>
+                    {branches.map((b) => (
+                      <Text
+                        key={`${b.projectId}:${b.branch}`}
+                        numberOfLines={1}
+                        style={{ fontSize: 11, color: theme.text.muted }}
+                      >
+                        {`${branchProject(b.projectId)} · ${b.branch}`}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setConfirmDelete(false)}
+                  disabled={deleting}
+                >
+                  Cancel
+                </Button>
+                <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
+                  {deleting ? 'Deleting…' : 'Delete'}
+                </Button>
+              </View>
+            </View>
+          </Modal>
+        ) : null}
+      </ScrollView>
+    </StopDrafts>
   )
 }
 

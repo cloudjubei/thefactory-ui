@@ -70,7 +70,8 @@ function keyOf(entry: ScopeMemoryEditEntry): string {
 /**
  * The memory holding exactly the edit's entries in its order, as the backend
  * saves it: one it held by key keeps its history and author unless its kind or
- * words changed, which makes it the person's; a new one is the person's. Pure.
+ * words changed, which makes it the person's and just reported; a new one is the
+ * person's; one sent twice is counted on the first, their refs joined. Pure.
  */
 export function fakeScopeMemoryReplaced(
   current: ScopeMemory,
@@ -81,7 +82,20 @@ export function fakeScopeMemoryReplaced(
   const entries: ScopeMemoryEntry[] = []
   for (const sent of edit.entries) {
     const key = keyOf(sent)
-    if (entries.some((e) => e.key === key)) continue
+    const at = entries.findIndex((e) => e.key === key)
+    const first = entries[at]
+    if (first) {
+      const joined = [
+        ...(first.refs ?? []).filter((ref) => !sent.refs?.includes(ref)),
+        ...(sent.refs ?? []),
+      ]
+      entries[at] = {
+        ...first,
+        seen: (first.seen ?? 1) + 1,
+        ...(joined.length > 0 ? { refs: joined } : {}),
+      }
+      continue
+    }
     const before = held.get(key)
     const refs = sent.refs ?? before?.refs
     if (!before) {
@@ -100,7 +114,7 @@ export function fakeScopeMemoryReplaced(
       ...before,
       kind: sent.kind,
       text: sent.text,
-      by: same ? before.by : 'person',
+      ...(same ? {} : { by: 'person' as const, lastAt: now }),
       ...(refs ? { refs } : {}),
     })
   }

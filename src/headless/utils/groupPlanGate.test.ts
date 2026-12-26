@@ -58,6 +58,24 @@ describe('groupPlanPhase', () => {
     ).toBe('ready')
   })
 
+  it('is ready once every story still to decide waits at its plan gate, one approved before', () => {
+    const partly = view([leg('a', 'web', 'succeeded'), leg('b', 'api', 'parked', AT_GATE)])
+    expect(groupPlanPhase(partly)).toBe('ready')
+    expect(groupPlanDecisions(groupPlanPhase(partly), undefined).map((d) => d.choice)).toEqual([
+      'approve',
+      'request-changes',
+    ])
+    expect(
+      groupPlanPhase(
+        view([
+          leg('a', 'web', 'succeeded'),
+          leg('b', 'api', 'parked', AT_GATE),
+          leg('c', 'cli', 'running'),
+        ]),
+      ),
+    ).toBe('planning')
+  })
+
   it('is planning while any story still plans', () => {
     expect(
       groupPlanPhase(view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'running')])),

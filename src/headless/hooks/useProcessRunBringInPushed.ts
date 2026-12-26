@@ -26,20 +26,21 @@ export function useProcessRunBringInPushed(
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const runId = run?.id
+  const parkedAt = run?.park?.parkedAt
 
   const bringIn = useCallback(async () => {
     if (!runId) return undefined
     setActionError(null)
     setBusy(true)
     try {
-      return await bringInProcessRunPushed(runId, client)
+      return await bringInProcessRunPushed(runId, client, parkedAt)
     } catch (err) {
       setActionError(extractErrorMessage(err, PROCESS_INTEGRATION_BRING_IN_FAILED))
       return undefined
     } finally {
       setBusy(false)
     }
-  }, [runId, client])
+  }, [runId, client, parkedAt])
 
   return {
     offered: run ? processIntegrationMovedOffered(run) : false,

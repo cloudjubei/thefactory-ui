@@ -4,7 +4,6 @@ import type { ProcessManagerLimits } from 'thefactory-tools/types'
 import {
   processManagerRaiseOffer,
   processManagerRaisable,
-  processRunManagerRaisable,
   processManagerRaiseDraft,
   processManagerSavesIn,
   processManagerRaiseRows,
@@ -141,18 +140,6 @@ describe('processManagerRaisable', () => {
       expect(processManagerRaisable({ status })).toBe(false)
     },
   )
-})
-
-describe('processRunManagerRaisable', () => {
-  it('offers a raise on a top-level run until it ends', () => {
-    expect(processRunManagerRaisable({ status: 'parked' })).toBe(true)
-    expect(processRunManagerRaisable({ status: 'succeeded' })).toBe(false)
-  })
-
-  it('offers a raise on a nested or variant run whatever its own status, as the host judges its top-level run', () => {
-    expect(processRunManagerRaisable({ status: 'succeeded', parentRunId: 'root' })).toBe(true)
-    expect(processRunManagerRaisable({ status: 'running', parentRunId: 'root' })).toBe(true)
-  })
 })
 
 describe('processManagerRaiseOffer', () => {

@@ -6,7 +6,7 @@ import {
   processGroupRunManagerView,
   processManagerBudgetView,
   processManagerRaisable,
-  processRunManagerRaisable,
+  processManagerRaiseOffer,
   processRunManagerView,
   type ProcessManagerRaise,
 } from 'thefactory-ui/headless'
@@ -25,8 +25,10 @@ import {
   MANAGER_CHIP_GROUP_RAISED,
   MANAGER_CHIP_NOW,
   MANAGER_CHIP_RAISED,
+  MANAGER_CHIP_REFUSED,
   MANAGER_CHIP_RUN,
   MANAGER_CHIP_RUN_ENDED,
+  MANAGER_CHIP_VARIANT,
   managerChipCase,
   type ManagerChipCase,
 } from '../scenes/managerChipFixtures'
@@ -38,7 +40,9 @@ const noop = () => undefined
 function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
   const { theme } = useNativeTheme()
   const [raised, setRaised] = useState<Partial<ProcessManagerLimits>>({})
-  const group = which === 'group-run-ended' ? MANAGER_CHIP_GROUP_ENDED : MANAGER_CHIP_GROUP
+  const group = MANAGER_CHIP_ENDED_CASES.includes(which)
+    ? MANAGER_CHIP_GROUP_ENDED
+    : MANAGER_CHIP_GROUP
   const view = processGroupRunManagerView(group)
   const budget = processManagerBudgetView(group, raised)
   const raise: ProcessManagerRaise = {
@@ -47,14 +51,15 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
       return true
     },
     applying: false,
-    error: null,
+    error: MANAGER_CHIP_REFUSED[which] ?? null,
     alsoFor: MANAGER_CHIP_GROUP_ALSO_FOR,
   }
   const open =
     which === 'group-run-callout' ||
     which === 'group-run-raise-form' ||
     MANAGER_CHIP_ENDED_CASES.includes(which)
-  const manager = { view, budget, ...(processManagerRaisable(group) ? { raise } : {}) }
+  const offer = processManagerRaiseOffer(raise, processManagerRaisable(group))
+  const manager = { view, budget, ...offer }
   const ended = PROCESS_RUN_TERMINAL_STATUSES.includes(group.status)
   return (
     <OnFixtures>
@@ -85,7 +90,7 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
                 key={which}
                 view={view}
                 budget={budget}
-                {...(manager.raise ? { raise: manager.raise } : {})}
+                {...offer}
                 initialRaising={which === 'group-run-raise-form'}
                 {...(which === 'group-run-raise-form'
                   ? { initialDraft: MANAGER_CHIP_GROUP_RAISED }
@@ -111,7 +116,7 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
   const [raised, setRaised] = useState<Partial<ProcessManagerLimits>>(
     which === 'raise-applied' ? MANAGER_CHIP_RAISED : {},
   )
-  const run = which === 'run-ended' ? MANAGER_CHIP_RUN_ENDED : MANAGER_CHIP_RUN
+  const run = MANAGER_CHIP_ENDED_CASES.includes(which) ? MANAGER_CHIP_RUN_ENDED : MANAGER_CHIP_RUN
   const view = processRunManagerView(run, MANAGER_CHIP_NOW)
   const budget = processManagerBudgetView(run, raised)
   const raise: ProcessManagerRaise = {
@@ -120,9 +125,10 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
       return true
     },
     applying: false,
-    error: null,
+    error: MANAGER_CHIP_REFUSED[which] ?? null,
     alsoFor: MANAGER_CHIP_ALSO_FOR,
   }
+  const offer = processManagerRaiseOffer(raise, processManagerRaisable(run))
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.surface.base }}
@@ -134,13 +140,9 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
             numberOfLines={1}
             style={{ flex: 1, fontSize: 13, fontWeight: '600', color: theme.text.primary }}
           >
-            {run.title}
+            {which === 'variant-run' ? MANAGER_CHIP_VARIANT.title : run.title}
           </Text>
-          <RunManagerChip
-            view={view}
-            budget={budget}
-            {...(processRunManagerRaisable(run) ? { raise } : {})}
-          />
+          <RunManagerChip view={view} budget={budget} {...offer} />
         </View>
         {which === 'chip-closed' ? null : (
           <View
@@ -156,7 +158,7 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
               key={which}
               view={view}
               budget={budget}
-              {...(processRunManagerRaisable(run) ? { raise } : {})}
+              {...offer}
               initialRaising={which === 'raise-form'}
               {...(which === 'raise-form' ? { initialDraft: MANAGER_CHIP_RAISED } : {})}
             />
@@ -172,7 +174,7 @@ export const MANAGER_CHIP_VIEWS: readonly NativeView[] = [
   {
     id: 'run-manager-chip',
     title:
-      'Run: Manager chip and its limits (?chip=chip-closed|callout-open|raise-form|raise-applied|run-ended|group-run-header|group-run-callout|group-run-raise-form|group-run-phone|group-run-ended, ?theme=dark)',
+      'Run: Manager chip and its limits (?chip=chip-closed|callout-open|raise-form|raise-applied|run-ended|run-ended-refused|variant-run|group-run-header|group-run-callout|group-run-raise-form|group-run-phone|group-run-ended|group-run-ended-refused, ?theme=dark)',
     render: (address) => {
       const which = managerChipCase(address.get('chip'))
       return <ManagerChipCaseView key={which} which={which} />

@@ -148,6 +148,7 @@ export type ActionDecision =
   | {
       outcome: 'approved'
       metadata?: unknown
+      reason?: string
     }
   | {
       outcome: 'denied'
@@ -1007,6 +1008,9 @@ export type CompletionProviderState = {
   gemini?: {
     thoughtSignature?: string
   }
+  chatCompletions?: {
+    reasoningContent?: string
+  }
 }
 
 export type ToolCall = {
@@ -1016,6 +1020,9 @@ export type ToolCall = {
   providerState?: {
     gemini?: {
       thoughtSignature?: string
+    }
+    chatCompletions?: {
+      reasoningContent?: string
     }
   }
 }
@@ -2133,6 +2140,7 @@ export type ProcessManagerBuiltChecked = {
   ref: string
   sha: string
   at: number
+  unchecked?: Array<string>
 }
 
 export type ProcessManagerAlreadyBuiltFinding = {
@@ -2144,6 +2152,7 @@ export type ProcessManagerAlreadyBuiltFinding = {
     ref: string
     sha: string
     at: number
+    unchecked?: Array<string>
   }
   at: number
 }
@@ -2958,6 +2967,14 @@ export type CompletionAssistantMessage = {
   }
   suggestedActions?: Array<string>
   thinking?: string
+  providerState?: {
+    gemini?: {
+      thoughtSignature?: string
+    }
+    chatCompletions?: {
+      reasoningContent?: string
+    }
+  }
   files?: Array<string>
   appNotes?: Array<ChatAppNote>
   toolsAttached?: number
@@ -3020,6 +3037,9 @@ export type CompletionToolMessage = {
       gemini?: {
         thoughtSignature?: string
       }
+      chatCompletions?: {
+        reasoningContent?: string
+      }
     }
   }
   toolResult: {
@@ -3032,6 +3052,9 @@ export type CompletionToolMessage = {
   providerState?: {
     gemini?: {
       thoughtSignature?: string
+    }
+    chatCompletions?: {
+      reasoningContent?: string
     }
   }
 }
@@ -4305,6 +4328,7 @@ export type ToolName =
   | 'listProjects'
   | 'getProject'
   | 'isRegisteredProjectId'
+  | 'isIdTaken'
   | 'createProject'
   | 'updateProject'
   | 'setProjectActive'
@@ -11099,6 +11123,7 @@ export type PublishCommittedBuildOutcome =
       commit: string
       published: Array<string>
       kept: Array<string>
+      usedLive?: Array<string>
     }
   | {
       status: 'current'
@@ -11191,6 +11216,7 @@ export type ToolCallConfirmation =
   | {
       outcome: 'refused'
       reason: string
+      byDecision?: true
     }
 
 export type LlmModelWindow = LlmModel & {
@@ -11437,6 +11463,14 @@ export type ProviderExtraction = {
     reasoningTokens?: number
   }
   toolCalls?: Array<ToolCall>
+  providerState?: {
+    gemini?: {
+      thoughtSignature?: string
+    }
+    chatCompletions?: {
+      reasoningContent?: string
+    }
+  }
   stopReason?: string
   refusal?: string
 }
@@ -11644,6 +11678,13 @@ export type OpenAiChatMessage = {
   content: string | unknown | Array<OpenAiChatContentPart>
   tool_call_id?: string
   tool_calls?: Array<OpenAiChatToolCall>
+  reasoning_content?: string
+}
+
+export type ChatCompletionsMessageOptions = {
+  model: string
+  images?: boolean
+  reasoning?: 'stated' | 'required' | 'omitted'
 }
 
 export type OpenAiResponsesContentPart =
@@ -11750,6 +11791,7 @@ export type OpenAiChatResponse = {
     finish_reason?: string | unknown
     message?: {
       content?: string | unknown
+      reasoning_content?: string | unknown
       refusal?: string | unknown
       tool_calls?: Array<OpenAiResponseToolCall>
       function_call?: {
@@ -18445,6 +18487,7 @@ export type GoalDiffFile = {
     text: string
   }>
   removed: Array<string>
+  removedAt?: Array<number>
 }
 
 export type GoalKnownValues = {
@@ -20849,6 +20892,12 @@ export type McpPictureDelivery = {
   workspace?: string
   maxOutputTokens?: number
 }
+
+export type McpInvalidArgsAnswer =
+  | string
+  | {
+      error: string
+    }
 
 export type McpCarriedOutApproval = {
   ok: boolean
@@ -23908,6 +23957,7 @@ export type ProcessTransition =
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
         at: number
       }
@@ -24395,6 +24445,7 @@ export type ProcessPark = {
       ref: string
       sha: string
       at: number
+      unchecked?: Array<string>
     }
     at: number
   }
@@ -26944,6 +26995,7 @@ export type ProcessRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -27283,6 +27335,7 @@ export type ProcessRun = {
             ref: string
             sha: string
             at: number
+            unchecked?: Array<string>
           }
           at: number
         }
@@ -27705,6 +27758,7 @@ export type ProcessStopCauseRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -28022,6 +28076,7 @@ export type ProcessManagerBriefingSources = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
         at: number
       }
@@ -29368,6 +29423,9 @@ export type ProcessGroupCompleting = {
         decidedVia: 'process'
       }
   resolveLegIds: Array<string>
+  stops?: {
+    [key: string]: number
+  }
   approvedAt?: number
   held?: {
     at: number
@@ -29486,6 +29544,19 @@ export type ProcessGroupPark = {
     label: string
     why: string
   }
+}
+
+export type ProcessGroupStopAnswer = {
+  choice: ProcessGroupResumeChoice
+  reason: ProcessGroupParkReason
+  legId?: string
+  parkedAt: number
+  note?: string
+  integration?: {
+    [key: string]: ProcessIntegrationMode
+  }
+  by: ProcessGroupAnswerer
+  at: number
 }
 
 export type ProcessGroupRunRevival = {
@@ -29655,6 +29726,9 @@ export type ProcessGroupRun = {
           decidedVia: 'process'
         }
     resolveLegIds: Array<string>
+    stops?: {
+      [key: string]: number
+    }
     approvedAt?: number
     held?: {
       at: number
@@ -29724,6 +29798,7 @@ export type ProcessGroupRun = {
       why: string
     }
   }
+  stopAnswers?: Array<ProcessGroupStopAnswer>
   parkedMs?: number
   revivals?: Array<ProcessGroupRunRevival>
   startedAt: number
@@ -30809,6 +30884,7 @@ export type ProcessManagerReleasedHoldInput = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
         at: number
       }
@@ -31311,6 +31387,7 @@ export type ProcessManagerHoldRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -32053,6 +32130,7 @@ export type ProcessManagerCardStandingRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -33019,6 +33097,8 @@ export type ServeMetadata = {
   [key: string]: unknown
 }
 
+export type ProjectAnchorKind = 'registry' | 'config' | 'folder'
+
 export type PackageJsonDependencies = {
   dependencies?: {
     [key: string]: string
@@ -33758,6 +33838,7 @@ export type ProjectAppRunSource = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -33981,6 +34062,7 @@ export type ProjectAppRunSummary = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -34555,13 +34637,10 @@ export type ProjectCheckHostConsentRequest = {
   checkIds: Array<string>
 }
 
-export type ProjectCheckHostConsentDecision =
-  | {
-      allowed: true
-    }
-  | {
-      allowed: false
-    }
+export type ProjectCheckHostConsentDecision = {
+  allowed: boolean
+  note?: string
+}
 
 export type ProjectCheckPlacementDecision =
   | {
@@ -40332,6 +40411,7 @@ export type CodeReviewFinding = {
   reverses?: string
   disputes?: string
   guideline?: string
+  security?: boolean
 }
 
 export type CodeReviewCriterionStatus = 'met' | 'partly' | 'not-met'
@@ -41523,6 +41603,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -42150,6 +42231,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -42784,6 +42866,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -43411,6 +43494,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -44039,6 +44123,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -44666,6 +44751,7 @@ export type CaptureToolSet = {
     | 'listProjects'
     | 'getProject'
     | 'isRegisteredProjectId'
+    | 'isIdTaken'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -45302,6 +45388,7 @@ export type ProjectFileSaveRefusal =
   | 'git-dir'
   | 'outside-project'
   | 'overseer-records'
+  | 'project-anchor'
   | 'exists'
   | 'source-not-a-file'
   | 'too-many'
@@ -47035,6 +47122,7 @@ export type StoryPlanDraft = {
     ref: string
     sha: string
     at: number
+    unchecked?: Array<string>
   }
   createdAt: string
   updatedAt: string
@@ -47119,6 +47207,7 @@ export type StoryPlanView = {
     ref: string
     sha: string
     at: number
+    unchecked?: Array<string>
   }
 }
 
@@ -50239,6 +50328,7 @@ export type NamedLandingRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -50579,6 +50669,7 @@ export type CloseRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -50864,6 +50955,7 @@ export type FeatureSplitRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -51627,6 +51719,7 @@ export type ProofChangeRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -51894,6 +51987,7 @@ export type RecheckRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -51998,6 +52092,27 @@ export type RetryRun = {
   }
   baseUpdates?: Array<ProcessBaseUpdate>
   workBranchChanges?: Array<ProcessWorkBranchChange>
+}
+
+export type RetryWordsRun = {
+  ledger: Array<ProcessLedgerEntry>
+  stopAnswers?: Array<ProcessStopAnswer>
+} & {
+  plan?: {
+    definitionId: string
+    definitionScope: ProcessScope
+    definitionVersion: number
+    name: string
+    steps: Array<ProcessPlanStep>
+    loops: Array<ProcessLoop>
+    frozenAt: number
+    amendments?: Array<ProcessPlanAmendment>
+    signOff?: 'automatic'
+    unreadWhenDone?: true
+    repoEffects?: 'none'
+    features?: Array<ProcessSubject>
+    inputs?: Array<ProcessInput>
+  }
 }
 
 export type FollowUpsRun = {
@@ -52136,6 +52251,7 @@ export type FollowUpsRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -52370,6 +52486,7 @@ export type ReviewGapRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -52602,6 +52719,7 @@ export type ReviewLoopRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -52995,6 +53113,7 @@ export type SendToDeveloperRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -53299,6 +53418,7 @@ export type HeldRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -54681,6 +54801,7 @@ export type ProcessRunChatState = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
         at: number
       }
@@ -55020,6 +55141,7 @@ export type ProcessRunChatState = {
               ref: string
               sha: string
               at: number
+              unchecked?: Array<string>
             }
             at: number
           }
@@ -56478,6 +56600,7 @@ export type ProcessRunSummary = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -56811,6 +56934,7 @@ export type ProcessRunSummary = {
             ref: string
             sha: string
             at: number
+            unchecked?: Array<string>
           }
           at: number
         }
@@ -58383,6 +58507,9 @@ export type ProcessGroupCompleteInput = {
         decidedBy: 'process'
         decidedVia: 'process'
       }
+  stops?: {
+    [key: string]: number
+  }
 }
 
 export type ProcessGroupCompleteLeg = {
@@ -58627,6 +58754,7 @@ export type ProcessGroupRebuildOutcome =
       commit?: string
       published?: Array<string>
       kept?: Array<string>
+      usedLive?: Array<string>
     }
   | {
       ok: false
@@ -58690,6 +58818,7 @@ export type ProcessGroupResumeInput = {
   }
   contractRefreshKey?: string
   calmRetried?: true
+  parkedAt?: number
 }
 
 export type ProcessGroupRunQuery = {
@@ -58922,6 +59051,7 @@ export type ParkChoicesRun = {
         ref: string
         sha: string
         at: number
+        unchecked?: Array<string>
       }
       at: number
     }
@@ -68131,7 +68261,12 @@ export type PublishProcessRunWhenReadyResponse =
   PublishProcessRunWhenReadyResponses[keyof PublishProcessRunWhenReadyResponses]
 
 export type PublishProcessRunNowData = {
-  body?: never
+  body: {
+    /**
+     * The stop this was asked at, as the run’s `park.parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once the run is no longer at it, but for the same one sent again. Omitted: wherever the run stands.
+     */
+    parkedAt?: number
+  }
   path: {
     runId: string
   }
@@ -68159,6 +68294,72 @@ export type PublishProcessRunNowErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -69184,6 +69385,10 @@ export type BringInProcessRunPushedCommitsData = {
      * The app the person decided on — recorded on the decision with `decidedBy: person`. Required: a decision nobody can attribute is refused.
      */
     decidedVia: 'web' | 'desktop' | 'mobile'
+    /**
+     * The stop this was asked at, as the run’s `park.parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once the run is no longer at it, but for the same one sent again. Omitted: wherever the run stands.
+     */
+    parkedAt?: number
   }
   path: {
     runId: string
@@ -69212,6 +69417,72 @@ export type BringInProcessRunPushedCommitsErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -70921,6 +71192,10 @@ export type ResumeProcessRunAgentPauseData = {
      * Why, in the person’s words — kept on the run with the decision.
      */
     note?: string
+    /**
+     * The pause this answers, as the run’s `park.parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once the run is no longer at it — the agent came back, or was answered another way; the same answer sent again answers the run as it is. Omitted: whatever pause the run is at.
+     */
+    parkedAt?: number
   }
   path: {
     runId: string
@@ -70953,13 +71228,77 @@ export type ResumeProcessRunAgentPauseErrors = {
   /**
    * Default Response
    */
-  409: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
+  409:
+    | {
+        /**
+         * Why, in a sentence a person reads.
+         */
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
+      }
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
+      }
 }
 
 export type ResumeProcessRunAgentPauseError =
@@ -70985,6 +71324,10 @@ export type RetryProcessRunAgentPauseData = {
      * Why, in the person’s words — kept on the run with the decision.
      */
     note?: string
+    /**
+     * The pause this answers, as the run’s `park.parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once the run is no longer at it — the agent came back, or was answered another way; the same answer sent again answers the run as it is. Omitted: whatever pause the run is at.
+     */
+    parkedAt?: number
   }
   path: {
     runId: string
@@ -71017,13 +71360,77 @@ export type RetryProcessRunAgentPauseErrors = {
   /**
    * Default Response
    */
-  409: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
+  409:
+    | {
+        /**
+         * Why, in a sentence a person reads.
+         */
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
+      }
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
+      }
 }
 
 export type RetryProcessRunAgentPauseError =
@@ -71049,6 +71456,10 @@ export type StopProcessRunAgentPauseData = {
      * Why, in the person’s words — kept on the run with the decision.
      */
     note?: string
+    /**
+     * The pause this answers, as the run’s `park.parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once the run is no longer at it — the agent came back, or was answered another way; the same answer sent again answers the run as it is. Omitted: whatever pause the run is at.
+     */
+    parkedAt?: number
   }
   path: {
     runId: string
@@ -71081,13 +71492,77 @@ export type StopProcessRunAgentPauseErrors = {
   /**
    * Default Response
    */
-  409: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
+  409:
+    | {
+        /**
+         * Why, in a sentence a person reads.
+         */
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
+      }
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
+      }
 }
 
 export type StopProcessRunAgentPauseError =
@@ -71998,6 +72473,7 @@ export type ResumeProcessGroupRunData = {
     }
     contractRefreshKey?: string
     calmRetried?: true
+    parkedAt?: number
     note?: string
   }
   path: {
@@ -72027,6 +72503,72 @@ export type ResumeProcessGroupRunErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -72108,6 +72650,7 @@ export type GetProcessGroupPlanResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -72321,6 +72864,7 @@ export type DecideProcessGroupPlanResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -72457,6 +73001,7 @@ export type ReplanProcessGroupPlanLegResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -72519,6 +73064,12 @@ export type ReplanProcessGroupPlanLegResponse =
 export type RemoveProcessGroupPlanLegData = {
   body: {
     decidedVia?: string
+    /**
+     * The plan gates the view showed: the `park.parkedAt` of each leg at its plan gate, by leg id — to remove a leg, only that leg counts. Refused (409, code `stop-moved-on`), nothing done, once a leg is at another gate, left it, or is newly at one; the same one sent again answers the view. Omitted: however the plan stands.
+     */
+    stops?: {
+      [key: string]: number
+    }
   }
   path: {
     groupRunId: string
@@ -72548,6 +73099,72 @@ export type RemoveProcessGroupPlanLegErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -72595,6 +73212,7 @@ export type RemoveProcessGroupPlanLegResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -72733,6 +73351,7 @@ export type RestoreProcessGroupPlanLegResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -72795,6 +73414,12 @@ export type RestoreProcessGroupPlanLegResponse =
 export type RunApprovedProcessGroupPlanLegsData = {
   body: {
     decidedVia?: string
+    /**
+     * The plan gates the view showed: the `park.parkedAt` of each leg at its plan gate, by leg id — to remove a leg, only that leg counts. Refused (409, code `stop-moved-on`), nothing done, once a leg is at another gate, left it, or is newly at one; the same one sent again answers the view. Omitted: however the plan stands.
+     */
+    stops?: {
+      [key: string]: number
+    }
   }
   path: {
     groupRunId: string
@@ -72823,6 +73448,72 @@ export type RunApprovedProcessGroupPlanLegsErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -72870,6 +73561,7 @@ export type RunApprovedProcessGroupPlanLegsResponses = {
           ref: string
           sha: string
           at: number
+          unchecked?: Array<string>
         }
       }
       featureChanges?: Array<{
@@ -74193,6 +74885,12 @@ export type DeliverProcessGroupReviewHandoffData = {
      */
     permalink?: string
     decidedVia?: 'web' | 'desktop' | 'mobile'
+    /**
+     * The sign-offs this was asked on: each held repo’s `parkedAt` as the view showed it, by leg id. Refused (409, code `stop-moved-on`), nothing done, once they are not the ones that stand; the same one sent again answers as the first did. Omitted: whatever the group waits on.
+     */
+    stops?: {
+      [key: string]: number
+    }
   }
   path: {
     groupRunId: string
@@ -74221,6 +74919,72 @@ export type DeliverProcessGroupReviewHandoffErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -75049,6 +75813,12 @@ export type CompleteProcessGroupRunData = {
      * The app the person decided on, recorded on the decision.
      */
     decidedVia: 'web' | 'desktop' | 'mobile'
+    /**
+     * The sign-offs this was asked on: each held repo’s `parkedAt` as the view showed it, by leg id. Refused (409, code `stop-moved-on`), nothing done, once they are not the ones that stand; the same one sent again answers as the first did. Omitted: whatever the group waits on.
+     */
+    stops?: {
+      [key: string]: number
+    }
   }
   path: {
     groupRunId: string
@@ -75077,6 +75847,72 @@ export type CompleteProcessGroupRunErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 
@@ -76371,6 +77207,10 @@ export type BringInProcessGroupPushedCommitsData = {
      */
     legId?: string
     /**
+     * With `legId`: the sign-off this was asked at, as the repo’s `parkedAt`. Refused (409, code `stop-moved-on`), nothing done, once that repo is no longer at it, but for the same one sent again. Omitted: wherever the repos stand.
+     */
+    parkedAt?: number
+    /**
      * The app the person asked on.
      */
     decidedVia?: 'web' | 'desktop' | 'mobile'
@@ -76398,6 +77238,72 @@ export type BringInProcessGroupPushedCommitsErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+  }
+  /**
+   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   */
+  409: {
+    /**
+     * Why, in a sentence a person reads.
+     */
+    error: string
+    code: 'stop-moved-on'
+    run?: ProcessRun & {
+      agentPause?: {
+        stepId: string
+        /**
+         * The attempt of the step whose agent paused.
+         */
+        entryId: string
+        runner: 'cli' | 'api'
+        /**
+         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+         */
+        cause: 'asleep' | 'cli-stopped' | 'host-lost'
+        /**
+         * Why it paused, in a sentence a person reads.
+         */
+        reason: string
+        since: number
+        /**
+         * Whether its session can be carried on.
+         */
+        canResume: boolean
+        /**
+         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+         */
+        actions: Array<'resume' | 'retry' | 'stop'>
+      }
+      /**
+       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+       */
+      handFinishTargets?: Array<ProcessHandFinishTarget>
+      networkWait?: {
+        stepId: string
+        /**
+         * When the network was first found down (epoch ms).
+         */
+        since: number
+        /**
+         * When its agent is tried next (epoch ms).
+         */
+        nextTryAt: number
+        /**
+         * The line a person reads: since when, and the next try.
+         */
+        summary: string
+      }
+      managerBudget?: {
+        limits: ProcessManagerLimits
+        used: ProcessManagerLimits
+        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+        compact: boolean
+      }
+      /**
+       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+       */
+      managerWaits?: Array<ProcessManagerWait>
+    }
   }
 }
 

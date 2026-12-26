@@ -19,7 +19,10 @@ import {
 
 export type { ToastMessage, ToastVariant }
 
-type ToastCtx = { toast: (msg: ToastMessage) => void }
+type ToastCtx = {
+  toast: (msg: ToastMessage) => void
+  setSignedIn?: (signedIn: boolean) => void
+}
 
 const Ctx = createContext<ToastCtx | null>(null)
 
@@ -211,8 +214,8 @@ function ToastViewport({ items, onClose }: { items: ToastItem[]; onClose: (id: s
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const { items, add, startClose } = useToastQueue()
-  const api = useMemo<ToastCtx>(() => ({ toast: add }), [add])
+  const { items, add, startClose, setSignedIn } = useToastQueue()
+  const api = useMemo<ToastCtx>(() => ({ toast: add, setSignedIn }), [add, setSignedIn])
   return (
     <Ctx.Provider value={api}>
       {children}
@@ -225,4 +228,10 @@ export function useToast(): ToastCtx {
   const v = useContext(Ctx)
   if (!v) return { toast: () => {} }
   return v
+}
+
+/** Tells the toasts above the app's sign-in whether anyone is signed in (`ToastMessage.signedInOnly`). */
+export function useSignedInToasts(signedIn: boolean): void {
+  const setSignedIn = useContext(Ctx)?.setSignedIn
+  useEffect(() => setSignedIn?.(signedIn), [setSignedIn, signedIn])
 }

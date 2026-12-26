@@ -42,7 +42,7 @@ export type TestSessionPart = {
   url: string
   ref: string
   sha: string
-  /** The fake data it is served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` for an App with no fixture. */
+  /** The fake data it is served on: `app-fixture:<path>#<hash>`, or `app-fixture:none` for an App with no fixture; else the name of its project's fake backend. */
   fakeData?: string
   /** The state that fake data is in; absent on its base data. */
   fakeDataState?: string

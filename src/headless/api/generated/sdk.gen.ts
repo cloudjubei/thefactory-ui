@@ -3911,6 +3911,10 @@ export const publishProcessRunNow = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/publish-now',
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const answerProcessRunWaitingRequest = <ThrowOnError extends boolean = false>(

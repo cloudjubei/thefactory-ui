@@ -3,6 +3,8 @@ import type { WorkScope } from 'thefactory-tools/types'
 
 import { useDeferredAnswer } from '../../../headless/hooks/useDeferredAnswer'
 import { supervisorCauseInvestigationLine } from '../../../headless/utils/supervisorCauseAsk'
+import { causeAnsweredLine, causeMissedLine } from '../../../headless/utils/causeAnswer'
+import type { CauseAnswered } from '../../../headless/utils/causeAnswerTypes'
 import { SUPERVISOR_CAUSE_COPY } from '../../../headless/utils/supervisorCauseAskConstants'
 import type {
   SupervisorCauseAnswerView,
@@ -22,8 +24,12 @@ export type SupervisorCauseCardProps = {
   cause: SupervisorCauseAskView
   /** Open a run's page. */
   onOpenRun?: (runId: string, scope: WorkScope) => void
-  /** Answer one run's stop; an answer for all goes to each run's own ask. */
+  /** Answer one run alone, once the card is split. */
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
+  /** Give one answer to every run on the cause. */
+  onAnswerAll?: (cause: SupervisorCauseAskView, answer: SupervisorAnswerView) => void
+  /** The answer its runs were sent, and the ones that did not take it. */
+  answered?: CauseAnswered
   /** The runs start unfolded. */
   defaultRunsOpen?: boolean
   /** The card starts split into one ask per run. */
@@ -53,12 +59,16 @@ function useNow(fixed: number | undefined): number {
  * other answers, each for all the runs, applied at once with Undo; the runs
  * folded under "Runs waiting", each with where it stopped and Open run; and
  * Also: answering each run alone, or stopping all of them after a confirm.
+ * An answer goes to the runs it was given to, not to one that stops on the
+ * cause before it is sent.
  * Native peer: `native/compound/supervisor/SupervisorCauseCard`.
  */
 export default function SupervisorCauseCard({
-  cause,
+  cause: live,
   onOpenRun,
   onAnswer,
+  onAnswerAll,
+  answered,
   defaultRunsOpen = false,
   defaultSplit = false,
   now: fixedNow,
@@ -66,21 +76,29 @@ export default function SupervisorCauseCard({
   const now = useNow(fixedNow)
   const [runsOpen, setRunsOpen] = useState(defaultRunsOpen)
   const [split, setSplit] = useState(defaultSplit)
-  const [confirmStop, setConfirmStop] = useState(false)
-  const answer = useDeferredAnswer<SupervisorCauseAnswerView>((picked) => {
-    if (picked.waits || !onAnswer) return
-    for (const run of cause.runs) onAnswer(run.ask, picked.one)
+  const [stopping, setStopping] = useState<SupervisorCauseAskView | undefined>()
+  const answer = useDeferredAnswer<{
+    cause: SupervisorCauseAskView
+    picked: SupervisorCauseAnswerView
+  }>(({ cause: asked, picked }) => {
+    if (!picked.waits) onAnswerAll?.(asked, picked.one)
   })
+  const picked = answer.given?.picked
+  const cause = !answered && answer.given && !picked?.waits ? answer.given.cause : live
   const stopAll = cause.answers.find((a) => a.one.choice === 'abandon')
   const shown = cause.answers.filter((a) => a.one.choice !== 'abandon')
 
-  if (split) {
+  const said =
+    answered ?? (picked ? { label: picked.one.label, taken: cause.count, missed: [] } : undefined)
+
+  if (split || (cause.runs.length === 1 && !said)) {
     return (
       <div className="flex flex-col gap-2">
         {cause.runs.map((run) => (
           <SupervisorAskCard
-            key={run.runId}
+            key={run.ask.key}
             ask={run.ask}
+            undo
             {...(onAnswer ? { onAnswer } : {})}
             {...(onOpenRun ? { onOpenRun } : {})}
           />
@@ -135,14 +153,14 @@ export default function SupervisorCauseCard({
         <div className="text-[13px] text-(--text-primary)">{cause.question}</div>
       ) : null}
       {cause.finding ? <StopFindingCard finding={cause.finding} withAnswers={false} /> : null}
-      {answer.given ? (
+      {said ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-(--border-subtle) bg-(--surface-base) px-2.5 py-1.5 text-[13px] text-(--text-primary)">
           <span>
-            {answer.given.waits
+            {picked?.waits && !answered
               ? SUPERVISOR_CAUSE_COPY.waiting(cause.count)
-              : SUPERVISOR_CAUSE_COPY.answered(cause.count, answer.given.one.label)}
+              : causeAnsweredLine(cause.count, said)}
           </span>
-          {answer.undoable ? (
+          {answer.undoable && !answered ? (
             <button
               type="button"
               className={`${LINK} text-(--accent-primary)`}
@@ -151,6 +169,21 @@ export default function SupervisorCauseCard({
               {SUPERVISOR_CAUSE_COPY.undo}
             </button>
           ) : null}
+          {said.missed.map((run) => (
+            <span key={run.runId} className="basis-full text-[12.5px] text-(--text-secondary)">
+              {causeMissedLine(run)}{' '}
+              {onOpenRun ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenRun(run.runId, run.scope)}
+                  className="inline-flex items-center gap-0.5 text-(--accent-primary) hover:underline"
+                >
+                  {SUPERVISOR_CAUSE_COPY.openRun}
+                  <IconChevronRight className="size-3.5" />
+                </button>
+              ) : null}
+            </span>
+          ))}
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -158,7 +191,7 @@ export default function SupervisorCauseCard({
             <button
               key={`${a.one.choice}:${a.one.label}`}
               type="button"
-              onClick={() => answer.give(a)}
+              onClick={() => answer.give({ cause, picked: a })}
               className="flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[13px] text-(--text-primary) hover:bg-(--surface-hover)"
               style={{
                 borderColor: a.one.recommended
@@ -228,15 +261,15 @@ export default function SupervisorCauseCard({
           </ul>
         ) : null}
       </section>
-      {confirmStop && stopAll ? (
+      {stopping && stopAll ? (
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-(--text-primary)">
-          <span>{SUPERVISOR_CAUSE_COPY.stopAllConfirm(cause.count)}</span>
+          <span>{SUPERVISOR_CAUSE_COPY.stopAllConfirm(stopping.count)}</span>
           <button
             type="button"
             className={`${LINK} font-semibold text-(--status-stuck-soft-fg)`}
             onClick={() => {
-              setConfirmStop(false)
-              answer.give(stopAll)
+              setStopping(undefined)
+              answer.give({ cause: stopping, picked: stopAll })
             }}
           >
             {SUPERVISOR_CAUSE_COPY.stopAllYes}
@@ -244,12 +277,12 @@ export default function SupervisorCauseCard({
           <button
             type="button"
             className={`${LINK} text-(--text-secondary)`}
-            onClick={() => setConfirmStop(false)}
+            onClick={() => setStopping(undefined)}
           >
             {SUPERVISOR_CAUSE_COPY.cancel}
           </button>
         </div>
-      ) : answer.given ? null : (
+      ) : said ? null : (
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px]">
           <span className="text-(--text-muted)">{SUPERVISOR_CAUSE_COPY.also}</span>
           <button
@@ -263,7 +296,7 @@ export default function SupervisorCauseCard({
             <button
               type="button"
               className={`${LINK} text-(--status-stuck-soft-fg)`}
-              onClick={() => setConfirmStop(true)}
+              onClick={() => setStopping(cause)}
             >
               {SUPERVISOR_CAUSE_COPY.stopAll(cause.count)}
             </button>

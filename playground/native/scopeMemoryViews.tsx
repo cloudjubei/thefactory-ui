@@ -59,7 +59,7 @@ export const SCOPE_MEMORY_VIEWS: readonly NativeView[] = [
   {
     id: 'supervisor-memory',
     title:
-      'Supervisor sheet: Memory (?state=normal|folded|empty|near-cap|full|changed-meanwhile|editing, ?theme=dark)',
+      'Supervisor sheet: Memory (?state=normal|folded|empty|near-cap|full|changed-meanwhile|editing|put-back|already-kept, ?theme=dark)',
     render: (address) => {
       const which = scopeMemoryCase(address.get('state'))
       return <Memory key={which} which={which} />

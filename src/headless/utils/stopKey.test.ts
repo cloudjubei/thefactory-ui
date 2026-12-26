@@ -9,6 +9,7 @@ import {
   groupPlanStops,
   groupSignOffStops,
   groupSignOffStopKey,
+  processGroupStopKey,
   processStopRef,
 } from './stopKey'
 
@@ -46,6 +47,21 @@ describe('processStopRef', () => {
     const again = { ...ask, title: 'Open a.test now', delegatedTo: { topicId: 't1' } }
     expect(stop({ ask }).key).toBe(stop({ ask: again, message: 'reworded' }).key)
     expect(processStopRef({ id: 'r1' })).toBeUndefined()
+  })
+})
+
+describe('processGroupStopKey', () => {
+  const at = (parkedAt: number) =>
+    ({
+      id: 'g1',
+      updatedAt: parkedAt,
+      park: { reason: 'leg-failed', legId: 'web', message: '', parkedAt },
+    }) as unknown as Parameters<typeof processGroupStopKey>[0]
+
+  it('is another once the group run stopped again, the same while it is only read again', () => {
+    expect(processGroupStopKey(at(1))).toBe(processGroupStopKey({ ...at(1) }))
+    expect(processGroupStopKey(at(2))).not.toBe(processGroupStopKey(at(1)))
+    expect(processGroupStopKey({ id: 'g1' })).toBeUndefined()
   })
 })
 

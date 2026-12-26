@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { ScopeMemory, ScopeMemoryEdit } from 'thefactory-tools/types'
+import { scopeMemoryReplace } from 'thefactory-tools/utils'
 
 import { fakeScopeMemoryEditOf, fakeScopeMemoryReplaced } from './fakeScopeMemoryUtils'
 
@@ -62,7 +64,7 @@ describe('fakeScopeMemoryReplaced', () => {
     ],
   }
 
-  it('keeps an unchanged entry’s author and history, makes a changed or new one the person’s, and drops the rest', () => {
+  it('keeps an unchanged entry’s author and history, makes a changed or new one the person’s, and counts one sent twice, and drops the rest', () => {
     const next = fakeScopeMemoryReplaced(
       current,
       {
@@ -80,7 +82,7 @@ describe('fakeScopeMemoryReplaced', () => {
       updatedAt: NOW,
       entries: [
         { key: 'decision:new-one', kind: 'decision', text: 'New one', by: 'person', at: NOW },
-        current.entries[0],
+        { ...current.entries[0], seen: 5 },
       ],
     })
     const edited = fakeScopeMemoryReplaced(
@@ -88,6 +90,35 @@ describe('fakeScopeMemoryReplaced', () => {
       { version: 3, entries: [{ kind: 'fault', text: 'B!', key: 'b' }] },
       NOW,
     )
-    expect(edited.entries[0]).toEqual({ key: 'b', kind: 'fault', text: 'B!', by: 'person', at: 2 })
+    expect(edited.entries[0]).toEqual({
+      key: 'b',
+      kind: 'fault',
+      text: 'B!',
+      by: 'person',
+      at: 2,
+      lastAt: NOW,
+    })
+  })
+  it.each<[string, ScopeMemoryEdit['entries']]>([
+    ['nothing changed', [{ kind: 'fault', text: 'A', key: 'a', refs: ['run/r/stop/1'] }]],
+    ['other words', [{ kind: 'watch', text: 'B, reworded', key: 'b' }]],
+    ['another kind', [{ kind: 'decision', text: 'A', key: 'a', refs: ['run/r/stop/1'] }]],
+    [
+      'an add under a held key',
+      [
+        { kind: 'fault', text: 'A', key: 'a', refs: ['run/r/stop/1'] },
+        { kind: 'fault', text: 'a.', key: 'a', refs: ['run/r/stop/2'] },
+        { kind: 'watch', text: 'B', key: 'b' },
+        { kind: 'watch', text: 'b', key: 'b' },
+      ],
+    ],
+    ['an entry put back', [{ kind: 'watch', text: 'Gone', key: 'gone', refs: ['run/r/stop/9'] }]],
+  ])('saves as the backend does: %s', (_name, entries) => {
+    const held: ScopeMemory = current
+    const real = scopeMemoryReplace(held, { version: 3, entries }, NOW, 'person')
+    expect(real).toEqual({
+      kind: 'saved',
+      memory: fakeScopeMemoryReplaced(held, { version: 3, entries }, NOW),
+    })
   })
 })

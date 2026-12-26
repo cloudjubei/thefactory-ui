@@ -5,6 +5,7 @@ import type {
   GroupPlanRun,
   GroupPlanView,
 } from '../utils/groupPlanGateTypes'
+import type { GroupStops } from '../utils/stopKeyTypes'
 import {
   decideProcessGroupPlan,
   getProcessGroupPlan,
@@ -71,15 +72,19 @@ export async function replanGroupPlanLeg(
   return data as GroupPlanView
 }
 
-/** Take a story, and every story that needs it, out of a group whose plan is decided; the plan as it is now. */
+/**
+ * Take a story, and every story that needs it, out of a group whose plan is
+ * decided, on the plans as the person saw them (`stops`); the plan as it is now.
+ */
 export async function removeGroupPlanLeg(
   groupRunId: string,
   legId: string,
   decidedVia: ProcessDecisionClient,
+  stops: GroupStops,
 ): Promise<GroupPlanView> {
   const { data } = await removeProcessGroupPlanLeg({
     path: { groupRunId, legId },
-    body: { decidedVia },
+    body: { decidedVia, stops: { ...stops } },
     throwOnError: true,
   })
   return data as GroupPlanView
@@ -99,14 +104,15 @@ export async function restoreGroupPlanLeg(
   return data as GroupPlanView
 }
 
-/** Start a group on hold now with only its approved stories; the plan as it is now. */
+/** Start a group on hold now with only its approved stories, on the plans as the person saw them (`stops`); the plan as it is now. */
 export async function runApprovedGroupPlanLegs(
   groupRunId: string,
   decidedVia: ProcessDecisionClient,
+  stops: GroupStops,
 ): Promise<GroupPlanView> {
   const { data } = await runApprovedProcessGroupPlanLegs({
     path: { groupRunId },
-    body: { decidedVia },
+    body: { decidedVia, stops: { ...stops } },
     throwOnError: true,
   })
   return data as GroupPlanView

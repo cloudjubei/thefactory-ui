@@ -4,7 +4,9 @@ import { SUPERVISOR_CAUSE_COPY, SUPERVISOR_CAUSE_WAIT_CHOICE } from './superviso
 import type { ScopeCauseAsk } from './supervisorCauseAskTypes'
 import {
   runCauseGroupView,
+  supervisorAnswerOpensRun,
   supervisorCauseAsks,
+  supervisorCauseFor,
   supervisorCauseInvestigationLine,
 } from './supervisorCauseAsk'
 import type { ScopeStop, SupervisorAskView } from './supervisorPanelTypes'
@@ -77,6 +79,14 @@ describe('supervisorCauseAsks', () => {
         ['Stop here — all 3', 'abandon', false, false],
       ],
     )
+    const two = supervisorCauseFor(view!, view!.runs.slice(1))
+    expect([two.title, two.count]).toEqual([SUPERVISOR_CAUSE_COPY.title(2), 2])
+    expect(two.answers.map((a) => a.label)).toEqual([
+      SUPERVISOR_CAUSE_COPY.wait,
+      'Try again — all 2',
+      'Stop here — all 2',
+    ])
+    expect(supervisorCauseFor(view!, view!.runs)).toBe(view)
     expect(view!.runs.map((r) => [r.runId, r.where, r.lead])).toEqual([
       ['a', 'Checks', true],
       ['b', 'Implement', false],
@@ -178,11 +188,16 @@ describe('runCauseGroupView', () => {
         line: SUPERVISOR_CAUSE_COPY.filedProject,
       },
       others: [
-        { runId: 'a', parkedAt: 10 },
-        { runId: 'c', parkedAt: 10 },
+        { runId: 'a', parkedAt: 10, title: 'Run a', scope: SCOPE },
+        { runId: 'c', parkedAt: 10, title: 'Run c', scope: SCOPE },
       ],
     })
     expect(runCauseGroupView({ stops: STOPS, causes: [cause()] }, 'nope')).toBeUndefined()
     expect(runCauseGroupView(undefined, 'a')).toBeUndefined()
+  })
+
+  it('knows an answer the run’s page is opened for, which nothing holds back', () => {
+    expect(supervisorAnswerOpensRun({ choice: 'delegate' })).toBe(true)
+    expect(supervisorAnswerOpensRun({ choice: 'retry' })).toBe(false)
   })
 })

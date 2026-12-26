@@ -22,6 +22,7 @@ import {
   managerPickStopped,
   type ManagerPickCase,
 } from '../scenes/managerPickFixtures'
+import { Click } from '../scenes/clickOnce'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -102,7 +103,11 @@ export const MANAGER_PICK_VIEWS: readonly NativeView[] = [
       const state = address.get('state')
       if (state === 'supervisor-ask') return <SupervisorAsks />
       const which = managerPickCase(state)
-      return <StopCard key={which.id} which={which} />
+      return (
+        <Click key={which.id} label={which.press}>
+          <StopCard which={which} />
+        </Click>
+      )
     },
   },
 ]

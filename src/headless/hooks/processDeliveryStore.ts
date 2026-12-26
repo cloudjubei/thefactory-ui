@@ -214,17 +214,18 @@ export class ProcessDeliveryStore {
   /**
    * Bring in what was pushed to a run's pull request since publish, at its
    * sign-off: shown on its way at once and read again once the host answers;
-   * put back with why when refused. Sent once however often it is pressed;
-   * nothing is sent unless its repo shows commits pushed.
+   * put back with why when refused. Sent once however often it is pressed, for
+   * the stop it was shown at (`parkedAt`); nothing is sent unless its repo
+   * shows commits pushed.
    */
-  bringInPushed = async (runId: string): Promise<boolean> => {
+  bringInPushed = async (runId: string, parkedAt?: number): Promise<boolean> => {
     const repo = this._state.data?.repos.find((r) => r.runId === runId)
     if (!repo?.baseStandingView?.pushed || this._state.bringingInPushed.includes(runId)) {
       return false
     }
     this._set({ bringingInPushed: [...this._state.bringingInPushed, runId], actionError: null })
     try {
-      await bringInProcessRunPushed(runId, this._client())
+      await bringInProcessRunPushed(runId, this._client(), parkedAt)
       await this.refresh()
       return true
     } catch (err) {

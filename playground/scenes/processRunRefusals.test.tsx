@@ -11,6 +11,7 @@ afterEach(cleanup)
 
 const FINISH = 'POST /api/v1/process-runs/{runId}/finish-by-hand'
 const DELEGATE = 'POST /api/v1/process-runs/{runId}/delegate'
+const PAUSE = 'POST /api/v1/process-runs/{runId}/agent-pause/stop'
 const DRAFT = { commit: 'abc1234', toStepId: 'checks' }
 
 const opened = async (id: string, route: string, refusal: (next: ProcessRun) => object) => {
@@ -63,5 +64,19 @@ describe('an answer the host refuses', () => {
     expect(behind.result.current.actionError).toBe('It is behind.')
     expect(behind.result.current.run?.park?.parkedAt).toBe(STOPPED_RUN.park!.parkedAt)
     expect(behind.read).not.toHaveBeenCalled()
+  })
+
+  it('names the pause an answer to a paused agent is for, and shows the stop now when that is gone', async () => {
+    const { result, sent } = await opened('run-pause-gone', PAUSE, movedOn)
+    let taken: unknown
+    await act(async () => void (taken = await result.current.decideAgentPause('stop', 'Enough.')))
+    expect(taken).toBe(false)
+    expect(sent).toHaveBeenCalledWith({
+      decidedVia: 'web',
+      note: 'Enough.',
+      parkedAt: STOPPED_RUN.park!.parkedAt,
+    })
+    expect(result.current.actionError).toBe('It moved on.')
+    expect(result.current.run?.park?.parkedAt).toBe(77)
   })
 })

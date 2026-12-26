@@ -13,6 +13,12 @@ import { expect, it, vi } from 'vitest'
 
 import { OnFixtures } from '../scenes/onFixtures'
 import {
+  missedLeadRun,
+  missedNestedRoutes,
+  missedParentRun,
+  missedRoutes,
+} from './missedAnswerFixtures'
+import {
   pipelineRoutes,
   PRESSED_NOTE,
   SIGN_OFF_RUN,
@@ -39,7 +45,9 @@ function Host({ hears }: { hears: (tell: (run: ProcessRun) => void) => void }) {
 }
 
 /** A run's page on fixtures, from a press on it to the answer sent and what every open page of the run shows. */
-export function pipelinePresses(Pipeline: ComponentType<{ runId: string }>): void {
+export function pipelinePresses(
+  Pipeline: ComponentType<{ runId: string; onOpenRun?: (runId: string) => void }>,
+): void {
   let tell = (_run: ProcessRun) => {}
   const pages = (run: ProcessRun, count: number, next?: ProcessRun, silent?: boolean) => {
     const sent = vi.fn()
@@ -75,6 +83,68 @@ export function pipelinePresses(Pipeline: ComponentType<{ runId: string }>): voi
       expect(
         raises().map((b) => !!b.querySelector('[role="status"],[role="progressbar"]')),
       ).toEqual([true, false])
+    },
+    TEST_MS,
+  )
+
+  it.each([
+    ['moved-on', '“A timer on each step” had moved on, so it did not take the answer.'],
+    ['failed', 'The answer did not go through for “A timer on each step”.'],
+  ] as const)(
+    'names the run an answer for all of them missed (%s), once this one goes on, until it is closed',
+    async (how, line) => {
+      const onOpenRun = vi.fn()
+      render(
+        <OnFixtures routes={missedRoutes(how)}>
+          <FilesProvider>
+            <MemoryRouter>
+              <Pipeline runId={missedLeadRun(how).id} onOpenRun={onOpenRun} />
+            </MemoryRouter>
+          </FilesProvider>
+        </OnFixtures>,
+      )
+      await screen.findByText('All 3 runs', undefined, WAIT)
+      await act(async () => undefined)
+      fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]!)
+      const said = () => document.body.textContent ?? ''
+      await waitFor(() => expect(said()).toContain(line), WAIT)
+      await waitFor(() => expect(screen.queryByText('All 3 runs')).toBeNull(), WAIT)
+      expect(said()).toContain(line)
+      expect(said()).not.toContain('Switch between cups and grams')
+      fireEvent.click(screen.getByText('Open run'))
+      expect(onOpenRun).toHaveBeenCalledWith('run-timer', 'recipes-web')
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(said()).not.toContain(line)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'still names the run an answer missed once the run it was given to, nested in this one, goes on',
+    async () => {
+      const parent = missedParentRun('failed')
+      const line = 'The answer did not go through for “A timer on each step”.'
+      render(
+        <OnFixtures routes={missedNestedRoutes('failed')}>
+          <Host hears={(told) => (tell = told)} />
+          <FilesProvider>
+            <MemoryRouter>
+              <Pipeline runId={parent.id} />
+            </MemoryRouter>
+          </FilesProvider>
+        </OnFixtures>,
+      )
+      await screen.findByText('All 3 runs', undefined, WAIT)
+      await act(async () => undefined)
+      fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]!)
+      const said = () => document.body.textContent ?? ''
+      await waitFor(() => expect(said()).toContain(line), WAIT)
+      const { park: _, ...going } = parent
+      act(() =>
+        tell({ ...going, status: 'running', updatedAt: parent.updatedAt + 1 } as ProcessRun),
+      )
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+      expect(said()).toContain(line)
     },
     TEST_MS,
   )

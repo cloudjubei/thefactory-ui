@@ -17,6 +17,7 @@ import GroupPlanGatePanel from '../../src/native/compound/process/GroupPlanGateP
 import PlanApprovedLine from '../../src/native/compound/process/PlanApprovedLine'
 import {
   GROUP_PROJECT_NAMES,
+  GROUP_PART_APPROVED,
   GROUP_READY,
   GROUP_REJECTED,
   GROUP_RELEASED,
@@ -48,6 +49,31 @@ function Phone({ children }: { children: ReactNode }) {
     <View style={{ width: 390, maxWidth: '100%', height: 844 }}>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }}>{children}</ScrollView>
     </View>
+  )
+}
+
+/** The group's gate over its stories, as the group story or the group run shows it. */
+function StoriesGate({
+  view,
+  onOpenGroupRun,
+  onAction,
+}: {
+  view: GroupPlanView
+  onOpenGroupRun?: () => void
+  onAction?: () => void
+}) {
+  const phase = groupPlanPhase(view)
+  return (
+    <GroupPlanGatePanel
+      phase={phase}
+      rows={groupPlanLegRows(view, GROUP_PROJECT_NAMES)}
+      decisions={groupPlanDecisions(phase, undefined)}
+      onDecide={noop}
+      onAnswer={noop}
+      onOpenRun={noop}
+      {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
+      {...(onAction ? { onAction } : {})}
+    />
   )
 }
 
@@ -223,16 +249,17 @@ export const PLAN_APPROVED_VIEWS: NativeView[] = [
     title: 'Group plan gate on the group story — each story opens its planning run',
     render: () => (
       <Phone>
-        <GroupPlanGatePanel
-          phase={groupPlanPhase(GROUP_READY)}
-          rows={groupPlanLegRows(GROUP_READY, GROUP_PROJECT_NAMES)}
-          decisions={groupPlanDecisions(groupPlanPhase(GROUP_READY), undefined)}
-          onDecide={noop}
-          onAnswer={noop}
-          onOpenRun={noop}
-          onOpenGroupRun={noop}
-        />
+        <StoriesGate view={GROUP_READY} onOpenGroupRun={noop} />
       </Phone>
+    ),
+  },
+  {
+    id: 'group-plan-part-approved',
+    title: 'Group plan gate — one story approved, the other waiting',
+    render: () => (
+      <View style={{ width: 390, maxWidth: '100%', padding: 12 }}>
+        <StoriesGate view={GROUP_PART_APPROVED} onAction={noop} />
+      </View>
     ),
   },
   {

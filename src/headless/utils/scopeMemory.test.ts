@@ -76,55 +76,71 @@ describe('scopeMemoryChanged', () => {
     entry({ key: 'b' }),
   ])
 
-  it('adds the person’s new entry at the end, under the key it is shown by', () => {
+  it('adds the person’s new entry at the end, under its key', () => {
     const next = scopeMemoryChanged(
       base,
-      { kind: 'add', key: 'new:1', entry: { kind: 'watch', text: '  Watch the dark theme. ' } },
+      [{ kind: 'add', key: 'watch:dark', entry: { kind: 'watch', text: 'Watch the dark theme.' } }],
       NOW,
     )
-    expect(next.version).toBe(3)
-    expect(next.entries.map((e) => e.key)).toEqual(['a', 'b', 'new:1'])
-    expect(next.entries[2]).toEqual({
-      key: 'new:1',
-      kind: 'watch',
-      text: 'Watch the dark theme.',
-      by: 'person',
-      at: NOW,
-    })
+    expect(next.entries.slice(0, 2)).toEqual(base.entries)
+    expect(next.entries.slice(2)).toEqual([
+      { key: 'watch:dark', kind: 'watch', text: 'Watch the dark theme.', by: 'person', at: NOW },
+    ])
   })
 
-  it('makes an edited entry the person’s in its place, keeping its history and refs, and counts its change as just reported, as the save does', () => {
+  it('counts an added entry on the one that holds its key, keeping that one’s words and author', () => {
     const next = scopeMemoryChanged(
       base,
-      { kind: 'edit', key: 'a', entry: { kind: 'fault', text: 'New words' } },
+      [{ kind: 'add', key: 'a', entry: { kind: 'decision', text: 'entry A' } }],
+      NOW,
+    )
+    expect(next.entries).toEqual([{ ...base.entries[0], seen: 4 }, base.entries[1]])
+  })
+
+  it('makes an edited entry the person’s in its place, keeping its history and refs, and counts its change as just reported', () => {
+    const next = scopeMemoryChanged(
+      base,
+      [{ kind: 'edit', key: 'a', entry: { kind: 'fault', text: 'New words' } }],
       NOW,
     )
     expect(next.entries[0]).toEqual({
-      key: 'a',
+      ...base.entries[0],
       kind: 'fault',
       text: 'New words',
       by: 'person',
-      at: NOW - DAY,
       lastAt: NOW,
-      seen: 3,
-      refs: ['run/r/stop/1'],
     })
   })
 
-  it('keeps the author and recency of an entry an edit leaves as it was, as the save does', () => {
-    const reported = entry({ key: 'a', kind: 'decision', text: 'Same words', lastAt: NOW - 1000 })
+  it('counts a new kind alone as a change', () => {
+    const reported = entry({ key: 'w', kind: 'watch', text: 'Same words', lastAt: NOW - 1000 })
     const next = scopeMemoryChanged(
       memory([reported]),
-      { kind: 'edit', key: 'a', entry: { kind: 'decision', text: ' Same words ' } },
+      [{ kind: 'edit', key: 'w', entry: { kind: 'fault', text: 'Same words' } }],
       NOW,
     )
-    expect(next.entries[0]).toEqual(reported)
+    expect(next.entries).toEqual([{ ...reported, kind: 'fault', by: 'person', lastAt: NOW }])
+  })
+
+  it('keeps the author and recency of an entry its edits leave as it was stored', () => {
+    const reported = entry({ key: 'a', kind: 'decision', text: 'Same words', lastAt: NOW - 1000 })
+    const held = memory([reported])
+    const edit = (text: string) =>
+      ({ kind: 'edit', key: 'a', entry: { kind: 'decision', text } }) as const
+    expect(scopeMemoryChanged(held, [edit('Same words')], NOW)).toEqual(held)
+    expect(scopeMemoryChanged(held, [edit('Other'), edit('Same words')], NOW)).toEqual(held)
+    const beside = scopeMemoryChanged(
+      memory([reported, entry({ key: 'b' })]),
+      [edit('Other'), { kind: 'remove', key: 'b' }, edit('Same words')],
+      NOW,
+    )
+    expect(beside.entries).toEqual([reported])
   })
 
   it('keeps an edit whose entry went meanwhile, as a new entry of the person’s', () => {
     const next = scopeMemoryChanged(
       memory([entry({ key: 'b' })]),
-      { kind: 'edit', key: 'a', entry: { kind: 'decision', text: 'Kept' } },
+      [{ kind: 'edit', key: 'a', entry: { kind: 'decision', text: 'Kept' } }],
       NOW,
     )
     expect(next.entries.map((e) => [e.key, e.text, e.by])).toEqual([
@@ -134,38 +150,62 @@ describe('scopeMemoryChanged', () => {
   })
 
   it('removes an entry, and a removal of one already gone changes nothing', () => {
-    expect(scopeMemoryChanged(base, { kind: 'remove', key: 'a' }, NOW).entries).toEqual([
+    expect(scopeMemoryChanged(base, [{ kind: 'remove', key: 'a' }], NOW).entries).toEqual([
       base.entries[1],
     ])
-    expect(scopeMemoryChanged(base, { kind: 'remove', key: 'zz' }, NOW)).toEqual(base)
+    expect(scopeMemoryChanged(base, [{ kind: 'remove', key: 'zz' }], NOW)).toBe(base)
   })
 
-  it('puts a removed entry back where it was, once, and at the end when the list is shorter', () => {
+  it('puts a removed entry back where it was: as it was while the removal is not saved, the person’s once it is', () => {
     const gone = base.entries[0]!
-    const without = scopeMemoryChanged(base, { kind: 'remove', key: 'a' }, NOW)
-    expect(scopeMemoryChanged(without, { kind: 'restore', entry: gone, index: 0 }, NOW)).toEqual(
-      base,
-    )
-    expect(scopeMemoryChanged(base, { kind: 'restore', entry: gone, index: 0 }, NOW)).toEqual(base)
+    const restore = { kind: 'restore', entry: gone, index: 0 } as const
+    expect(scopeMemoryChanged(base, [{ kind: 'remove', key: 'a' }, restore], NOW)).toBe(base)
+    expect(scopeMemoryChanged(base, [restore], NOW)).toBe(base)
+    const without = scopeMemoryChanged(base, [{ kind: 'remove', key: 'a' }], NOW)
+    expect(scopeMemoryChanged(without, [restore], NOW).entries).toEqual([
+      {
+        key: 'a',
+        kind: 'decision',
+        text: 'Entry a',
+        by: 'person',
+        at: NOW,
+        refs: ['run/r/stop/1'],
+      },
+      base.entries[1],
+    ])
     expect(
-      scopeMemoryChanged(memory([]), { kind: 'restore', entry: gone, index: 5 }, NOW).entries,
-    ).toEqual([gone])
+      scopeMemoryChanged(memory([]), [{ ...restore, index: 5 }], NOW).entries.map((e) => e.key),
+    ).toEqual(['a'])
   })
 })
 
 describe('scopeMemoryEditOf', () => {
-  it('sends every entry in order with its key and refs, and a new one without a key', () => {
-    const shown = memory([
+  it('sends every entry in order with its key and refs, the changes made on them', () => {
+    const held = memory([
       entry({ key: 'a', kind: 'decision', text: 'One', refs: ['run/r/stop/1'] }),
-      entry({ key: 'new:7', kind: 'watch', text: 'Two', by: 'person' }),
+      entry({ key: 'b' }),
     ])
-    expect(scopeMemoryEditOf(shown)).toEqual({
+    expect(
+      scopeMemoryEditOf(held, [
+        { kind: 'add', key: 'watch:two', entry: { kind: 'watch', text: 'Two' } },
+        { kind: 'remove', key: 'b' },
+      ]),
+    ).toEqual({
       version: 3,
       entries: [
         { kind: 'decision', text: 'One', key: 'a', refs: ['run/r/stop/1'] },
-        { kind: 'watch', text: 'Two' },
+        { kind: 'watch', text: 'Two', key: 'watch:two' },
       ],
     })
+  })
+
+  it('sends nothing for changes that come to nothing', () => {
+    expect(
+      scopeMemoryEditOf(memory([entry({ key: 'a' })]), [
+        { kind: 'add', key: 'watch:two', entry: { kind: 'watch', text: 'Two' } },
+        { kind: 'remove', key: 'watch:two' },
+      ]),
+    ).toBeUndefined()
   })
 })
 

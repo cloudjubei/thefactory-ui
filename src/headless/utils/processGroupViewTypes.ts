@@ -5,7 +5,11 @@ import type {
   ProcessIntegrationMode,
   ProcessRunTotals,
 } from 'thefactory-tools/types'
+import type { ResumeProcessGroupRunData } from '../api/generated'
 import type { ProcessStatusTone } from './processView'
+
+/** An answer to a group run's own stop, as its route takes it: `parkedAt` names the stop. */
+export type ProcessGroupStopAnswerInput = ResumeProcessGroupRunData['body']
 
 /** What a group run's one-word state is read from: its status and where each leg stands. */
 export interface ProcessGroupBadgeInput {

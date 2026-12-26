@@ -813,21 +813,40 @@ describe('processGroupParkView', () => {
 })
 
 describe('processGroupResumeInput', () => {
-  it('sends the mode with a retried merge, and a trimmed note', () => {
-    expect(
-      processGroupResumeInput('retry-integration', { modes: { ui: 'squash' }, note: ' ok ' }),
-    ).toEqual({ choice: 'retry-integration', note: 'ok', integration: { ui: 'squash' } })
-  })
+  const park = {
+    parkedAt: 7,
+    contract: { consumerId: 'ui', refresh: { key: 'api@1' } },
+  } as unknown as Parameters<typeof processGroupResumeInput>[1]
 
-  it('sends no mode with any other answer, nor an empty note', () => {
-    expect(processGroupResumeInput('retry-leg', { modes: { ui: 'squash' }, note: '  ' })).toEqual({
-      choice: 'retry-leg',
+  it('names the stop, and sends the mode with a retried merge, and a trimmed note', () => {
+    expect(
+      processGroupResumeInput('retry-integration', park, { modes: { ui: 'squash' }, note: ' ok ' }),
+    ).toEqual({
+      choice: 'retry-integration',
+      parkedAt: 7,
+      note: 'ok',
+      integration: { ui: 'squash' },
     })
   })
 
+  it('sends no mode with any other answer, nor an empty note', () => {
+    expect(
+      processGroupResumeInput('retry-leg', park, { modes: { ui: 'squash' }, note: '  ' }),
+    ).toEqual({ choice: 'retry-leg', parkedAt: 7 })
+  })
+
   it('sends no mode when none was picked', () => {
-    expect(processGroupResumeInput('retry-integration', { modes: {} })).toEqual({
+    expect(processGroupResumeInput('retry-integration', park, { modes: {} })).toEqual({
       choice: 'retry-integration',
+      parkedAt: 7,
+    })
+  })
+
+  it('approves the exact provider refresh the stop shows', () => {
+    expect(processGroupResumeInput('refresh-contract', park)).toEqual({
+      choice: 'refresh-contract',
+      parkedAt: 7,
+      contractRefreshKey: 'api@1',
     })
   })
 })

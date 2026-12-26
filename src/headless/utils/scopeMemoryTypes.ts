@@ -11,7 +11,7 @@ export type ScopeMemorySaveAnswer =
   | { kind: 'saved'; memory: ScopeMemory }
   | { kind: 'conflict'; memory: ScopeMemory }
 
-/** One thing the person did to a scope's memory, made again on a newer read when the first save is refused as stale. */
+/** One thing the person did to a scope's memory, an add under the key the save gives it; made again on a newer read when the first save is refused as stale. */
 export type ScopeMemoryChange =
   | { kind: 'add'; key: string; entry: { kind: ScopeMemoryKind; text: string } }
   | { kind: 'edit'; key: string; entry: { kind: ScopeMemoryKind; text: string } }

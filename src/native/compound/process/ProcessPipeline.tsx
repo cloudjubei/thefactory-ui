@@ -16,6 +16,7 @@ import type {
 import {
   accessRecordProjectNames,
   accessRecordSection,
+  processRunAnswers,
   runThroughIssueReviewEntry,
   parkAddedNoteCopy,
   parkAnswerOpensNote,
@@ -87,8 +88,8 @@ import {
   processRunModelChipView,
   processRunManagerLine,
   processBaseMovedView,
+  processManagerRaisable,
   processManagerRaiseOffer,
-  processRunManagerRaisable,
   processRunManagerView,
   processRunStopHolderOf,
   PROCESS_LIVE_TONE,
@@ -223,10 +224,12 @@ import ParkAnswers from './ParkAnswers'
 import PartialProofLists from './PartialProofLists'
 import PreExistingBreakNotice from './PreExistingBreakNotice'
 import RunDetails from './RunDetails'
+import RunMissedAnswers from './RunMissedAnswers'
 import UnsentStopWords from './UnsentStopWords'
 import RunManagerBar from './RunManagerBar'
 import RunFullAutoAnswers from './RunFullAutoAnswers'
 import { processManagerBudgetView } from '../../../headless/utils/processManagerBudgetView'
+import { useProcessRunManagerHolder } from '../../../headless/hooks/useProcessRunManagerHolder'
 import { useRunManagerLimits } from '../../../headless/hooks/useRunManagerLimits'
 import { useOptionalProjectsGroups } from '../../../headless/contexts/ProjectsGroupsContext'
 import RunStepsCard from './RunStepsCard'
@@ -600,6 +603,8 @@ function ProcessPipelineAt({
   const stopFinding = run ? runStopFinding(run, nested.run ?? run) : undefined
   const fullAuto = useRunFullAuto(run)
   const projectsGroups = useOptionalProjectsGroups()
+  const managerRun = useProcessRunManagerHolder(stack.length === 0 ? run : undefined)
+  const managerRaisable = managerRun !== undefined && processManagerRaisable(managerRun)
   const managerLimits = useRunManagerLimits(
     run ? { kind: 'run', runId: run.id } : undefined,
     run
@@ -608,6 +613,7 @@ function ProcessPipelineAt({
           group: (id) => projectsGroups?.groups.find((g) => g.id === id)?.title,
         })
       : undefined,
+    managerRaisable,
   )
   const stopCause = useProcessRunStopCause(
     causeRoot,
@@ -618,6 +624,7 @@ function ProcessPipelineAt({
     run && causeHolder
       ? { id: causeHolder.id, scope: run.scope, status: causeHolder.status }
       : undefined,
+    run?.id,
     causeHolder?.updatedAt,
   )
 
@@ -859,6 +866,7 @@ function ProcessPipelineAt({
     </RunStepsCard>
   )
   const baseView = signoff ? undefined : processBaseMovedView(own.answering?.stopped ?? run)
+  const answers = processRunAnswers(run)
   const access = accessRecordSection(run.accessRecords, accessRecordProjectNames(projects))
   const runDetails = (style?: typeof flush) => (
     <RunDetails
@@ -866,6 +874,7 @@ function ProcessPipelineAt({
       workAdded={amendments.notes}
       {...(stack.length === 0 ? { cleanup } : {})}
       {...(baseView ? { base: baseView } : {})}
+      {...(answers ? { answers } : {})}
       {...(access ? { access } : {})}
       onChooseBase={(choice) => void resume(choice)}
       {...(own.answering ? { answering: own.answering.choice } : {})}
@@ -941,15 +950,15 @@ function ProcessPipelineAt({
                     },
                   }
                 : {})}
-              {...(managerView
+              {...(managerView && managerRun
                 ? {
                     manager: {
-                      view: managerView,
-                      budget: processManagerBudgetView(run, managerLimits.raised),
-                      ...processManagerRaiseOffer(
-                        managerLimits.raise,
-                        processRunManagerRaisable(run),
-                      ),
+                      view:
+                        managerRun === run
+                          ? managerView
+                          : processRunManagerView(managerRun, Math.max(now, parkedNow)),
+                      budget: processManagerBudgetView(managerRun, managerLimits.raised),
+                      ...processManagerRaiseOffer(managerLimits.raise, managerRaisable),
                     },
                   }
                 : {})}
@@ -1018,6 +1027,16 @@ function ProcessPipelineAt({
                   needsYouY.current = e.nativeEvent.layout.y
                 }}
               >
+                <RunMissedAnswers
+                  missed={causeGroup.missed}
+                  onClose={causeGroup.closeMissed}
+                  {...(onOpenRun
+                    ? {
+                        onOpenRun: ({ runId, scope }) =>
+                          onOpenRun(runId, scope.kind === 'project' ? scope.projectId : undefined),
+                      }
+                    : {})}
+                />
                 <UnsentStopWords
                   style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}
                 />
@@ -1270,6 +1289,7 @@ function ProcessPipelineAt({
                       <>
                         <SignoffPublication run={run} />
                         <RunSignoffBase
+                          run={run}
                           delivery={signOffDelivery}
                           choices={processRunParkChoices(run)}
                           holds={signOffHolds}
@@ -1331,6 +1351,7 @@ function ProcessPipelineAt({
                           />
                           <SignoffPublication run={run} />
                           <RunSignoffBase
+                            run={run}
                             delivery={signOffDelivery}
                             choices={processRunParkChoices(run)}
                             holds={signOffHolds}
@@ -1800,7 +1821,11 @@ function RunHead({
           />
           <RunStepSpendChip run={run} />
           {depth === 0 && processRunPublishesNow(run) ? (
-            <RunPublishNow runId={run.id} align="end" />
+            <RunPublishNow
+              runId={run.id}
+              {...(run.park ? { parkedAt: run.park.parkedAt } : {})}
+              align="end"
+            />
           ) : null}
           {onOpenGroup && depth === 0 ? (
             <HeadAction label={SIGNOFF_GROUP_CHIP_TITLE} onPress={onOpenGroup}>

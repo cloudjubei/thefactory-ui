@@ -312,6 +312,49 @@ describe('useStoryPlanReview — no planning run', () => {
     expect(result.current.note).toBe('Smaller steps.')
   })
 
+  it('leaves the note being written on another story when a decision goes through after the switch', async () => {
+    let settle: (ok: boolean) => void = () => undefined
+    mocks.run.resume.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (settle = resolve)),
+    )
+    const { result, rerender } = renderHook(({ run }) => useStoryPlanReview(run), {
+      initialProps: { run: RUN },
+    })
+    act(() => {
+      result.current.setNoteOpen(true)
+      result.current.setNote('Smaller steps.')
+    })
+    act(() => result.current.decide('request-changes', 'Smaller steps.'))
+    rerender({ run: { ...RUN, id: 'other-run', storyId: 's2' } })
+    act(() => {
+      result.current.setNoteOpen(true)
+      result.current.setNote('Print it too.')
+    })
+    await act(async () => settle(true))
+    expect(result.current.noteOpen).toBe(true)
+    expect(result.current.note).toBe('Print it too.')
+    expect(result.current.noteUnsent).toBeUndefined()
+  })
+
+  it.each([
+    ['opened', true],
+    ['cancelled', false],
+  ])('leaves a story’s note as it was when a note is %s on another story', (_, open) => {
+    const { result, rerender } = renderHook(({ run }) => useStoryPlanReview(run), {
+      initialProps: { run: RUN },
+    })
+    const other = { ...RUN, id: 'other-run', storyId: 's2' }
+    const again = { ...RUN, park: { ...RUN.park!, parkedAt: 2 } } as StoryPlanReviewRun
+    act(() => result.current.setNoteOpen(true))
+    act(() => result.current.setNote('Smaller steps.'))
+    if (open) act(() => result.current.setNoteOpen(false))
+    rerender({ run: other })
+    act(() => result.current.setNoteOpen(open))
+    rerender({ run: again })
+    expect(result.current.note).toBe('Smaller steps.')
+    expect(result.current.noteUnsent).toBe(open ? undefined : true)
+  })
+
   it('never shows one story’s note on another', () => {
     const { result, rerender } = renderHook(({ run }) => useStoryPlanReview(run), {
       initialProps: { run: RUN },
