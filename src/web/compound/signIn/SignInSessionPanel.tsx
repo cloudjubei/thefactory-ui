@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   pastedAddressOf,
   SIGN_IN_SESSION_TEXT as TEXT,
@@ -67,12 +67,25 @@ function Code({ code }: { code: string }) {
   )
 }
 
+/**
+ * The value a prompt asks for. Once one was sent, whatever is asked next can
+ * be typed straight away: sending disables Send and with it drops the focus,
+ * so the field takes it back, unless the person moved it elsewhere.
+ */
 function AnswerField({ view, onAnswer }: Pick<FieldsProps, 'view' | 'onAnswer'>) {
   const [typed, setTyped] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  const sent = useRef(false)
+  useEffect(() => {
+    const at = document.activeElement
+    const free = !at || at === document.body || !!field.current?.form?.contains(at)
+    if (sent.current && !view.answering && free) field.current?.focus()
+  }, [view.message, view.input?.label, view.answering])
   if (!view.input) return null
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!typed || view.answering) return
+    sent.current = true
     onAnswer(typed)
     setTyped('')
   }
@@ -81,6 +94,7 @@ function AnswerField({ view, onAnswer }: Pick<FieldsProps, 'view' | 'onAnswer'>)
       <label className="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-(--text-secondary)">
         {view.input.label}
         <Input
+          ref={field}
           type={view.input.secret ? 'password' : 'text'}
           autoComplete="off"
           spellCheck={false}
