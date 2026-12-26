@@ -111,7 +111,7 @@ export default function RunStopCauseCard({
         <span
           aria-hidden
           className={`size-2.5 shrink-0 rounded-full ${view.state === 'waiting' ? 'animate-pulse' : ''}`}
-          style={{ background: `var(--status-${tone}-fg)` }}
+          style={{ background: `var(--status-${tone}-soft-fg)` }}
         />
         <h3 className="m-0 text-[14px] font-semibold text-(--text-primary)">{view.heading}</h3>
       </div>

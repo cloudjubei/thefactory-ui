@@ -7,28 +7,33 @@ import {
   parkAnswerSubs,
   useParkAnswers,
   type ParkAnswerKept,
+  type ParkAnswerOffer,
   type ParkAnswerRow,
   type ParkAnswersView,
   type ParkAnswerView,
+  type ProcessParkChoice,
 } from '../../../headless'
+import { useCanonicalizeReferences } from '../../../headless/contexts/ReferenceRenderingContext'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { IconChevronRight } from '../../icons'
 import { Button } from '../../primitives/Button'
 import Spinner from '../../primitives/Spinner'
 import { Textarea } from '../../primitives/Textarea'
+import ReferenceTextarea from '../files/ReferenceTextarea'
 import NoteLimit from './NoteLimit'
 import { PickLine, PickTag, PickUpFrontHeading } from './PickUpFront'
 
-export type ParkAnswersProps = {
-  view: ParkAnswersView
+export type ParkAnswersProps<O extends ParkAnswerOffer = ProcessParkChoice> = {
+  view: ParkAnswersView<O>
   /** Send an answer, with its words as the person left them. */
-  onSend: (answer: ParkAnswerView, note: string | undefined) => void
+  onSend: (answer: ParkAnswerView<O>, note: string | undefined) => void
   /** Ask for a note to go with an answer that would otherwise go at once — trying again. */
-  onAddNote?: (answer: ParkAnswerView) => void
+  onAddNote?: (answer: ParkAnswerView<O>) => void
   /** Answer in the person's own words — offered when the stop takes words. */
   onOwnAnswer?: () => void
   /** What an answer needs beside its button — how a retry starts. */
-  extra?: (answer: ParkAnswerView) => ReactNode
+  extra?: (answer: ParkAnswerView<O>) => ReactNode
   /** A quiet line under the answers, above "Also:" — "Already merged this another way?". */
   beforeAlso?: ReactNode
   busy?: boolean
@@ -39,14 +44,20 @@ export type ParkAnswersProps = {
 }
 
 /** The tag an answer carries: the manager's pick, or Overseer's own suggestion. */
-function AnswerTag({ answer }: { answer: ParkAnswerView }) {
+function AnswerTag({ answer }: { answer: Pick<ParkAnswerView, 'pick' | 'suggested'> }) {
   if (answer.pick) return <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag>
   if (answer.suggested) return <PickTag suggested>{PARK_ANSWERS_COPY.suggested}</PickTag>
   return null
 }
 
 /** The words an opened answer goes with: shown as the manager wrote them, being edited, or being added. */
-function AnswerWords({ row, busy }: { row: ParkAnswerRow; busy: boolean }) {
+function AnswerWords<O extends ParkAnswerOffer>({
+  row,
+  busy,
+}: {
+  row: ParkAnswerRow<O>
+  busy: boolean
+}) {
   const { theme } = useNativeTheme()
   const { answer, opened } = row
   if (!opened) return null
@@ -80,11 +91,18 @@ function AnswerWords({ row, busy }: { row: ParkAnswerRow; busy: boolean }) {
             {answer.note}
           </Text>
         </View>
+      ) : opened === 'add' ? (
+        <ReferenceTextarea
+          rows={3}
+          placeholder={PARK_ANSWERS_COPY.optional}
+          value={row.draft}
+          onChangeText={row.setDraft}
+          textInputProps={{ accessibilityLabel: caption }}
+        />
       ) : (
         <Textarea
           accessibilityLabel={caption}
-          rows={opened === 'add' ? 3 : 4}
-          {...(opened === 'add' ? { placeholder: PARK_ANSWERS_COPY.optional } : {})}
+          rows={4}
           value={row.draft}
           onChangeText={row.setDraft}
         />
@@ -111,13 +129,13 @@ function AnswerWords({ row, busy }: { row: ParkAnswerRow; busy: boolean }) {
  * the manager's pick first with its tag ("Suggested" for Overseer's own top
  * answer; a pick in the manager's own words is one line above them), under
  * each what the stop calls it when the manager renamed it, what it does and
- * why. An answer that carries words opens them in place, sent as they are or
- * edited first; trying again has Add a note beside it. The endings are quiet
+ * why. An answer that carries words has an arrow and opens them in place, sent as
+ * they are or edited first; trying again has Add a note beside it. The endings are quiet
  * links under "Also:", and one that stops the run asks before it goes. A held
  * answer shows disabled with its reason and is never sent; the one on its way
  * shows it on its own button.
  */
-export default function ParkAnswers({
+export default function ParkAnswers<O extends ParkAnswerOffer = ProcessParkChoice>({
   view,
   onSend,
   onAddNote,
@@ -127,11 +145,13 @@ export default function ParkAnswers({
   busy = false,
   pendingKey,
   kept,
-}: ParkAnswersProps) {
+}: ParkAnswersProps<O>) {
   const { theme, status } = useNativeTheme()
+  const canonicalize = useCanonicalizeReferences()
   const { rows, confirming, cancelConfirm, confirm, pressMinor, minorDisabled } = useParkAnswers({
     view,
-    onSend,
+    onSend: (answer, note) =>
+      onSend(answer, note && answer.optionalNote ? canonicalize(note) : note),
     busy,
     pendingKey,
     kept,
@@ -192,6 +212,17 @@ export default function ParkAnswers({
                     >
                       {row.pending ? <Spinner size={14} /> : null}
                       {answer.label}
+                      {answer.note ? (
+                        <View
+                          testID="opens-words"
+                          style={{ transform: [{ rotate: row.opened ? '90deg' : '0deg' }] }}
+                        >
+                          <IconChevronRight
+                            size={14}
+                            color={answer.leads ? theme.text.onAccent : theme.text.muted}
+                          />
+                        </View>
+                      ) : null}
                     </Button>
                     <AnswerTag answer={answer} />
                     {addsNote ? (

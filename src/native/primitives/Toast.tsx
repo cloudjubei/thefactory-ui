@@ -13,6 +13,7 @@ export type { ToastMessage, ToastVariant }
 
 interface ToastCtx {
   toast: (msg: ToastMessage) => void
+  setSignedIn?: (signedIn: boolean) => void
 }
 
 const Ctx = createContext<ToastCtx | null>(null)
@@ -169,8 +170,8 @@ export function ToastProvider({
   /** Safe-area top inset supplied by the host, so toasts clear the status bar. */
   topInset?: number
 }) {
-  const { items, add, startClose } = useToastQueue()
-  const api = useMemo<ToastCtx>(() => ({ toast: add }), [add])
+  const { items, add, startClose, setSignedIn } = useToastQueue()
+  const api = useMemo<ToastCtx>(() => ({ toast: add, setSignedIn }), [add, setSignedIn])
   return (
     <Ctx.Provider value={api}>
       <View style={{ flex: 1 }}>
@@ -183,4 +184,10 @@ export function ToastProvider({
 
 export function useToast(): ToastCtx {
   return useContext(Ctx) ?? { toast: () => {} }
+}
+
+/** Tells the toasts above the app's sign-in whether anyone is signed in (`ToastMessage.signedInOnly`). */
+export function useSignedInToasts(signedIn: boolean): void {
+  const setSignedIn = useContext(Ctx)?.setSignedIn
+  useEffect(() => setSignedIn?.(signedIn), [setSignedIn, signedIn])
 }

@@ -185,7 +185,13 @@ export {
   type ProcessGroupParkReviewProps,
 } from './compound/process/ProcessGroupParkReview'
 export { Textarea, type TextareaProps } from './primitives/Textarea'
-export { ToastProvider, useToast, type ToastMessage, type ToastVariant } from './primitives/Toast'
+export {
+  ToastProvider,
+  useSignedInToasts,
+  useToast,
+  type ToastMessage,
+  type ToastVariant,
+} from './primitives/Toast'
 export {
   default as Tooltip,
   type TooltipPlacement,

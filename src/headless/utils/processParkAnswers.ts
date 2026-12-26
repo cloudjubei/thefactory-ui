@@ -19,12 +19,18 @@ import type { ParkNoteReach } from './processAnswerNoteTypes'
 import type {
   ParkAnswerHolds,
   ParkAnswerKept,
+  ParkAnswerOffer,
   ParkAnswerOpenedAt,
   ParkAnswerView,
   ParkAnswersView,
 } from './processParkAnswersTypes'
 import { processRetryPickStart } from './processTurnLimitView'
 import type { ProcessRetryPick } from './processTurnLimitViewTypes'
+
+/** An answer by the choice it is on, whichever stop offers it. */
+type OnChoice = { offer: Pick<ParkAnswerOffer, 'choice' | 'recovery'> }
+
+type AnswerOpens = OnChoice & Pick<ParkAnswerView, 'key' | 'note' | 'optionalNote'>
 
 /**
  * A stop's answers for the "Needs you" card, each its own button. The
@@ -123,12 +129,14 @@ function pickedKey(picked: ProcessManagerPickedAnswer): string {
   return offerKey(picked.choice, picked.recovery)
 }
 
-function answerKey(answer: ParkAnswerView): string {
+function answerKey(answer: OnChoice): string {
   return choiceKey(answer.offer)
 }
 
 /** Each reason a held quiet link of the card is held for, once, in the card's order; a button shows its own. Pure. */
-export function parkAnswersHeldReasons(view: ParkAnswersView): string[] {
+export function parkAnswersHeldReasons(view: {
+  minor: readonly Pick<ParkAnswerView, 'heldReason'>[]
+}): string[] {
   return [...new Set(view.minor.flatMap((a) => (a.heldReason ? [a.heldReason] : [])))]
 }
 
@@ -167,7 +175,7 @@ function eachSentOnce(answers: readonly ProcessManagerAnswer[]): ProcessManagerA
   return answers.filter((_, i) => sent.indexOf(sent[i]!) === i)
 }
 
-function choiceKey(offer: ProcessParkChoice): string {
+function choiceKey(offer: Pick<ParkAnswerOffer, 'choice' | 'recovery'>): string {
   return offerKey(offer.choice, offer.recovery?.id)
 }
 
@@ -250,7 +258,7 @@ export function parkAnswerRetryPickStart(
  * Nothing where it had none to give, or is no longer offered. Pure.
  */
 export function parkAnswerReopened(
-  view: Pick<ParkAnswersView, 'answers'>,
+  view: { answers: readonly AnswerOpens[] },
   kept: ParkAnswerKept | undefined,
 ): ParkAnswerOpenedAt | undefined {
   const answer = view.answers.find((one) => one.key === kept?.key)
@@ -268,7 +276,7 @@ export function parkAnswerReopened(
  * person's words, edited where that row carries words of its own. Pure.
  */
 export function parkAnswerOpenedOn(
-  view: Pick<ParkAnswersView, 'answers'>,
+  view: { answers: readonly AnswerOpens[] },
   opened: ParkAnswerOpenedAt | undefined,
 ): ParkAnswerOpenedAt | undefined {
   if (!opened) return undefined
@@ -281,6 +289,6 @@ export function parkAnswerOpenedOn(
 }
 
 /** The offered choice an answer is on, the same whoever worded it. Pure. */
-export function parkAnswerChoiceKey(answer: ParkAnswerView): string {
+export function parkAnswerChoiceKey(answer: OnChoice): string {
   return answerKey(answer)
 }

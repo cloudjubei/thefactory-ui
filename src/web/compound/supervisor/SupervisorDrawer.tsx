@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 
+import type { CauseMissedRun } from '../../../headless/utils/causeAnswerTypes'
+import { useCauseAnswers, type AnswerSupervisorAsk } from '../../../headless/hooks/useCauseAnswers'
 import type { UseScopeManagerDefaults } from '../../../headless/hooks/useScopeManagerDefaults'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
 import type { UseScopeMemory } from '../../../headless/utils/scopeMemoryTypes'
@@ -12,10 +14,7 @@ import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import type { SupervisorDrawerTab } from '../../../headless/utils/supervisorDrawerTypes'
 import { SCOPE_MANAGER_DEFAULTS_COPY } from '../../../headless/utils/scopeManagerDefaultsConstants'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
-import type {
-  SupervisorAnswerView,
-  SupervisorAskView,
-} from '../../../headless/utils/supervisorPanelTypes'
+import type { SupervisorCauseAskView } from '../../../headless/utils/supervisorCauseAskTypes'
 import { formatDateTime } from '../../../headless/utils/time'
 import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
 import { IconChevron, IconShieldCheck } from '../../icons'
@@ -27,6 +26,8 @@ import SupervisorAskCard from './SupervisorAskCard'
 import SupervisorCauseCard from './SupervisorCauseCard'
 import SupervisorMemoryList from './SupervisorMemoryList'
 import SupervisorQueueList from './SupervisorQueueList'
+
+const NO_CAUSES: readonly SupervisorCauseAskView[] = []
 
 export type SupervisorDrawerProps = {
   supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled'> &
@@ -44,8 +45,17 @@ export type SupervisorDrawerProps = {
   highlightKey?: string
   /** Open a run's page. */
   onOpenRun?: (runId: string, scope: WorkScope) => void
-  /** Answer an ask with one of its ready answers; without it the answers only show. */
-  onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
+  /**
+   * Answer an ask with one of its ready answers; without it the answers only
+   * show. Return how it went, for an answer given to several runs to say which
+   * of them did not take it.
+   */
+  onAnswer?: AnswerSupervisorAsk
+  /**
+   * Tell the person of a run that did not take an answer given to several,
+   * once the drawer is shut or on another tab and its card cannot.
+   */
+  onMissed?: (run: CauseMissedRun) => void
   /** Open a queued entry's story or group story. */
   onOpenWork?: (row: WorkQueueRowView) => void
   links?: ManagerCardLinks
@@ -135,6 +145,7 @@ export default function SupervisorDrawer({
   highlightKey,
   onOpenRun,
   onAnswer,
+  onMissed,
   onOpenWork,
   links = {},
   managerDefaults,
@@ -144,9 +155,13 @@ export default function SupervisorDrawer({
   const [tab, setTab] = useState<SupervisorDrawerTab>(initialTab)
   useEffect(() => setTab(initialTab), [initialTab, highlightKey])
   const view = supervisor.view
+  const { answerOne, ...causes } = useCauseAnswers(view?.causeAsks ?? NO_CAUSES, onAnswer, {
+    shown: tab === 'asks',
+    onMissed,
+  })
   const slots = queue.view?.slots
   const tabs = supervisorDrawerTabs(
-    view,
+    view && { ...view, causeAsks: causes.offered },
     queue.view,
     memory ? (memory.view ? { count: memory.view.count } : {}) : undefined,
   )
@@ -256,18 +271,19 @@ export default function SupervisorDrawer({
         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-(--surface-base) p-3"
       >
         {tab === 'asks' && view ? (
-          view.asks.length === 0 && view.causeAsks.length === 0 ? (
+          view.asks.length === 0 && causes.cards.length === 0 ? (
             <span className="px-0.5 py-1.5 text-[13px] text-(--text-secondary)">
               {SUPERVISOR_DRAWER_COPY.noAsks}
             </span>
           ) : (
             <>
-              {view.causeAsks.map((cause) => (
+              {causes.cards.map(({ key, cause, answered }) => (
                 <SupervisorCauseCard
-                  key={cause.key}
+                  key={key}
                   cause={cause}
+                  {...(answered ? { answered } : {})}
                   {...(onOpenRun ? { onOpenRun } : {})}
-                  {...(onAnswer ? { onAnswer } : {})}
+                  {...(answerOne ? { onAnswer: answerOne, onAnswerAll: causes.answerAll } : {})}
                 />
               ))}
               {view.asks.map((ask) => (
@@ -275,7 +291,7 @@ export default function SupervisorDrawer({
                   key={ask.key}
                   ask={ask}
                   {...(onOpenRun ? { onOpenRun } : {})}
-                  {...(onAnswer ? { onAnswer } : {})}
+                  {...(answerOne ? { onAnswer: answerOne } : {})}
                 />
               ))}
             </>

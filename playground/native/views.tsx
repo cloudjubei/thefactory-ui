@@ -78,6 +78,8 @@ import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
 import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
+import { RUN_ANSWERS_VIEWS } from './runAnswersViews'
+import { GROUP_STOP_NOTE_VIEWS } from './groupStopNoteViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
@@ -870,6 +872,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_LEG_PUBLISH_VIEWS,
   ...GROUP_LEG_SETTINGS_VIEWS,
   ...GROUP_STOP_HELD_VIEWS,
+  ...GROUP_STOP_NOTE_VIEWS,
+  ...RUN_ANSWERS_VIEWS,
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...GROUP_SIGN_OFF_VIEWS,

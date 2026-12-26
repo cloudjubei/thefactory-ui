@@ -3,25 +3,26 @@ import { useState } from 'react'
 import {
   PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MODE_LABELS,
+  processGroupParkAnswersView,
   processGroupParkView,
   processGroupResumeInput,
   type ProcessGroupLeg,
   type ProcessGroupResumeChoice,
-  type ProcessGroupResumeInput,
   type ProcessGroupRun,
+  type ProcessGroupStopAnswerInput,
   type ProcessIntegrationMode,
   projectRefView,
   useProjectsOptional,
+  useStopDraftSent,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
-import { useCanonicalizeReferences } from '../../../headless/contexts/ReferenceRenderingContext'
-import ReferenceTextarea from '../files/ReferenceTextarea'
+import ParkAnswers from './ParkAnswers'
 
 export type ProcessGroupParkReviewProps = {
   group: ProcessGroupRun
   /** Send the answer; resolves whether it was taken. */
-  onResume: (input: ProcessGroupResumeInput) => Promise<boolean>
+  onResume: (input: ProcessGroupStopAnswerInput) => Promise<boolean>
   /** Open the settings of the leg that could not start, to change its base before running it again. */
   onLegSettings?: (leg: ProcessGroupLeg) => void
 }
@@ -30,9 +31,10 @@ export type ProcessGroupParkReviewProps = {
  * What only the group run can answer, in place: a project that stopped (run it
  * again or skip it), a merged project that does not build, or a merge that
  * failed. Each project's sign-off is answered on its own run, not here. Only
- * the answers the park offers are shown. While the manager holds the stop on
+ * the answers the park offers are shown, laid out as a run's stop: a button
+ * each, with Add a note beside it, whose field says who reads the note. While the manager holds the stop on
  * its cause it leads with what the manager waits on, in the running tone; the
- * answers stay for the person.
+ * answers stay for the person. An answer names the stop it was shown at.
  */
 export default function ProcessGroupParkReview({
   group,
@@ -46,10 +48,11 @@ export default function ProcessGroupParkReview({
   }
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
-  const [note, setNote] = useState('')
-  const canonicalize = useCanonicalizeReferences()
-  const [busy, setBusy] = useState(false)
-  if (!view) return null
+  const [sending, setSending] = useState<ProcessGroupResumeChoice | undefined>()
+  const [taken, setTaken] = useState(0)
+  const markSent = useStopDraftSent()
+  const { park } = group
+  if (!view || !park) return null
   const tone = view.heldBy ? 'running' : 'on_hold'
 
   const modeOf = (legId: string, fallback: ProcessIntegrationMode) => modes[legId] ?? fallback
@@ -57,14 +60,31 @@ export default function ProcessGroupParkReview({
     view.toMerge.map((m) => [m.leg.id, modeOf(m.leg.id, m.mode)]),
   )
 
-  const answer = async (choice: ProcessGroupResumeChoice) => {
-    setBusy(true)
-    const taken = await onResume(
-      processGroupResumeInput(choice, { modes: chosenModes, note: canonicalize(note) }),
+  const answer = async (choice: ProcessGroupResumeChoice, note: string | undefined) => {
+    setSending(choice)
+    const sent = onResume(
+      processGroupResumeInput(choice, park, { modes: chosenModes, ...(note ? { note } : {}) }),
     )
-    setBusy(false)
-    if (taken) setNote('')
+    markSent(sent)
+    const ok = await sent
+    setSending(undefined)
+    if (ok) setTaken((times) => times + 1)
   }
+
+  const mergeModes = view.toMerge.map(({ leg, mode }) => (
+    <div key={leg.id} className="flex flex-wrap items-center gap-2">
+      <span className="min-w-40 flex-1 truncate text-[12px] text-(--text-primary)">
+        {nameOf(leg.projectId)} <span className="text-(--text-muted)">· {leg.title}</span>
+      </span>
+      <SegmentedControl
+        size="sm"
+        ariaLabel={`How ${nameOf(leg.projectId)} is merged`}
+        value={modeOf(leg.id, mode)}
+        onChange={(v) => setModes((prev) => ({ ...prev, [leg.id]: v as ProcessIntegrationMode }))}
+        options={view.modes.map((m) => ({ value: m, label: PROCESS_GROUP_MODE_LABELS[m] }))}
+      />
+    </div>
+  ))
 
   return (
     <div
@@ -82,56 +102,28 @@ export default function ProcessGroupParkReview({
       ) : null}
       <p className="text-[12.5px] font-medium text-(--text-primary)">{view.message}</p>
 
-      {view.toMerge.map(({ leg, mode }) => (
-        <div key={leg.id} className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-primary)">
-            {nameOf(leg.projectId)} <span className="text-(--text-muted)">· {leg.title}</span>
-          </span>
-          <SegmentedControl
-            size="sm"
-            ariaLabel={`How ${nameOf(leg.projectId)} is merged`}
-            value={modeOf(leg.id, mode)}
-            onChange={(v) =>
-              setModes((prev) => ({ ...prev, [leg.id]: v as ProcessIntegrationMode }))
-            }
-            options={view.modes.map((m) => ({ value: m, label: PROCESS_GROUP_MODE_LABELS[m] }))}
-          />
-        </div>
-      ))}
-
-      <ReferenceTextarea
-        rows={2}
-        value={note}
-        onChange={setNote}
-        placeholder="A note for the agents (optional)"
-        ariaLabel="A note for the agents"
-        className="text-[12.5px]"
+      <ParkAnswers
+        key={taken}
+        view={processGroupParkAnswersView(view.choices)}
+        onSend={(sent, note) => void answer(sent.choice, note)}
+        busy={sending !== undefined}
+        {...(sending ? { pendingKey: sending } : {})}
+        extra={(sent) => (sent.choice === 'retry-integration' ? mergeModes : null)}
+        beforeAlso={
+          view.settingsLeg && onLegSettings ? (
+            <div>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={sending !== undefined}
+                onClick={() => onLegSettings(view.settingsLeg!)}
+              >
+                {PROCESS_GROUP_LEG_SETTINGS_COPY.parkAction}
+              </Button>
+            </div>
+          ) : null
+        }
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        {view.choices.map((c) => (
-          <Button
-            key={c.choice}
-            size="sm"
-            variant={c.primary ? 'primary' : c.choice === 'abandon' ? 'ghost' : 'secondary'}
-            title={c.detail}
-            disabled={busy}
-            onClick={() => void answer(c.choice)}
-          >
-            {c.label}
-          </Button>
-        ))}
-        {view.settingsLeg && onLegSettings ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => onLegSettings(view.settingsLeg!)}
-          >
-            {PROCESS_GROUP_LEG_SETTINGS_COPY.parkAction}
-          </Button>
-        ) : null}
-      </div>
     </div>
   )
 }

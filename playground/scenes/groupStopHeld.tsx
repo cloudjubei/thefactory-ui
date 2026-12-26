@@ -58,9 +58,9 @@ const states: SceneState[] = [
   },
   {
     id: 'gave-up',
-    title: 'The hold gave up',
+    title: 'The manager gave the stop back',
     description:
-      'Once the hold’s time is up the stop is the person’s again: Needs you, the on-hold tone, and no manager line.',
+      'Once the manager no longer holds it the stop is the person’s again: Needs you, the on-hold tone, and no manager line.',
     render: () => <Stop id="gave-up" />,
   },
   {

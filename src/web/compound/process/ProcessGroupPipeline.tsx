@@ -21,8 +21,11 @@ import {
   processGroupCanRevive,
   processGroupLegRows,
   processGroupTotalsLine,
+  processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
+  processGroupStopKey,
+  StopDrafts,
   processGroupWorkMs,
   PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MARK_LANDED_LABEL,
@@ -73,6 +76,7 @@ import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDial
 import { MergeProgressRowView } from './MergeProgressList'
 import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
+import UnsentStopWords from './UnsentStopWords'
 import { useRunSlotsChrome } from './RunSlotsChip'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
@@ -176,7 +180,12 @@ export default function ProcessGroupPipeline({
   const managerLimitsSavesIn = useOptionalProjectsGroups()?.groups.find(
     (g) => g.id === group?.groupId,
   )?.title
-  const managerLimits = useRunManagerLimits({ kind: 'group-run', groupRunId }, managerLimitsSavesIn)
+  const managerRaisable = group !== undefined && processManagerRaisable(group)
+  const managerLimits = useRunManagerLimits(
+    { kind: 'group-run', groupRunId },
+    managerLimitsSavesIn,
+    managerRaisable,
+  )
   const addLeg = useGroupRunAddLeg(group)
   const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
@@ -246,6 +255,7 @@ export default function ProcessGroupPipeline({
   if (!isLoaded) return <div className="p-4 text-sm text-(--text-secondary)">Loading…</div>
   if (!group) return <Alert variant="error">This group run no longer exists.</Alert>
 
+  const { park } = group
   const waves = processGroupLegRows(group)
   const ended = ENDED.includes(group.status)
   const resumeView = processGroupResumeView(group, resumePlans)
@@ -282,7 +292,7 @@ export default function ProcessGroupPipeline({
         manager={{
           view: processGroupRunManagerView(group),
           budget: processManagerBudgetView(group, managerLimits.raised),
-          ...processManagerRaiseOffer(managerLimits.raise, processManagerRaisable(group)),
+          ...processManagerRaiseOffer(managerLimits.raise, managerRaisable),
         }}
         {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
         {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
@@ -355,20 +365,20 @@ export default function ProcessGroupPipeline({
         </div>
       ) : null}
 
-      {group.park && isGroupPublishPark(group) ? (
+      <UnsentStopWords className="mx-3 mt-3" />
+
+      {park && isGroupPublishPark(group) ? (
         <div className="mx-3 mt-3">
           <GroupPublishCard
             groupRunId={group.id}
-            parkedAt={group.park.parkedAt}
-            onStop={() => void resume({ choice: 'abandon' })}
+            parkedAt={park.parkedAt}
+            onStop={() => void resume(processGroupResumeInput('abandon', park))}
           />
         </div>
-      ) : group.park &&
-        group.park.reason !== 'awaiting-review' &&
-        !isGroupSignOffPark(group.park) ? (
+      ) : park && park.reason !== 'awaiting-review' && !isGroupSignOffPark(park) ? (
         <div className="mx-3 mt-3">
           <ProcessGroupParkReview
-            key={group.park.parkedAt}
+            key={park.parkedAt}
             group={group}
             onResume={resume}
             onLegSettings={setSettingsLeg}
@@ -617,22 +627,29 @@ export default function ProcessGroupPipeline({
     </div>
   )
 
-  if (!renderChat) return page
   return (
-    <RunChatDock
-      open={!!docked || chatOpening}
-      narrow={narrow}
-      onClose={closeChat}
-      {...(chatWidth !== undefined ? { initialWidth: chatWidth } : {})}
-      onWidthChange={setChatWidth}
-      {...(docked
-        ? {
-            chat: <Fragment key={docked.version}>{renderChat(docked.context, closeChat)}</Fragment>,
-          }
-        : {})}
-    >
-      {page}
-    </RunChatDock>
+    <StopDrafts stop={processGroupStopKey(group)} owner={group.id}>
+      {renderChat ? (
+        <RunChatDock
+          open={!!docked || chatOpening}
+          narrow={narrow}
+          onClose={closeChat}
+          {...(chatWidth !== undefined ? { initialWidth: chatWidth } : {})}
+          onWidthChange={setChatWidth}
+          {...(docked
+            ? {
+                chat: (
+                  <Fragment key={docked.version}>{renderChat(docked.context, closeChat)}</Fragment>
+                ),
+              }
+            : {})}
+        >
+          {page}
+        </RunChatDock>
+      ) : (
+        page
+      )}
+    </StopDrafts>
   )
 }
 

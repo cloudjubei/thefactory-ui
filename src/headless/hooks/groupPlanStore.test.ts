@@ -306,7 +306,7 @@ describe('GroupPlanStore', () => {
     await store.refresh()
     const sent = deferred<unknown>()
     api.removeGroupPlanLeg.mockReturnValue(sent.promise)
-    const going = store.remove('a')
+    const going = store.remove('a', STOPS)
     expect(store.getState().view?.legs.map((l) => l.legId)).toEqual(['b'])
     expect(store.getState().view?.removedLegs?.map((r) => [r.legId, r.reason])).toEqual([
       ['a', 'removed'],
@@ -317,7 +317,7 @@ describe('GroupPlanStore', () => {
       response: { status: 400, data: { error: 'This group run has ended.' } },
     })
     expect(await going).toBe(false)
-    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'mobile')
+    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'mobile', STOPS)
     expect(store.getState()).toMatchObject({
       view: HELD,
       acting: undefined,
@@ -346,7 +346,7 @@ describe('GroupPlanStore', () => {
       ],
     }
     api.removeGroupPlanLeg.mockResolvedValueOnce(out)
-    await store.remove('b')
+    await store.remove('b', STOPS)
     const sent = deferred<unknown>()
     api.restoreGroupPlanLeg.mockReturnValue(sent.promise)
     const going = store.act('restore', 'b', STOPS)
@@ -367,20 +367,20 @@ describe('GroupPlanStore', () => {
     const store = new GroupPlanStore('g1', () => 'web')
     await store.refresh()
     api.runApprovedGroupPlanLegs.mockRejectedValueOnce(new Error('nope'))
-    const going = store.runApproved()
+    const going = store.runApproved(STOPS)
     expect(store.getState().view?.legs.map((l) => l.legId)).toEqual(['b'])
     expect(store.getState().view?.held).toBeUndefined()
     expect(await going).toBe(false)
     expect(store.getState()).toMatchObject({ view: HELD, error: 'nope' })
     api.runApprovedGroupPlanLegs.mockResolvedValueOnce(HELD)
-    expect(await store.runApproved()).toBe(true)
-    expect(api.runApprovedGroupPlanLegs).toHaveBeenLastCalledWith('g1', 'web')
+    expect(await store.runApproved(STOPS)).toBe(true)
+    expect(api.runApprovedGroupPlanLegs).toHaveBeenLastCalledWith('g1', 'web', STOPS)
     expect(store.getState().error).toBeNull()
   })
 
   it('does nothing before the plan is read', async () => {
     const store = new GroupPlanStore('g1', () => 'web')
-    expect(await store.remove('a')).toBe(false)
+    expect(await store.remove('a', STOPS)).toBe(false)
     expect(api.removeGroupPlanLeg).not.toHaveBeenCalled()
   })
 
@@ -398,7 +398,7 @@ describe('GroupPlanStore', () => {
     expect(await store.act('reject', 'c', STOPS)).toBe(true)
     expect(await store.act('run-approved', undefined, STOPS)).toBe(true)
     expect(api.replanGroupPlanLeg).toHaveBeenCalledWith('g1', 'a')
-    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'web')
+    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'web', STOPS)
     expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', {
       choice: 'reject',
       note: undefined,
@@ -407,6 +407,6 @@ describe('GroupPlanStore', () => {
       stops: STOPS,
       legId: 'c',
     })
-    expect(api.runApprovedGroupPlanLegs).toHaveBeenCalledWith('g1', 'web')
+    expect(api.runApprovedGroupPlanLegs).toHaveBeenCalledWith('g1', 'web', STOPS)
   })
 })

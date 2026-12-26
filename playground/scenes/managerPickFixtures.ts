@@ -247,6 +247,8 @@ export interface ManagerPickCase {
   manager: ProcessManagerEscalationView
   holds?: ParkAnswerHolds
   stop?: ManagerPickStop
+  /** The answer pressed as it opens, by its button's words. */
+  press?: string
   /** The answer on its way. */
   answering?: Pick<ProcessAnswerInFlight, 'choice'>
 }
@@ -327,9 +329,18 @@ export const MANAGER_PICK_CASES: readonly ManagerPickCase[] = [
     id: 'reworded-with-note',
     title: 'Reworded answer with a note: the stop’s own stays',
     description:
-      'The manager’s accept carries words, so pressing it opens them with Send and Edit first; the stop’s own accept, which sends none, stays under it.',
+      'The manager’s accept carries words, so its button has an arrow and pressing it opens them; the others send at once and have none. The stop’s own accept, which sends no words, stays under it.',
     manager: REWORDED_NOTE,
     stop: CODE_REVIEW_STOP,
+  },
+  {
+    id: 'words-open',
+    title: 'An answer’s words, opened',
+    description:
+      'The answer with the arrow was pressed: its words opened in the same row with Send and Edit first, and the arrow turned down. Nothing is sent yet.',
+    manager: REWORDED_NOTE,
+    stop: CODE_REVIEW_STOP,
+    press: REWORDED.answers[0]!.label!,
   },
   {
     id: 'same-name-with-note',

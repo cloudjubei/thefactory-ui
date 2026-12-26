@@ -1,8 +1,10 @@
 import { SCOPE_MEMORY_KINDS, SCOPE_MEMORY_MAX_ENTRIES } from 'thefactory-tools/constants'
+import { scopeMemoryReplace } from 'thefactory-tools/utils'
 import type {
   ScopeMemory,
   ScopeMemoryAuthor,
   ScopeMemoryEdit,
+  ScopeMemoryEditEntry,
   ScopeMemoryEntry,
   WorkQueueScope,
   WorkScope,
@@ -12,7 +14,6 @@ import {
   SCOPE_MEMORY_AUTHOR_LABELS,
   SCOPE_MEMORY_COPY,
   SCOPE_MEMORY_NEAR_CAP,
-  SCOPE_MEMORY_NEW_KEY_PREFIX,
   SCOPE_MEMORY_SECTION_TITLES,
   SCOPE_MEMORY_STOP_REF,
   SCOPE_MEMORY_TIME,
@@ -54,80 +55,71 @@ export function scopeMemoryStopOf(
   return undefined
 }
 
-/**
- * The memory with one of the person's changes made on it: a new entry at the
- * end, an edit in place (the person's from then on and just reported when its
- * words or kind change, left as it was when they do not, as the save does;
- * kept as a new entry when it went meanwhile), a removal, or a removed entry
- * put back where it was. Made again on a newer read when a save is refused as
- * stale. Pure.
- */
-export function scopeMemoryChanged(
-  memory: ScopeMemory,
+function changedEntries(
+  entries: readonly ScopeMemoryEditEntry[],
   change: ScopeMemoryChange,
-  now: number,
-): ScopeMemory {
-  const entries = memory.entries
+): ScopeMemoryEditEntry[] {
   switch (change.kind) {
     case 'add':
-      return {
-        ...memory,
-        entries: [
-          ...entries,
-          {
-            key: change.key,
-            kind: change.entry.kind,
-            text: change.entry.text.trim(),
-            by: 'person',
-            at: now,
-          },
-        ],
-      }
-    case 'edit': {
-      const text = change.entry.text.trim()
-      if (!entries.some((e) => e.key === change.key)) {
-        return {
-          ...memory,
-          entries: [
-            ...entries,
-            { key: change.key, kind: change.entry.kind, text, by: 'person', at: now },
-          ],
-        }
-      }
-      return {
-        ...memory,
-        entries: entries.map((e) =>
-          e.key !== change.key
-            ? e
-            : e.kind === change.entry.kind && e.text === text
-              ? e
-              : { ...e, kind: change.entry.kind, text, by: 'person', lastAt: now },
-        ),
-      }
-    }
-    case 'remove':
+      return [...entries, { ...change.entry, key: change.key }]
+    case 'edit':
       return entries.some((e) => e.key === change.key)
-        ? { ...memory, entries: entries.filter((e) => e.key !== change.key) }
-        : memory
-    case 'restore': {
-      if (entries.some((e) => e.key === change.entry.key)) return memory
-      const at = Math.min(change.index, entries.length)
-      return { ...memory, entries: [...entries.slice(0, at), change.entry, ...entries.slice(at)] }
-    }
+        ? entries.map((e) => (e.key === change.key ? { ...e, ...change.entry } : e))
+        : [...entries, { ...change.entry, key: change.key }]
+    case 'remove':
+      return entries.filter((e) => e.key !== change.key)
+    case 'restore':
+      return entries.some((e) => e.key === change.entry.key)
+        ? [...entries]
+        : [
+            ...entries.slice(0, change.index),
+            editEntryOf(change.entry),
+            ...entries.slice(change.index),
+          ]
   }
 }
 
-/** The whole memory as the person's edit sends it: each entry by its key and refs, a new one without a key. Pure. */
-export function scopeMemoryEditOf(memory: ScopeMemory): ScopeMemoryEdit {
+function editEntryOf(entry: ScopeMemoryEntry): ScopeMemoryEditEntry {
   return {
-    version: memory.version,
-    entries: memory.entries.map((e) => ({
-      kind: e.kind,
-      text: e.text,
-      ...(e.key.startsWith(SCOPE_MEMORY_NEW_KEY_PREFIX) ? {} : { key: e.key }),
-      ...(e.refs ? { refs: e.refs } : {}),
-    })),
+    kind: entry.kind,
+    text: entry.text,
+    key: entry.key,
+    ...(entry.refs ? { refs: entry.refs } : {}),
   }
+}
+
+/**
+ * The whole memory as the person's edit sends it, their changes made on it in
+ * order: a new entry at the end, an edit in place (or at the end when its entry
+ * went meanwhile), a removal, or a removed entry put back where it was. Absent
+ * when they come to nothing. Made again on a newer read when a save is refused
+ * as stale. Pure.
+ */
+export function scopeMemoryEditOf(
+  memory: ScopeMemory,
+  changes: readonly ScopeMemoryChange[],
+): ScopeMemoryEdit | undefined {
+  const held = memory.entries.map(editEntryOf)
+  const entries = changes.reduce(changedEntries, held)
+  return JSON.stringify(entries) === JSON.stringify(held)
+    ? undefined
+    : { version: memory.version, entries }
+}
+
+/**
+ * The memory as saving these changes together will keep it, by the save's own
+ * rule: who wrote each entry, how often it was seen and when; an add the save
+ * counts on a held entry; an entry put back after its removal was saved, which
+ * is the person's from then on. Pure.
+ */
+export function scopeMemoryChanged(
+  memory: ScopeMemory,
+  changes: readonly ScopeMemoryChange[],
+  now: number,
+): ScopeMemory {
+  const edit = scopeMemoryEditOf(memory, changes)
+  const saved = edit && scopeMemoryReplace(memory, edit, now, 'person')
+  return saved?.kind === 'saved' ? saved.memory : memory
 }
 
 /** The entries a newer read holds that the older did not, and who wrote the newest of them. Pure. */

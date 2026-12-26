@@ -26,6 +26,8 @@ export const TEST_SESSION_COPY = {
   noData: 'Data: not set',
   fakeData: 'Data: fake — App fixtures',
   fakeDataState: (state: string) => `Data: fake — App fixtures · ${state}`,
+  ownFakeData: 'Data: fake — the project’s own fake backend',
+  ownFakeDataState: (state: string) => `Data: fake — the project’s own fake backend · ${state}`,
   noFixture: 'Data: none — no App fixture, so every read is empty',
   linesTitle: 'Log',
   linesEmpty: 'Nothing to report yet.',

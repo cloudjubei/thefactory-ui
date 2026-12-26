@@ -14,6 +14,7 @@ import { RetryChoiceOptions } from '../../src/web/compound/process/RetryChoiceOp
 import RunNeedsYouCard, { ManagerLine } from '../../src/web/compound/process/RunNeedsYouCard'
 import SupervisorAskCard from '../../src/web/compound/supervisor/SupervisorAskCard'
 import type { Scene } from '../showcase/types'
+import { Click } from './clickOnce'
 import {
   MANAGER_PICK_CASES,
   MANAGER_PICK_SUPERVISOR_ASKS,
@@ -75,6 +76,14 @@ function StopCard({ which }: { which: ManagerPickCase }) {
   )
 }
 
+function Case({ which }: { which: ManagerPickCase }) {
+  return (
+    <Click label={which.press}>
+      <StopCard which={which} />
+    </Click>
+  )
+}
+
 export const MANAGER_PICK_SCENES: Scene[] = [
   {
     id: 'manager-pick',
@@ -88,7 +97,7 @@ export const MANAGER_PICK_SCENES: Scene[] = [
         id: which.id,
         title: which.title,
         description: which.description,
-        render: () => frame(<StopCard which={which} />),
+        render: () => frame(<Case which={which} />),
       })),
       {
         id: 'supervisor-ask',
@@ -114,7 +123,7 @@ export const MANAGER_PICK_SCENES: Scene[] = [
     ],
     play: (values) => {
       const which = managerPickCase(values.stop ?? null)
-      return frame(<StopCard key={which.id} which={which} />)
+      return frame(<Case key={which.id} which={which} />)
     },
   },
 ]

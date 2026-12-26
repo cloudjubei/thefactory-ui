@@ -11,6 +11,7 @@ import {
   type ProcessManagerPreReadView,
   type ProcessAnswerChoice,
   type ProcessResumeChoice,
+  type ProcessRunAnswersView,
   type UseProcessCleanup,
 } from '../../../headless'
 import { PROCESS_CLEANUP_COPY } from '../../../headless/utils/processCleanupViewConstants'
@@ -19,6 +20,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChevronRight } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { AccessRecordList } from './AccessRecordList'
+import RunAnswersList from './RunAnswersList'
 import { ProcessCleanupBody } from './signoff/ProcessCleanupCard'
 
 export type RunDetailsProps = {
@@ -30,6 +32,10 @@ export type RunDetailsProps = {
   cleanup?: UseProcessCleanup
   /** What the run says about its base branch, as `processBaseMovedView` lays it out. */
   base?: ProcessBaseMovedView
+  /** Every answer given in the run, with its words. */
+  answers?: ProcessRunAnswersView
+  /** Open the answers on first draw — the showcase's opened state. */
+  answersOpen?: boolean
   /** Cross-project access and automatic actions recorded on this run. */
   access?: AccessRecordSectionView
   /** Open the access trail on first draw — the showcase's opened state. */
@@ -47,7 +53,7 @@ export type RunDetailsProps = {
  * [web's `RunDetails`](../../../web/compound/process/RunDetails.tsx).
  * "More about this run": what matters less than the decision and the report,
  * each folded to one line until opened — its base branch once that moved on,
- * the manager's pre-read, the work added to the run, its access trail, and
+ * the manager's pre-read, every answer given in it, the work added to the run, its access trail, and
  * its cleanup list. Nothing when there is none of it.
  */
 export default function RunDetails({
@@ -55,6 +61,8 @@ export default function RunDetails({
   workAdded,
   cleanup,
   base,
+  answers,
+  answersOpen = false,
   access,
   accessOpen = false,
   onChooseBase,
@@ -64,7 +72,7 @@ export default function RunDetails({
   const { theme } = useNativeTheme()
   const list = cleanup?.list
   const hasCleanup = !!list && (list.items.length > 0 || !!list.report)
-  if (!base && !preRead && workAdded.length === 0 && !hasCleanup && !access) return null
+  if (!base && !preRead && workAdded.length === 0 && !hasCleanup && !access && !answers) return null
   const baseChoice = onChooseBase ? base?.choice : undefined
   const body = { fontSize: 12.5, lineHeight: 18, color: theme.text.secondary } as const
   return (
@@ -126,6 +134,11 @@ export default function RunDetails({
               </Text>
             </View>
           ))}
+        </Disclosure>
+      ) : null}
+      {answers ? (
+        <Disclosure title={answers.title} meta={answers.summary} startOpen={answersOpen}>
+          <RunAnswersList rows={answers.rows} />
         </Disclosure>
       ) : null}
       {workAdded.length > 0 ? (

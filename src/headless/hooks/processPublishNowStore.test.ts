@@ -32,14 +32,14 @@ describe('ProcessPublishNowStore', () => {
     const seen: string[] = []
     store.subscribe(() => seen.push(store.getState().phase))
 
-    const going = store.publish()
+    const going = store.publish(7)
     expect(store.getState()).toEqual({ phase: 'publishing' })
     answer.resolve({ repos: [] })
 
     expect(await going).toBe(true)
     expect(store.getState()).toEqual({ phase: 'sent' })
     expect(seen).toEqual(['publishing', 'sent'])
-    expect(api.publishProcessRunNow).toHaveBeenCalledWith('r1')
+    expect(api.publishProcessRunNow).toHaveBeenCalledWith('r1', 7)
   })
 
   it('says why it was refused', async () => {

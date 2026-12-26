@@ -180,11 +180,11 @@ export class GroupPlanStore {
     )
 
   /** Take a story out of the group, with every story that needs it. */
-  remove = (legId: string): Promise<boolean> =>
+  remove = (legId: string, stops: GroupStops): Promise<boolean> =>
     this._act(
       { action: 'remove', legId },
       (view) => withGroupPlanLegRemoved(view, legId, Date.now(), this._client()),
-      () => removeGroupPlanLeg(this._groupRunId, legId, this._client()),
+      () => removeGroupPlanLeg(this._groupRunId, legId, this._client(), stops),
     )
 
   /** Bring a removed story back, with every story that left because it needs it. */
@@ -196,11 +196,11 @@ export class GroupPlanStore {
     )
 
   /** Start the group on hold now with only its approved stories. */
-  runApproved = (): Promise<boolean> =>
+  runApproved = (stops: GroupStops): Promise<boolean> =>
     this._act(
       { action: 'run-approved' },
       (view) => withGroupPlanApprovedRun(view, Date.now(), this._client()),
-      () => runApprovedGroupPlanLegs(this._groupRunId, this._client()),
+      () => runApprovedGroupPlanLegs(this._groupRunId, this._client(), stops),
     )
 
   /** One action from the gate: on a story, named, or Run approved legs on the group. */
@@ -209,11 +209,11 @@ export class GroupPlanStore {
     legId: string | undefined,
     stops: GroupStops,
   ): Promise<boolean> => {
-    if (action === 'run-approved') return this.runApproved()
+    if (action === 'run-approved') return this.runApproved(stops)
     if (!legId) return Promise.resolve(false)
     if (action === 'reject') return this.reject(legId, undefined, stops)
     if (action === 'restore') return this.restore(legId)
-    return action === 'replan' ? this.replan(legId) : this.remove(legId)
+    return action === 'replan' ? this.replan(legId) : this.remove(legId, stops)
   }
 
   /** Change one publishing choice of a new project the gate shows, at once; it goes with the approval. */

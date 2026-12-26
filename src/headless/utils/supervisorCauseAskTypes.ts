@@ -77,7 +77,7 @@ export interface RunCauseGroupView {
   waitingLine: string
   fault?: SupervisorCauseFaultView
   /** The other runs' stops an answer for all of them also goes to. */
-  others: Array<{ runId: string; parkedAt: number }>
+  others: Array<{ runId: string; parkedAt: number; title: string; scope: WorkScope }>
 }
 
 /** Who an answer on a run's page goes to: every run on its cause, or this one alone. */

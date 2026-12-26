@@ -7,7 +7,7 @@ import {
   storyPlanReviewView,
 } from './storyPlanReview'
 import { STORY_PLAN_REVIEW_HIDDEN_LINE, STORY_PLAN_REVIEW_STAGES } from './storyPlanReviewConstants'
-import type { StoryPlanReview } from './storyPlanReviewTypes'
+import type { StoryPlanReview, StoryPlanReviewRun } from './storyPlanReviewTypes'
 
 const T = '2026-12-01T00:00:00.000Z'
 
@@ -112,5 +112,18 @@ export function storyPlanReviewOf(
     ...(only && view.hidden > 0 ? { hiddenLine: STORY_PLAN_REVIEW_HIDDEN_LINE(view.hidden) } : {}),
     error: null,
     ...over,
+  }
+}
+
+/** A story's planning run, waiting since `at`: for tests. */
+export function storyPlanRunAt(storyId: string, at: number): StoryPlanReviewRun {
+  return {
+    id: `plan-${storyId}`,
+    projectId: 'p1',
+    storyId,
+    status: 'parked',
+    park: { reason: 'gate', stepId: 'plan-gate', message: 'Decide', parkedAt: at },
+    ledger: [],
+    updatedAt: at,
   }
 }

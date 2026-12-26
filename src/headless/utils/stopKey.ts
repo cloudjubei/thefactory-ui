@@ -1,4 +1,9 @@
-import type { ProcessPark, ProcessRun, ProcessWaitingAsk } from 'thefactory-tools/types'
+import type {
+  ProcessGroupRun,
+  ProcessPark,
+  ProcessRun,
+  ProcessWaitingAsk,
+} from 'thefactory-tools/types'
 
 import type { GroupPlanLegView, GroupPlanView } from './groupPlanGateTypes'
 import { groupPlanLegAtGate } from './groupPlanHold'
@@ -34,6 +39,14 @@ export function processStopRef(
     key: JSON.stringify([run.id, park.parkedAt, park.reason, park.stepId, askKey(park.ask)]),
     ...(park.parkedAt !== undefined ? { parkedAt: park.parkedAt } : {}),
   }
+}
+
+/** Which stop of its own a group run stands at: another once it stopped again or for another reason. Nothing for one that is not stopped. Pure. */
+export function processGroupStopKey(
+  group: Pick<ProcessGroupRun, 'id' | 'park'>,
+): string | undefined {
+  const { park } = group
+  return park && JSON.stringify([group.id, park.parkedAt, park.reason, park.legId])
 }
 
 /**

@@ -6,6 +6,7 @@ vi.mock('./generated/client.gen', () => ({ client }))
 
 import {
   publishProcessGroup,
+  publishProcessRunNow,
   readProcessDelivery,
   resolveProcessRunSignOffBase,
   saveProcessPublishEdits,
@@ -21,6 +22,19 @@ beforeEach(() => {
 })
 
 describe('the delivery calls', () => {
+  it.each([
+    { parkedAt: 7, body: { parkedAt: 7 } },
+    { parkedAt: undefined, body: {} },
+  ])('publish a run now for the stop named, if any ($parkedAt)', async ({ parkedAt, body }) => {
+    await publishProcessRunNow('r1', parkedAt)
+    expect(client.post).toHaveBeenCalledWith({
+      url: '/api/v1/process-runs/r1/publish-now',
+      body,
+      headers: JSON_HEADERS,
+      throwOnError: true,
+    })
+  })
+
   it('bring a run’s base in at its sign-off through the SDK, as the person on their app', async () => {
     await resolveProcessRunSignOffBase('r 1', 'mobile')
     expect(client.post).toHaveBeenCalledWith(

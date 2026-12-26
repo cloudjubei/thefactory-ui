@@ -127,7 +127,10 @@ export default function RunStopCauseCard({
       style={[{ gap: 8 }, frame]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: variant.fg }} />
+        <View
+          testID="state-dot"
+          style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: variant.softFg }}
+        />
         <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
           {view.heading}
         </Text>
