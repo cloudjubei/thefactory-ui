@@ -4,7 +4,6 @@ import type {
   ProcessGroupLegLandingCheck,
   ProcessGroupLegLandingClaim,
   ProcessGroupRebuildPlan,
-  ProcessGroupResumeInput,
   ProcessGroupRun,
 } from 'thefactory-tools/types'
 import {
@@ -23,10 +22,12 @@ import {
   useApi,
   useAuth,
 } from '../api'
+import { stopMovedOn } from '../api/stopMovedOn'
 import { GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import { processGroupWithLegBase } from '../utils/processGroupLegSettings'
 import { processGroupCanRevive, processGroupRevivedShown } from '../utils/processGroupView'
 import { PROCESS_GROUP_LEG_SETTINGS_COPY } from '../utils/processGroupLegSettingsConstants'
+import type { ProcessGroupStopAnswerInput } from '../utils/processGroupViewTypes'
 import type { DeleteProcessRunResult, ProcessRunBranch } from './useProcessRun'
 
 /** A `process:group-run-update` event as it arrives on the socket. */
@@ -47,8 +48,11 @@ export type UseProcessGroupRun = {
   /** Set once the group run was deleted while open. */
   deleted: boolean
   refresh: () => Promise<void>
-  /** Answer the group run's park — its sign-off, an early merge, a leg that stopped. */
-  resume: (input: ProcessGroupResumeInput) => Promise<boolean>
+  /**
+   * Answer the group run's park — its sign-off, an early merge, a leg that
+   * stopped. One for a stop it left is refused, and the run read again.
+   */
+  resume: (input: ProcessGroupStopAnswerInput) => Promise<boolean>
   cancel: () => Promise<void>
   /** Whether a leg's work is on its base branch outside its run — nothing recorded. */
   checkLanding: (
@@ -134,7 +138,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
   }, [ws, groupRunId, refresh])
 
   const resume = useCallback(
-    async (input: ProcessGroupResumeInput): Promise<boolean> => {
+    async (input: ProcessGroupStopAnswerInput): Promise<boolean> => {
       if (!groupRunId) return false
       setActionError(null)
       try {
@@ -147,10 +151,11 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
         return true
       } catch (err) {
         setActionError(extractErrorMessage(err, 'The group run could not be answered.'))
+        if (stopMovedOn(err)) await refresh()
         return false
       }
     },
-    [groupRunId],
+    [groupRunId, refresh],
   )
 
   const cancel = useCallback(async () => {

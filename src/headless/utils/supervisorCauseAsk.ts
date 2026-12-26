@@ -1,7 +1,11 @@
 import { processManagerDurationWords } from 'thefactory-tools/utils'
 
 import { stopFindingOfManager } from './stopFinding'
-import { SUPERVISOR_CAUSE_COPY, SUPERVISOR_CAUSE_WAIT_CHOICE } from './supervisorCauseAskConstants'
+import {
+  SUPERVISOR_ANSWERS_ON_THE_RUN,
+  SUPERVISOR_CAUSE_COPY,
+  SUPERVISOR_CAUSE_WAIT_CHOICE,
+} from './supervisorCauseAskConstants'
 import type {
   RunCauseGroupView,
   ScopeCauseAsk,
@@ -141,6 +145,33 @@ export function supervisorCauseAsks(
   })
 }
 
+/** Whether an answer only opens the run, where it is given: it has nothing to undo. Pure. */
+export function supervisorAnswerOpensRun({
+  choice,
+}: Pick<SupervisorAnswerView, 'choice'>): boolean {
+  return SUPERVISOR_ANSWERS_ON_THE_RUN.includes(choice)
+}
+
+/** A cause asked for only some of its runs: its count and its answers are theirs. Pure. */
+export function supervisorCauseFor(
+  cause: SupervisorCauseAskView,
+  runs: readonly SupervisorCauseRunView[],
+): SupervisorCauseAskView {
+  const n = runs.length
+  if (n === cause.runs.length) return cause
+  return {
+    ...cause,
+    title: SUPERVISOR_CAUSE_COPY.title(n),
+    count: n,
+    answers: cause.answers.map((answer) =>
+      answer.waits
+        ? answer
+        : { ...answer, label: SUPERVISOR_CAUSE_COPY.forAll(answer.one.label, n) },
+    ),
+    runs: [...runs],
+  }
+}
+
 /** The manager's look into a cause in a line, live at `now`: how long, and spent of its limit; once found, how long it took and spent. Pure. */
 export function supervisorCauseInvestigationLine(
   view: SupervisorCauseInvestigationView,
@@ -175,7 +206,7 @@ export function runCauseGroupView(
       .filter((id) => id !== runId)
       .flatMap((id) => {
         const s = stops.find((x) => x.runId === id)
-        return s ? [{ runId: s.runId, parkedAt: s.parkedAt }] : []
+        return s ? [{ runId: s.runId, parkedAt: s.parkedAt, title: s.title, scope: s.scope }] : []
       }),
   }
 }

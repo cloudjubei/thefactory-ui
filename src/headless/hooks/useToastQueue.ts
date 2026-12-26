@@ -17,6 +17,8 @@ export interface ToastMessage {
   /** Auto-dismiss delay in ms. `0` keeps the toast until explicitly closed. */
   durationMs?: number
   action?: ToastAction
+  /** About the signed-in person's own work: gone, and shown no more, once they sign out. */
+  signedInOnly?: boolean
 }
 
 export interface ToastItem extends Required<Omit<ToastMessage, 'action'>> {
@@ -30,6 +32,8 @@ export interface UseToastQueue {
   /** Marks `isClosing` and removes after the caller's exit-animation finishes. */
   startClose: (id: string, afterMs?: number) => void
   remove: (id: string) => void
+  /** Whether anyone is signed in: signed out, the messages for a signed-in person go and stay away. */
+  setSignedIn: (signedIn: boolean) => void
 }
 
 const DEFAULT_DURATION_MS = 3500
@@ -45,6 +49,7 @@ const NOOP_ACTION: ToastAction = { label: '', onClick: () => {} }
 export function useToastQueue(): UseToastQueue {
   const [items, setItems] = useState<ToastItem[]>([])
   const idSeq = useRef(0)
+  const signedOut = useRef(false)
   const closeTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const dismissTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
@@ -77,6 +82,7 @@ export function useToastQueue(): UseToastQueue {
 
   const add = useCallback(
     (msg: ToastMessage) => {
+      if (msg.signedInOnly && signedOut.current) return
       const id = msg.id || String(++idSeq.current)
       const duration = msg.durationMs ?? DEFAULT_DURATION_MS
       const item: ToastItem = {
@@ -86,6 +92,7 @@ export function useToastQueue(): UseToastQueue {
         variant: msg.variant ?? 'default',
         durationMs: duration,
         action: msg.action ?? NOOP_ACTION,
+        signedInOnly: msg.signedInOnly ?? false,
         isClosing: false,
       }
       clearTimers(id)
@@ -103,6 +110,11 @@ export function useToastQueue(): UseToastQueue {
     [startClose, clearTimers],
   )
 
+  const setSignedIn = useCallback((signedIn: boolean) => {
+    signedOut.current = !signedIn
+    if (!signedIn) setItems((xs) => xs.filter((x) => !x.signedInOnly))
+  }, [])
+
   useEffect(() => {
     const all = [closeTimers.current, dismissTimers.current]
     return () => {
@@ -113,5 +125,5 @@ export function useToastQueue(): UseToastQueue {
     }
   }, [])
 
-  return { items, add, startClose, remove }
+  return { items, add, startClose, remove, setSignedIn }
 }

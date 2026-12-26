@@ -1,7 +1,7 @@
 import BottomSheet from '../../primitives/BottomSheet'
 import SupervisorDrawer, { type SupervisorDrawerProps } from './SupervisorDrawer'
 
-export type SupervisorSheetProps = SupervisorDrawerProps & {
+export type SupervisorSheetProps = Omit<SupervisorDrawerProps, 'closing'> & {
   isOpen: boolean
 }
 
@@ -9,7 +9,7 @@ export type SupervisorSheetProps = SupervisorDrawerProps & {
 export default function SupervisorSheet({ isOpen, onClose, ...drawer }: SupervisorSheetProps) {
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose} maxHeightFraction={0.95} fillHeight>
-      <SupervisorDrawer {...drawer} onClose={onClose} />
+      <SupervisorDrawer {...drawer} onClose={onClose} closing={!isOpen} />
     </BottomSheet>
   )
 }

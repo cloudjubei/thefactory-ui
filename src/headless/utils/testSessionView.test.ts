@@ -307,6 +307,46 @@ describe('testSessionDisplay', () => {
     expect(display?.action).toMatchObject({ kind: 'stop' })
   })
 
+  describe('an app served on its project’s own fake backend', () => {
+    const served = (over: Partial<TestSessionPart> = {}, on: Partial<TestSession> = {}) =>
+      testSessionDisplay({
+        view: view({
+          session: session({
+            parts: [appPart({ role: 'web', fakeData: 'routes:tests/fake.json#0123', ...over })],
+            ...on,
+          }),
+        }),
+      })
+
+    it('says its data is fake, on any fake backend, and never names the environment', () => {
+      for (const fakeData of ['routes:tests/fake.json#0123', 'fake:serve'])
+        expect(served({ fakeData })?.detail).toBe('Data: fake — the project’s own fake backend')
+    })
+
+    it('names the state its fake data is in', () => {
+      expect(served({ fakeDataState: 'crowded' })?.detail).toBe(
+        'Data: fake — the project’s own fake backend · crowded',
+      )
+    })
+
+    it('says so still once stopped, with its helper and the pick of its agent as ever', () => {
+      const display = served({}, { status: 'stopped' })
+      expect(display?.detail).toBe('Data: fake — the project’s own fake backend')
+      expect(display?.picksAgent).toBe(true)
+    })
+
+    it('never says it of data the served part does not call fake', () => {
+      expect(served({ fakeData: undefined })?.detail).toBe('Data: dev')
+      expect(served({}, { status: 'starting', url: undefined, parts: [] })?.detail).toBe(
+        'Data: dev',
+      )
+      const other = appPart({ role: 'backend', url: 'http://127.0.0.1:4101', fakeData: 'fake' })
+      expect(
+        served({}, { parts: [other, appPart({ role: 'web', fakeData: undefined })] })?.detail,
+      ).toBe('Data: dev')
+    })
+  })
+
   describe('an App build on its fixtures', () => {
     const appDisplay = (part: Partial<TestSessionPart>, over: Partial<TestSession> = {}) =>
       testSessionDisplay(

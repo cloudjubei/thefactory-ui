@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-native', async () => (await import('./nativeTestMocks')).reactNativeMock)
@@ -26,6 +26,13 @@ import {
   FAKE_QUEUE_B,
 } from '../../../headless/utils/testUtils/supervisorQueueFakes'
 import { nativeLayouts, nativeScrolls } from './nativeTestMocks'
+import { supervisorCauseAsks } from '../../../headless/utils/supervisorCauseAsk'
+import {
+  SUPERVISOR_CAUSE_COPY,
+  SUPERVISOR_CAUSE_UNDO_MS,
+} from '../../../headless/utils/supervisorCauseAskConstants'
+import type { SupervisorCauseAskView } from '../../../headless/utils/supervisorCauseAskTypes'
+import { MISSED_CAUSE, MISSED_STOPS } from '../../../testing/missedAnswerStops'
 import SupervisorDrawer, { type SupervisorDrawerProps } from './SupervisorDrawer'
 
 afterEach(() => {
@@ -112,6 +119,177 @@ describe('SupervisorDrawer (native)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open run' }))
     expect(onOpenRun).toHaveBeenCalledWith('r2', { kind: 'project', projectId: 'tools' })
   })
+
+  it('tells the host of a run that missed the answer when it closes before the answer went', async () => {
+    const base = fakeSupervisor(() => vi.fn())
+    const causeAsks = supervisorCauseAsks([MISSED_CAUSE], MISSED_STOPS, [])
+    const onMissed = vi.fn()
+    const onAnswer = vi.fn((ask: { runId: string }) =>
+      ask.runId === 'run-timer' ? Promise.reject(new Error('offline')) : Promise.resolve(),
+    )
+    const { unmount } = render(
+      <SupervisorDrawer
+        {...props({
+          supervisor: { ...base, view: { ...base.view!, asks: [], causeAsks } },
+          onAnswer,
+          onMissed,
+        })}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Try again — all 3/ }))
+    unmount()
+    await act(async () => undefined)
+    expect(onAnswer).toHaveBeenCalledTimes(3)
+    expect(onMissed.mock.calls.map(([run]) => [run.runId, run.why])).toEqual([
+      ['run-timer', 'failed'],
+    ])
+  })
+
+  it('keeps the card of an answer that missed a run, naming it, once its runs leave the list', async () => {
+    vi.useFakeTimers()
+    const base = fakeSupervisor(() => vi.fn())
+    const [cause] = supervisorCauseAsks([MISSED_CAUSE], MISSED_STOPS, [])
+    const onOpenRun = vi.fn()
+    const onAnswer = vi.fn((ask: { runId: string }) =>
+      ask.runId === 'run-timer'
+        ? Promise.reject({
+            isAxiosError: true,
+            response: { status: 409, data: { code: 'stop-moved-on' } },
+          })
+        : Promise.resolve(),
+    )
+    const drawer = (causeAsks: SupervisorCauseAskView[]) => (
+      <SupervisorDrawer
+        {...props({
+          supervisor: { ...base, view: { ...base.view!, asks: [], causeAsks } },
+          onAnswer,
+          onOpenRun,
+        })}
+      />
+    )
+    const { rerender } = render(drawer([cause!]))
+    fireEvent.click(screen.getByRole('button', { name: /^Try again — all 3/ }))
+    await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+    vi.useRealTimers()
+    expect(onAnswer).toHaveBeenCalledTimes(3)
+    rerender(drawer([]))
+    expect(document.body.textContent).toContain('Answered for 2 of 3 runs: Try again.')
+    expect(document.body.textContent).toContain(
+      '“A timer on each step” had moved on, so it did not take the answer.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Open run/ }))
+    expect(onOpenRun).toHaveBeenCalledWith('run-timer', {
+      kind: 'project',
+      projectId: 'recipes-web',
+    })
+  })
+
+  it('asks again only for the run an answer did not reach, as an ask of its own', async () => {
+    vi.useFakeTimers()
+    const base = fakeSupervisor(() => vi.fn())
+    const causeAsks = supervisorCauseAsks([MISSED_CAUSE], MISSED_STOPS, [])
+    const onAnswer = vi.fn((ask: { runId: string }) =>
+      ask.runId === 'run-timer' ? Promise.reject(new Error('Network Error')) : Promise.resolve(),
+    )
+    render(
+      <SupervisorDrawer
+        {...props({
+          supervisor: { ...base, view: { ...base.view!, asks: [], causeAsks } },
+          onAnswer,
+        })}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Try again — all 3/ }))
+    await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+    expect(document.body.textContent).toContain('Answered for 2 of 3 runs: Try again.')
+    expect(screen.queryByRole('button', { name: /— all/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Try again/ }))
+    expect(screen.queryByRole('button', { name: /^Try again/ })).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+    vi.useRealTimers()
+    expect(onAnswer).toHaveBeenCalledTimes(4)
+    expect(onAnswer.mock.calls[3]![0]).toMatchObject({ runId: 'run-timer' })
+    await act(async () => undefined)
+  })
+
+  it('shows an answer for one run of a cause at once, with Undo, and sends it once the time is over', async () => {
+    vi.useFakeTimers()
+    const base = fakeSupervisor(() => vi.fn())
+    const causeAsks = supervisorCauseAsks([MISSED_CAUSE], MISSED_STOPS, [])
+    const onAnswer = vi.fn((_ask: { runId: string }) => Promise.resolve())
+    render(
+      <SupervisorDrawer
+        {...props({
+          supervisor: { ...base, view: { ...base.view!, asks: [], causeAsks } },
+          onAnswer,
+        })}
+      />,
+    )
+    const said = () => document.body.textContent ?? ''
+    const again = () => screen.queryAllByRole('button', { name: /^Try again/ })
+    fireEvent.click(screen.getByRole('button', { name: SUPERVISOR_CAUSE_COPY.alone }))
+    expect(again()).toHaveLength(3)
+    fireEvent.click(again()[0]!)
+    expect(again()).toHaveLength(2)
+    expect(said()).toContain('Answered for this run: Try again.')
+    fireEvent.click(screen.getByRole('button', { name: SUPERVISOR_CAUSE_COPY.undo }))
+    expect(again()).toHaveLength(3)
+    await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.click(again()[0]!)
+    await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+    vi.useRealTimers()
+    expect(onAnswer.mock.calls.map(([ask]) => ask.runId)).toEqual(['run-print'])
+    expect(again()).toHaveLength(2)
+    expect(said()).not.toContain('Print a recipe')
+  })
+
+  it.each([
+    { answer: /^Try again — all 2/, confirm: undefined, shut: false },
+    { answer: /^Try again — all 2/, confirm: undefined, shut: true },
+    { answer: /^Stop all 2/, confirm: SUPERVISOR_CAUSE_COPY.stopAllYes, shut: false },
+    { answer: /^Stop all 2/, confirm: SUPERVISOR_CAUSE_COPY.stopAllYes, shut: true },
+  ])(
+    'sends an answer only to the runs it was given to, whatever stops on their cause meanwhile ($answer, shut $shut)',
+    async ({ answer, confirm, shut }) => {
+      vi.useFakeTimers()
+      const base = fakeSupervisor(() => vi.fn())
+      const onAnswer = vi.fn((_ask: { runId: string }) => Promise.resolve())
+      const drawer = (count: number) => (
+        <SupervisorDrawer
+          {...props({
+            supervisor: {
+              ...base,
+              view: {
+                ...base.view!,
+                asks: [],
+                causeAsks: supervisorCauseAsks(
+                  [{ ...MISSED_CAUSE, runIds: MISSED_CAUSE.runIds.slice(0, count) }],
+                  MISSED_STOPS,
+                  [],
+                ),
+              },
+            },
+            onAnswer,
+          })}
+        />
+      )
+      const { rerender, unmount } = render(drawer(2))
+      fireEvent.click(screen.getByRole('button', { name: answer }))
+      if (confirm) {
+        rerender(drawer(3))
+        expect(document.body.textContent).toContain(SUPERVISOR_CAUSE_COPY.stopAllConfirm(2))
+        fireEvent.click(screen.getByRole('button', { name: confirm }))
+      }
+      rerender(drawer(3))
+      expect(document.body.textContent).toContain('Answered for all 2 runs')
+      if (shut) unmount()
+      await act(() => vi.advanceTimersByTimeAsync(SUPERVISOR_CAUSE_UNDO_MS))
+      vi.useRealTimers()
+      expect(onAnswer.mock.calls.map(([ask]) => ask.runId)).toEqual(['run-print', 'run-units'])
+      if (!shut) expect(document.body.textContent).toContain('A timer on each step')
+    },
+  )
 
   it('says nothing waits when there are no asks', () => {
     const supervisor = fakeSupervisor(() => vi.fn())

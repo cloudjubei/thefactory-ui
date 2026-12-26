@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useStopDraft, useUnsentStopDraft } from '../contexts/StopDraftsContext'
 import type {
   ParkAnswerKept,
+  ParkAnswerOffer,
   ParkAnswerOpened,
   ParkAnswerOpenedAt,
   ParkAnswersView,
@@ -23,30 +24,30 @@ import type { ParkAnswerRow, UseParkAnswers } from './useParkAnswersTypes'
  * answer, and any while one is on its way, sends nothing. `kept` opens an
  * answer again with the words it had.
  */
-export function useParkAnswers({
+export function useParkAnswers<O extends ParkAnswerOffer>({
   view,
   onSend,
   busy,
   pendingKey,
   kept,
 }: {
-  view: ParkAnswersView
-  onSend: (answer: ParkAnswerView, note: string | undefined) => void
+  view: ParkAnswersView<O>
+  onSend: (answer: ParkAnswerView<O>, note: string | undefined) => void
   busy: boolean
   pendingKey: string | undefined
   kept?: ParkAnswerKept
-}): UseParkAnswers {
+}): UseParkAnswers<O> {
   const [held, setOpened] = useState<ParkAnswerOpenedAt | undefined>(() =>
     parkAnswerReopened(view, kept),
   )
-  const [confirming, setConfirming] = useState<ParkAnswerView | undefined>()
+  const [confirming, setConfirming] = useState<ParkAnswerView<O> | undefined>()
   const opened = parkAnswerOpenedOn(view, held)
   const written = view.answers.find((one) => one.key === opened?.key)?.note
   const typed = held && held.as !== 'words' && held.draft !== written ? held.draft : ''
   useStopDraft({ open: held !== undefined || confirming !== undefined, words: typed })
   const { unsent, drop } = useUnsentStopDraft()
 
-  const rowOf = (answer: ParkAnswerView): ParkAnswerRow => {
+  const rowOf = (answer: ParkAnswerView<O>): ParkAnswerRow<O> => {
     const open = opened?.key === answer.key ? opened : undefined
     const typing = open !== undefined && open.as !== 'words'
     const note = typing ? parkNoteToSend(open.draft) : answer.note
@@ -97,7 +98,7 @@ export function useParkAnswers({
     }
   }
 
-  const minorDisabled = (answer: ParkAnswerView) =>
+  const minorDisabled = (answer: ParkAnswerView<O>) =>
     busy || answer.held === true || parkNoteLimit(answer.note ?? '').over
   return {
     rows: view.answers.map(rowOf),

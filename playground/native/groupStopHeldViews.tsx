@@ -1,9 +1,10 @@
 import { ScrollView, Text, View } from 'react-native'
-import { FilesProvider, processGroupBadge } from 'thefactory-ui/headless'
+import { processGroupBadge } from 'thefactory-ui/headless'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import ToneBadge from '../../src/native/compound/chips/ToneBadge'
 import ProcessGroupParkReview from '../../src/native/compound/process/ProcessGroupParkReview'
 import { GROUP_STOP_HELD_STATES, type GroupStopHeldStateId } from '../scenes/groupStopHeldFixtures'
+import { OfflineApp } from './offlineApp'
 import type { NativeView } from './views'
 
 function Stop({ id }: { id: GroupStopHeldStateId }) {
@@ -11,7 +12,7 @@ function Stop({ id }: { id: GroupStopHeldStateId }) {
   const group = GROUP_STOP_HELD_STATES[id]
   const badge = processGroupBadge(group)
   return (
-    <FilesProvider>
+    <OfflineApp>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={{ width: 390, maxWidth: '100%', padding: 12, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -23,7 +24,7 @@ function Stop({ id }: { id: GroupStopHeldStateId }) {
           <ProcessGroupParkReview group={group} onResume={async () => true} />
         </View>
       </ScrollView>
-    </FilesProvider>
+    </OfflineApp>
   )
 }
 

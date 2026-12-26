@@ -7,6 +7,8 @@ import { Button } from '../../primitives/Button'
 
 export interface RunPublishNowProps {
   runId: string
+  /** The stop it is shown at, where that is known: refused once the run left it. */
+  parkedAt?: number
   /** Where the reason a press was refused lines up under the button. */
   align?: 'start' | 'end'
 }
@@ -16,9 +18,9 @@ export interface RunPublishNowProps {
  * request, the run left at its stop. The press shows at once; a refusal says
  * why under it. Native peer: `native/compound/process/RunPublishNow`.
  */
-export default function RunPublishNow({ runId, align = 'start' }: RunPublishNowProps) {
+export default function RunPublishNow({ runId, parkedAt, align = 'start' }: RunPublishNowProps) {
   const now = useProcessPublishNow(runId)
-  return <PublishNowAction state={now} onPress={() => void now.publish()} align={align} />
+  return <PublishNowAction state={now} onPress={() => void now.publish(parkedAt)} align={align} />
 }
 
 export interface PublishNowActionProps {

@@ -7,25 +7,31 @@ import {
   FilesProvider,
   PARK_ANSWERS_COPY,
   ProjectsProvider,
+  type CauseAnswered,
   type RunCauseAnswerScope,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
 import ToneBadge from '../../src/web/compound/chips/ToneBadge'
-import { ParkBlock } from '../../src/web/compound/process/ProcessPipeline'
+import ProcessPipeline, { ParkBlock } from '../../src/web/compound/process/ProcessPipeline'
 import RunCauseGroupLine from '../../src/web/compound/process/RunCauseGroupLine'
 import RunNeedsYouCard from '../../src/web/compound/process/RunNeedsYouCard'
 import SupervisorCauseCard from '../../src/web/compound/supervisor/SupervisorCauseCard'
 import type { Scene } from '../showcase/types'
+import { missedLeadRun, missedRoutes, type MissedHow } from '../testing/missedAnswerFixtures'
 import {
   CAUSE_ASK_PRESSED,
+  CAUSE_ASK_PRESSED_ALONE,
+  CAUSE_ASKED_AGAIN,
   CAUSE_LEAD_MANAGER,
   CAUSE_LEAD_RUN,
+  CAUSE_MISSED,
   CAUSE_NOW,
   CAUSE_RUN_GROUP,
   causeAskOf,
   causeLeadFinding,
 } from './causeAskFixtures'
 import { Click } from './clickOnce'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -37,11 +43,13 @@ function Drawer({
   runsOpen,
   split,
   press,
+  answered,
 }: {
   found: boolean
   runsOpen?: boolean
   split?: boolean
   press?: string
+  answered?: CauseAnswered
 }) {
   return (
     <Click label={press}>
@@ -51,11 +59,30 @@ function Drawer({
           now={CAUSE_NOW}
           defaultRunsOpen={!!runsOpen}
           defaultSplit={!!split}
+          {...(answered ? { answered } : {})}
           onOpenRun={noop}
           onAnswer={noop}
         />
       </div>
     </Click>
+  )
+}
+
+/** The Asks list after an answer for all three missed two of them. */
+function AskedAgain() {
+  return (
+    <div className="flex w-[420px] max-w-full flex-col gap-2.5 rounded-lg bg-(--surface-base) p-3">
+      {CAUSE_ASKED_AGAIN.map(({ key, cause, answered }) => (
+        <SupervisorCauseCard
+          key={key}
+          cause={cause}
+          now={CAUSE_NOW}
+          {...(answered ? { answered } : {})}
+          onOpenRun={noop}
+          onAnswer={noop}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -100,6 +127,23 @@ function OneRun() {
         </AppSettingsProvider>
       </ApiProvider>
     </AuthProvider>
+  )
+}
+
+/** The page of a run answered for all three, once the last of them did not take it. */
+function MissedOnPage({ how }: { how: MissedHow }) {
+  return (
+    <OnFixtures routes={missedRoutes(how)}>
+      <FilesProvider>
+        <MemoryRouter>
+          <Click label="Try again">
+            <div className="flex h-[420px] max-w-[860px] flex-col bg-(--surface-base)">
+              <ProcessPipeline runId={missedLeadRun(how).id} onOpenRun={noop} />
+            </div>
+          </Click>
+        </MemoryRouter>
+      </FilesProvider>
+    </OnFixtures>
   )
 }
 
@@ -152,6 +196,41 @@ export const CAUSE_ASK_SCENES: Scene[] = [
         description:
           'The lead run’s Needs-you card: the Known fault pill, “Waiting with 2 other runs on the same cause”, and Answer goes to: All 3 runs (picked) or Only this run; the same answers below.',
         render: () => <OneRun />,
+      },
+      {
+        id: 'missed',
+        title: 'One run had moved on',
+        description:
+          'The answer for all 3 runs reached two: the card counts them, names the one that had moved on, and opens it. It stays while the drawer is open.',
+        render: () => <Drawer found answered={CAUSE_MISSED} />,
+      },
+      {
+        id: 'missed-on-page',
+        title: 'One run had moved on: on the page answered',
+        description:
+          'The run answered has gone on. The line names the run that did not take the answer and opens it, and stays until it is closed.',
+        render: () => <MissedOnPage key="moved-on" how="moved-on" />,
+      },
+      {
+        id: 'missed-not-sent',
+        title: 'The answer did not go through for one',
+        description:
+          'The host failed for one of the runs: the line is an error and never says that run had moved on, as it may still be waiting.',
+        render: () => <MissedOnPage key="failed" how="failed" />,
+      },
+      {
+        id: 'asked-again',
+        title: 'Asked again for the runs it did not reach',
+        description:
+          'The answer reached one run and not the other two: a card of its own asks for those two alone, and counts them. A single run left is asked as its own ask.',
+        render: () => <AskedAgain />,
+      },
+      {
+        id: 'answered-alone',
+        title: 'One run answered alone',
+        description:
+          'The first of the three asks answered for its run only: it shows at once, with Undo while it can be taken back, then leaves the list.',
+        render: () => <Drawer found split press={CAUSE_ASK_PRESSED_ALONE} />,
       },
     ],
   },

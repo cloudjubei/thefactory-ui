@@ -73,10 +73,15 @@ export async function withdrawProcessRunWhenReady(runId: string): Promise<Proces
   return data as ProcessDeliveryData
 }
 
-/** Publish a stopped run's work as it stands, leaving it at its stop; the answer is its delivery. */
-export async function publishProcessRunNow(runId: string): Promise<ProcessDeliveryData> {
+/** Publish a stopped run's work as it stands, leaving it at its stop (`parkedAt`, where it is known); the answer is its delivery. */
+export async function publishProcessRunNow(
+  runId: string,
+  parkedAt?: number,
+): Promise<ProcessDeliveryData> {
   const { data } = await client.post({
     url: `/api/v1${processDeliveryPath({ kind: 'run', runId })}/publish-now`,
+    body: parkedAt === undefined ? {} : { parkedAt },
+    headers: JSON_HEADERS,
     throwOnError: true,
   })
   return data as ProcessDeliveryData

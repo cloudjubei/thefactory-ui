@@ -1,4 +1,5 @@
 import type { ProcessGroupRun, ProcessManagerLimits, ProcessRun } from 'thefactory-tools/types'
+import { PROCESS_MANAGER_LIMITS_RAISE_ENDED } from 'thefactory-tools/constants'
 import { PROCESS_MANAGER_LIMITS_COPY } from 'thefactory-ui/headless'
 
 export type ManagerChipCase =
@@ -7,11 +8,14 @@ export type ManagerChipCase =
   | 'raise-form'
   | 'raise-applied'
   | 'run-ended'
+  | 'run-ended-refused'
+  | 'variant-run'
   | 'group-run-header'
   | 'group-run-callout'
   | 'group-run-raise-form'
   | 'group-run-phone'
   | 'group-run-ended'
+  | 'group-run-ended-refused'
 
 /** The cases drawn on a group run's own header instead of a run's. */
 export const MANAGER_CHIP_GROUP_CASES: readonly ManagerChipCase[] = [
@@ -20,10 +24,22 @@ export const MANAGER_CHIP_GROUP_CASES: readonly ManagerChipCase[] = [
   'group-run-raise-form',
   'group-run-phone',
   'group-run-ended',
+  'group-run-ended-refused',
 ]
 
 /** The cases whose run or group run has ended: the callout open, read-only. */
-export const MANAGER_CHIP_ENDED_CASES: readonly ManagerChipCase[] = ['run-ended', 'group-run-ended']
+export const MANAGER_CHIP_ENDED_CASES: readonly ManagerChipCase[] = [
+  'run-ended',
+  'run-ended-refused',
+  'group-run-ended',
+  'group-run-ended-refused',
+]
+
+/** Why the last raise was refused in each case that shows it, in the host's words. */
+export const MANAGER_CHIP_REFUSED: Partial<Record<ManagerChipCase, string>> = {
+  'run-ended-refused': PROCESS_MANAGER_LIMITS_RAISE_ENDED,
+  'group-run-ended-refused': PROCESS_MANAGER_LIMITS_RAISE_ENDED,
+}
 
 /** The moment every state is drawn at. */
 export const MANAGER_CHIP_NOW = 10 * 60 * 60_000
@@ -52,7 +68,17 @@ export const MANAGER_CHIP_CASES: readonly { id: ManagerChipCase; label: string; 
   {
     id: 'run-ended',
     label: 'Run ended',
-    note: 'An ended top-level run’s chip still opens its limits, read-only: no Raise limits, which the host refuses once that run has ended. A nested or variant run’s page still offers them: the host judges its top-level run.',
+    note: 'An ended top-level run’s chip still opens its limits, read-only: no Raise limits, which the host refuses once that run has ended. A variant run’s page of an ended top-level run is read-only too.',
+  },
+  {
+    id: 'run-ended-refused',
+    label: 'Run ended, raise refused',
+    note: 'The run ended just as a raise was sent: the limits are back to what they were and the callout keeps why, with no Raise limits. Reviving the run brings Raise limits back and drops the reason.',
+  },
+  {
+    id: 'variant-run',
+    label: 'Variant run',
+    note: 'A variant’s own page, the variant done while its top-level run goes on: the chip shows that run’s manager, its limits and what it used, which is what Raise limits changes. Until that run is read there is no chip.',
   },
   {
     id: 'group-run-header',
@@ -78,6 +104,11 @@ export const MANAGER_CHIP_CASES: readonly { id: ManagerChipCase; label: string; 
     id: 'group-run-ended',
     label: 'Group run ended',
     note: 'An ended group run’s chip opens its limits read-only, as an ended run’s does: no Raise limits. Its header offers Delete in place of Stop, as the real page does (in the ⋯ menu on the web).',
+  },
+  {
+    id: 'group-run-ended-refused',
+    label: 'Group run ended, raise refused',
+    note: 'The group run ended just as a raise was sent: the callout keeps why, with no Raise limits, as an ended run’s does.',
   },
 ]
 
@@ -200,6 +231,21 @@ export const MANAGER_CHIP_RUN_ENDED: ProcessRun = {
   manager: { ...MANAGER_CHIP_RUN.manager, questions: 2, escalation: undefined },
   endedAt: MANAGER_CHIP_NOW - 5 * 60_000,
   updatedAt: MANAGER_CHIP_NOW - 5 * 60_000,
+} as ProcessRun
+
+/** A variant below the run waiting at its sign-off: done, on the limits it was started with. */
+export const MANAGER_CHIP_VARIANT: ProcessRun = {
+  ...MANAGER_CHIP_RUN_ENDED,
+  id: 'run-manager-chip-variant',
+  parentRunId: RUN_ID,
+  title: 'Variant B: video in its own package',
+  input: {
+    manager: {
+      limits: { turns: 20, spendUsd: 10, wallClockMs: 2 * 60 * 60_000, questions: 3 },
+      autonomy: 'act',
+    },
+  },
+  manager: undefined,
 } as ProcessRun
 
 /** The group run once it has ended: every project merged. */

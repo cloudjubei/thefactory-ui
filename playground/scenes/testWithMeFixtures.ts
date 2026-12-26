@@ -137,6 +137,20 @@ const view = (over: Partial<TestSessionView> = {}): TestSessionView => ({
   ...over,
 })
 
+/** A web app served with its project's own fake backend. */
+const ON_FAKE_BACKEND: TestSession = {
+  ...RUNNING,
+  parts: [{ ...RUNNING.parts[1]!, fakeData: 'routes:tests/fake-backend.json#0123456789ab' }],
+  environment: undefined,
+  log: {
+    ...RUNNING.log,
+    lines: RUNNING.log.lines.filter((line) => line.role === 'web'),
+    errors: 0,
+    feature: 0,
+  },
+  proof: [],
+}
+
 /** Every state the "Test with me" block is drawn in. */
 export const TEST_WITH_ME_STATES = {
   idle: { view: view() },
@@ -209,6 +223,12 @@ export const TEST_WITH_ME_STATES = {
   },
   'no-data-environment': {
     view: view({ session: { ...RUNNING, environment: undefined, proof: [] } }),
+  },
+  'fake-backend': { view: view({ session: ON_FAKE_BACKEND }) },
+  'fake-backend-stopped': {
+    view: view({
+      session: { ...ON_FAKE_BACKEND, status: 'stopped', stoppedAt: 1_763_640_300_000 },
+    }),
   },
   'app-idle': { view: view({ appBuild: { fakeData: APP_FIXTURE } }) },
   'app-starting': {

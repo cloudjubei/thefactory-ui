@@ -34,7 +34,8 @@ import type {
   GroupSignOffDecision,
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
-import { groupPullRequestsRead } from '../utils/stopKey'
+import { stopMovedOn } from '../api/stopMovedOn'
+import { groupPullRequestsRead, groupSignOffStops } from '../utils/stopKey'
 import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_BASE_STANDING_COPY } from '../utils/signOffBaseStandingConstants'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore } from './signOffOutputsStore'
@@ -237,13 +238,14 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         this._groupRunId,
         wireAction,
         this._client(),
+        groupSignOffStops(data),
         ...(permalink ? ([permalink] as const) : ([] as const)),
       )
       this._version += 1
       this._take(next)
       return Boolean(next.reviewHandoff?.review)
     } catch (err) {
-      if (action === 'confirm-manual' && errorStatus(err) === 400) {
+      if (stopMovedOn(err) || (action === 'confirm-manual' && errorStatus(err) === 400)) {
         this._set({ actionError: extractErrorMessage(err, GROUP_REVIEW_HANDOFF_TEXT.failed) })
         await this.refresh()
         return Boolean(this._state.data?.reviewHandoff?.review)
@@ -307,7 +309,11 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         canDecide: false,
         complete: { ...before.complete, completing: true },
       },
-      () => completeGroupSignOff(this._groupRunId, { decidedVia: this._client() }),
+      () =>
+        completeGroupSignOff(this._groupRunId, {
+          decidedVia: this._client(),
+          stops: groupSignOffStops(before),
+        }),
       GROUP_SIGN_OFF_COMPLETE_TEXT.failed,
     )
   }
@@ -394,6 +400,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
    */
   bringInPushed = async (legId?: string): Promise<boolean> => {
     if (this._state.acting) return false
+    const parkedAt = this._state.data?.repos.find((repo) => repo.legId === legId)?.parkedAt
     this._set({ bringingInLeg: legId })
     try {
       return await this._act(
@@ -401,6 +408,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         () =>
           bringInGroupSignOffPushed(this._groupRunId, {
             ...(legId ? { legId } : {}),
+            ...(parkedAt === undefined ? {} : { parkedAt }),
             decidedVia: this._client(),
           }),
         GROUP_SIGN_OFF_TEXT.bringInFailed,

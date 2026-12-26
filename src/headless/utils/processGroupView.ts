@@ -13,9 +13,9 @@ import type {
   ProcessGroupLeg,
   ProcessGroupLegCounts,
   ProcessGroupLegLandingCheck,
+  ProcessGroupPark,
   ProcessGroupRebuildPlan,
   ProcessGroupResumeChoice,
-  ProcessGroupResumeInput,
   ProcessGroupRun,
   ProcessIntegrationMode,
 } from 'thefactory-tools/types'
@@ -66,6 +66,7 @@ import type {
   ProcessGroupLiveState,
   ProcessGroupParkView,
   ProcessGroupResumeView,
+  ProcessGroupStopAnswerInput,
 } from './processGroupViewTypes'
 import { PROCESS_LIVE_TONE, PROCESS_RUN_STATUS_VIEW, type ProcessStatusTone } from './processView'
 import { PROCESS_RUN_WORDS } from './processViewConstants'
@@ -336,14 +337,21 @@ export function processGroupParkView(group: ProcessGroupRun): ProcessGroupParkVi
   }
 }
 
-/** The answer to send for a park choice, with the mode picked for a retried merge. */
+/**
+ * The answer to send for a park choice: the stop it is for, the mode picked for
+ * a retried merge, and, for a provider refresh, the exact one the park shows. Pure.
+ */
 export function processGroupResumeInput(
   choice: ProcessGroupResumeChoice,
+  park: Pick<ProcessGroupPark, 'parkedAt' | 'contract'>,
   opts: { modes?: Record<string, ProcessIntegrationMode>; note?: string } = {},
-): ProcessGroupResumeInput {
+): ProcessGroupStopAnswerInput {
   const note = opts.note?.trim()
+  const refresh = choice === 'refresh-contract' ? park.contract?.refresh?.key : undefined
   return {
     choice,
+    parkedAt: park.parkedAt,
+    ...(refresh ? { contractRefreshKey: refresh } : {}),
     ...(note ? { note } : {}),
     ...(choice === 'retry-integration' && opts.modes && Object.keys(opts.modes).length > 0
       ? { integration: opts.modes }

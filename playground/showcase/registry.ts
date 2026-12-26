@@ -129,6 +129,7 @@ import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
 import { GROUP_PACKAGE_PUBLISH_SCENES } from '../scenes/groupPackagePublish'
 import { GROUP_LEG_SETTINGS_SCENES } from '../scenes/groupLegSettings'
 import { GROUP_STOP_HELD_SCENES } from '../scenes/groupStopHeld'
+import { GROUP_STOP_NOTE_SCENES } from '../scenes/groupStopNote'
 import { TICKET_FEEDBACK_SCENES } from '../scenes/ticketFeedback'
 import { TICKET_UPDATE_SCENES } from '../scenes/ticketUpdate'
 import { NAMED_LANDING_SCENES } from '../scenes/namedLanding'
@@ -170,6 +171,8 @@ import { CAUSE_ASK_SCENES } from '../scenes/causeAsk'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
 import { NEEDS_YOU_REFERENCE_SCENES } from '../scenes/needsYouReferences'
 import { RUN_ACCESS_SCENES } from '../scenes/runAccess'
+import { RUN_ANSWERS_SCENES } from '../scenes/runAnswers'
+import { RUN_DIAGNOSTICS_SCENES } from '../scenes/runDiagnostics'
 import { RUN_THROUGH_SCENES } from '../scenes/runThrough'
 import { TRY_IT_SCENES } from '../scenes/tryIt'
 import { RUN_THROUGH_ISSUE_REVIEW_SCENES } from '../scenes/runThroughIssueReview'
@@ -371,6 +374,8 @@ export const SCENES: readonly Scene[] = [
   ...SIGNOFF_READING_SCENES,
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,
+  ...RUN_ANSWERS_SCENES,
+  ...RUN_DIAGNOSTICS_SCENES,
   ...RUN_THROUGH_SCENES,
   ...TRY_IT_SCENES,
   ...RUN_THROUGH_ISSUE_REVIEW_SCENES,
@@ -403,6 +408,7 @@ export const SCENES: readonly Scene[] = [
   ...GROUP_PACKAGE_PUBLISH_SCENES,
   ...GROUP_LEG_SETTINGS_SCENES,
   ...GROUP_STOP_HELD_SCENES,
+  ...GROUP_STOP_NOTE_SCENES,
   ...TICKET_UPDATE_SCENES,
   ...TICKET_FEEDBACK_SCENES,
   ...NAMED_LANDING_SCENES,

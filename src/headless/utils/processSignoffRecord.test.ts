@@ -33,6 +33,22 @@ const approved = entry('e4', {
   override: { choice: 'approve', at: 300, integration: 'squash' },
 })
 
+it('says a decision it has no words for as it was given', () => {
+  const odd = (id: string) =>
+    entry(id, {
+      override: { choice: 'split-in-two', at: 100 } as unknown as ProcessLedgerEntry['override'],
+    })
+  const record = processSignoffRecord(
+    {
+      ...ids,
+      stopAnswers: [{ entryId: 'e1', choice: 'ask-later', note: 'Then.', at: 50 }],
+    } as unknown as Parameters<typeof processSignoffRecord>[0],
+    { entries: [odd('e1')] } as unknown as Parameters<typeof processSignoffRecord>[1],
+  )
+  expect(record?.latest).toMatchObject({ label: 'split-in-two', tone: 'empty' })
+  expect(record?.earlier[0]).toMatchObject({ label: 'ask-later', tone: 'empty' })
+})
+
 describe('processSignoffRecord of a run that changed nothing in the repo', () => {
   const DONE = 'Done — nothing changed in the repo.'
   const merged = entry('e1', {

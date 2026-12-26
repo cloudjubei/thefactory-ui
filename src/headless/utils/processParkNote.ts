@@ -41,7 +41,7 @@ export function parkRecoveryDraft(offer: Pick<ProcessParkChoice, 'recovery'>): s
  */
 export function parkDetailForNote(
   detail: string,
-  offer: Pick<ProcessParkChoice, 'detailWithNote'>,
+  offer: { detailWithNote?: string },
   note: string | undefined,
 ): string {
   return note?.trim() && offer.detailWithNote ? offer.detailWithNote : detail

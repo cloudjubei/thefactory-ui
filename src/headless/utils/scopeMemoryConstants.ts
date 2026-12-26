@@ -7,9 +7,6 @@ export const SCOPE_MEMORY_NEAR_CAP = SCOPE_MEMORY_MAX_ENTRIES - 4
 /** How many times a save refused as stale is made again on the newer read before it gives up. */
 export const SCOPE_MEMORY_SAVE_TRIES = 3
 
-/** The key a new entry is shown under until the save answers with its own. */
-export const SCOPE_MEMORY_NEW_KEY_PREFIX = 'new:'
-
 /** A stop ref: `run/<runId>/stop/<parkedAt>`. */
 export const SCOPE_MEMORY_STOP_REF = /^run\/([^/]+)\/stop\/[^/]+$/
 

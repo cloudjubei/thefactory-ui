@@ -1,4 +1,4 @@
-import type { ProcessParkChoice } from 'thefactory-tools/types'
+import type { ProcessParkChoice, ProcessRun } from 'thefactory-tools/types'
 
 import {
   processSignOffBaseBesideAnswers,
@@ -46,6 +46,8 @@ export function RunSignoffBaseCard({
 }
 
 export interface RunSignoffBaseProps {
+  /** The run at its sign-off. */
+  run: Pick<ProcessRun, 'id' | 'park'>
   /** The run's delivery, read where its sign-off is shown. */
   delivery: UseProcessDelivery
   /** The sign-off's choices: one that brings the base in takes over the rows' own. */
@@ -55,13 +57,15 @@ export interface RunSignoffBaseProps {
 }
 
 /** Where a run's branch under review stands against its base at its sign-off, with "Bring in <base>" while it conflicts and no answer brings it in, and "Bring them in" for commits pushed since publish. */
-export default function RunSignoffBase({ delivery, choices, holds }: RunSignoffBaseProps) {
+export default function RunSignoffBase({ run, delivery, choices, holds }: RunSignoffBaseProps) {
   return (
     <RunSignoffBaseCard
       rows={processSignOffBaseBesideAnswers(delivery.signOffBase, choices, holds)}
       error={delivery.actionError}
       onBringIn={(id) => void delivery.resolveBase(id)}
-      onBringInPushed={(id) => void delivery.bringInPushed(id)}
+      onBringInPushed={(id) =>
+        void delivery.bringInPushed(id, id === run.id ? run.park?.parkedAt : undefined)
+      }
     />
   )
 }

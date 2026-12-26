@@ -1,6 +1,12 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ScopeMemory, ScopeMemoryEntry, WorkQueueScope } from 'thefactory-tools/types'
+import type {
+  ScopeMemory,
+  ScopeMemoryEdit,
+  ScopeMemoryEntry,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
+import { scopeMemoryReplace } from 'thefactory-tools/utils'
 
 import type { ScopeMemorySaveAnswer } from '../utils/scopeMemoryTypes'
 
@@ -58,6 +64,51 @@ async function mounted(memory: ScopeMemory = MEMORY, scope: WorkQueueScope | und
   return hook
 }
 
+/** The host behind the saves, each answered when told to: the real save on the memory it holds. */
+function host(held: ScopeMemory = MEMORY) {
+  let memory = held
+  const waiting: (() => void)[] = []
+  api.save.mockImplementation(
+    (_scope: WorkQueueScope, edit: ScopeMemoryEdit) =>
+      new Promise<ScopeMemorySaveAnswer>((answer, refuse) => {
+        waiting.push(() => {
+          const saved = scopeMemoryReplace(memory, edit, NOW, 'person')
+          if (saved.kind === 'invalid') return refuse(refused(400))
+          memory = saved.memory
+          answer(saved)
+        })
+      }),
+  )
+  return {
+    memory: () => memory,
+    meanwhile: (entries: ScopeMemoryEntry[]) => {
+      memory = { version: memory.version + 1, entries }
+    },
+    answer: async () => act(async () => waiting.shift()?.()),
+    waiting: () => waiting.length,
+  }
+}
+
+type Hook = Awaited<ReturnType<typeof mounted>>['result']
+
+const rowsOf = (result: Hook) =>
+  result.current.view?.sections.flatMap((s) => s.rows.map((r) => [r.kind, r.text, r.meta]))
+
+function reword(result: Hook, key: string, text: string) {
+  act(() => result.current.startEdit(key))
+  act(() => result.current.setDraftText(text))
+  act(() => result.current.save())
+}
+
+function add(result: Hook, kind: ScopeMemoryEntry['kind'], text: string) {
+  act(() => result.current.startAdd(kind))
+  act(() => result.current.setDraftText(text))
+  act(() => result.current.save())
+}
+
+const keyOf = (result: Hook, text: string) =>
+  result.current.view?.sections.flatMap((s) => s.rows).find((r) => r.text === text)?.key ?? ''
+
 const keysOf = (view: ReturnType<typeof useScopeMemory>['view']) =>
   view?.sections.map((s) => s.rows.map((r) => r.key))
 
@@ -84,7 +135,7 @@ describe('useScopeMemory', () => {
     expect(result.current.view).toBeUndefined()
   })
 
-  it('shows an added entry at once, sends the whole list without its key, and keeps what the server answers', async () => {
+  it('shows an added entry at once, sends the whole list, and keeps what the server answers', async () => {
     const { result } = await mounted()
     const answer = deferred<ScopeMemorySaveAnswer>()
     api.save.mockReturnValue(answer.promise)
@@ -102,7 +153,7 @@ describe('useScopeMemory', () => {
       entries: [
         { kind: 'decision', text: 'Group runs merge into main.', key: 'd' },
         { kind: 'fault', text: 'Entry f', key: 'f', refs: ['run/r1/stop/5'] },
-        { kind: 'watch', text: 'Check the dark theme too.' },
+        { kind: 'watch', text: 'Check the dark theme too.', key: expect.any(String) },
       ],
     })
     const saved: ScopeMemory = {
@@ -284,6 +335,50 @@ describe('useScopeMemory', () => {
     expect(result.current.view?.draft).toBeUndefined()
   })
 
+  describe('another scope opened while a save is on its way', () => {
+    const OTHER: WorkQueueScope = { kind: 'project', projectId: 'ui' }
+
+    it('saves a change made in the new scope at once, not behind the other’s save', async () => {
+      const saves = host()
+      const { result, rerender } = await mounted()
+      add(result, 'fault', 'Said in tools.')
+      await waitFor(() => expect(saves.waiting()).toBe(1))
+      rerender({ s: OTHER })
+      await waitFor(() => expect(result.current.view).toBeDefined())
+      add(result, 'fault', 'Said in ui.')
+      await waitFor(() => expect(saves.waiting()).toBe(2))
+      expect(api.save.mock.calls.map(([scope]) => scope)).toEqual([SCOPE, OTHER])
+    })
+
+    it('still saves what was queued behind the save it left', async () => {
+      const saves = host()
+      const { result, rerender } = await mounted()
+      add(result, 'fault', 'First.')
+      await waitFor(() => expect(saves.waiting()).toBe(1))
+      add(result, 'watch', 'Second.')
+      rerender({ s: OTHER })
+      await waitFor(() => expect(result.current.view).toBeDefined())
+      await saves.answer()
+      await waitFor(() => expect(saves.waiting()).toBe(1))
+      await saves.answer()
+      expect(saves.memory().entries.map((e) => e.text)).toEqual(
+        expect.arrayContaining(['First.', 'Second.']),
+      )
+      expect(rowsOf(result)?.map(([, text]) => text)).not.toContain('Second.')
+    })
+
+    it('shows its changes, still on their way, when it is opened again', async () => {
+      const saves = host()
+      const { result, rerender } = await mounted()
+      add(result, 'fault', 'Said in tools.')
+      await waitFor(() => expect(saves.waiting()).toBe(1))
+      rerender({ s: OTHER })
+      await waitFor(() => expect(result.current.view).toBeDefined())
+      rerender({ s: SCOPE })
+      expect(rowsOf(result)?.map(([, text]) => text)).toContain('Said in tools.')
+    })
+  })
+
   it('starts over for another scope', async () => {
     const hook = await mounted()
     act(() => hook.result.current.toggleSection('decision'))
@@ -292,5 +387,212 @@ describe('useScopeMemory', () => {
     await waitFor(() => expect(hook.result.current.view?.empty).toBe(true))
     expect(hook.result.current.view?.sections[0]?.open).toBe(true)
     expect(api.read).toHaveBeenLastCalledWith({ kind: 'overseer' })
+  })
+
+  describe('shows at once what the save will keep, with nothing to flip back', () => {
+    const STORED: ScopeMemory = {
+      version: 7,
+      entries: [
+        entry({ key: 'd', kind: 'decision', text: 'Legs merge in order.', at: NOW - 200_000_000 }),
+        entry({ key: 'mine', kind: 'decision', by: 'person', at: NOW - 400_000_000 }),
+        entry({ key: 'f', by: 'supervisor', refs: ['run/r1/stop/5'], seen: 7 }),
+      ],
+    }
+
+    it('a reworded entry reads just now before and after its save', async () => {
+      const { result } = await mounted(STORED)
+      const server = host(STORED)
+      reword(result, 'd', 'Legs merge in any order.')
+      const shown = rowsOf(result)
+      expect(shown?.[0]).toEqual(['decision', 'Legs merge in any order.', 'You · just now'])
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+    })
+
+    it('an entry moved to another kind with the same words', async () => {
+      const { result } = await mounted(STORED)
+      const server = host(STORED)
+      act(() => result.current.startEdit('f'))
+      act(() => result.current.setDraftKind('watch'))
+      act(() => result.current.save())
+      const shown = rowsOf(result)
+      expect(shown?.[2]).toEqual(['watch', 'Entry f', 'You · Seen 7× · just now'])
+      expect(api.save.mock.calls[0]?.[1].entries[2]).toEqual({
+        kind: 'watch',
+        text: 'Entry f',
+        key: 'f',
+        refs: ['run/r1/stop/5'],
+      })
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+    })
+
+    it.each(['d', 'mine'])(
+      'an entry reworded and put back in one save (%s) keeps its author and time',
+      async (key) => {
+        const { result } = await mounted(STORED)
+        const server = host(STORED)
+        const words = STORED.entries.find((e) => e.key === key)!.text
+        reword(result, key, 'Other words.')
+        reword(result, key, words)
+        server.meanwhile([...STORED.entries, entry({ key: 'arrived', kind: 'watch' })])
+        await server.answer()
+        const settled = rowsOf(result)
+        expect(settled?.find((r) => r[1] === words)?.[2]).toBe(
+          key === 'd' ? 'Manager · 2 days ago' : 'You · 5 days ago',
+        )
+        await server.answer()
+        expect(rowsOf(result)).toEqual(settled)
+        expect(server.memory().entries.slice(0, 3)).toEqual(STORED.entries)
+      },
+    )
+
+    it('an entry put back after its removal was saved is the person’s, from now, as the save keeps it', async () => {
+      const { result } = await mounted(STORED)
+      const server = host(STORED)
+      act(() => result.current.remove('f'))
+      await server.answer()
+      act(() => result.current.undo())
+      const shown = rowsOf(result)
+      expect(shown?.find((r) => r[1] === 'Entry f')?.[2]).toBe('You · just now')
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+    })
+
+    it('the same for an Undo while the removal is on its way', async () => {
+      const { result } = await mounted(STORED)
+      const server = host(STORED)
+      act(() => result.current.remove('f'))
+      act(() => result.current.undo())
+      const shown = rowsOf(result)
+      expect(shown?.find((r) => r[1] === 'Entry f')?.[2]).toBe('You · just now')
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+    })
+
+    it('an entry removed and put back before either is sent keeps its author, count and time', async () => {
+      const { result } = await mounted(STORED)
+      const server = host(STORED)
+      reword(result, 'd', 'Other words.')
+      act(() => result.current.remove('f'))
+      act(() => result.current.undo())
+      expect(rowsOf(result)?.find((r) => r[1] === 'Entry f')?.[2]).toBe(
+        'Supervisor · Seen 7× · 1 min ago',
+      )
+      await server.answer()
+      expect(rowsOf(result)?.find((r) => r[1] === 'Entry f')?.[2]).toBe(
+        'Supervisor · Seen 7× · 1 min ago',
+      )
+      expect(api.save).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['Docker disk near full.', 'watch', 1],
+      ['DOCKER disk near full', 'watch', 1],
+      ['Docker disk near full', 'fault', 2],
+    ] as const)(
+      'an added entry the save counts on a held one: %s as %s',
+      async (text, kind, rows) => {
+        const first = scopeMemoryReplace(
+          { version: 0, entries: [] },
+          { version: 0, entries: [{ kind: 'watch', text: 'Docker disk near full' }] },
+          NOW - 7_200_000,
+          'manager',
+        )
+        if (first.kind !== 'saved') throw new Error('unsaved')
+        const { result } = await mounted(first.memory)
+        const server = host(first.memory)
+        add(result, kind, text)
+        const shown = rowsOf(result)
+        expect(shown).toHaveLength(rows)
+        if (rows === 1) expect(shown?.[0]?.[2]).toBe('Manager · Seen 2× · 2 hours ago')
+        await server.answer()
+        expect(rowsOf(result)).toEqual(shown)
+      },
+    )
+  })
+
+  describe('changes made while an add is on its way', () => {
+    it('an edit of the new entry is saved after it', async () => {
+      const { result } = await mounted()
+      const server = host()
+      add(result, 'watch', 'One')
+      reword(result, keyOf(result, 'One'), 'One, edited')
+      const shown = rowsOf(result)
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+      expect(server.waiting()).toBe(1)
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+      expect(server.memory().entries.map((e) => e.text)).toEqual([
+        'Group runs merge into main.',
+        'Entry f',
+        'One, edited',
+      ])
+    })
+
+    it('an editor open on the new entry stays on it when the add is saved', async () => {
+      const { result } = await mounted()
+      const server = host()
+      add(result, 'watch', 'One')
+      act(() => result.current.startEdit(keyOf(result, 'One')))
+      act(() => result.current.setDraftText('One, edited'))
+      await server.answer()
+      expect(result.current.view?.sections[2]?.rows.map((r) => r.editing)).toEqual([true])
+      act(() => result.current.save())
+      await server.answer()
+      expect(
+        server
+          .memory()
+          .entries.slice(2)
+          .map((e) => e.text),
+      ).toEqual(['One, edited'])
+    })
+
+    it('a removal of the new entry is saved, and the next edit is not dropped', async () => {
+      const { result } = await mounted()
+      const server = host()
+      add(result, 'watch', 'One')
+      act(() => result.current.remove(keyOf(result, 'One')))
+      reword(result, 'd', 'Merge into main, never dev.')
+      const shown = rowsOf(result)
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+      await server.answer()
+      expect(rowsOf(result)).toEqual(shown)
+      expect(server.memory().entries.map((e) => e.text)).toEqual([
+        'Merge into main, never dev.',
+        'Entry f',
+      ])
+    })
+
+    it('a refused add drops only itself: the next change is still sent', async () => {
+      const { result } = await mounted()
+      const answer = deferred<ScopeMemorySaveAnswer>()
+      api.save.mockReturnValueOnce(answer.promise)
+      add(result, 'watch', 'One')
+      act(() => result.current.remove(keyOf(result, 'One')))
+      const server = host()
+      reword(result, 'd', 'Merge into main, never dev.')
+      await act(async () => answer.reject(refused(400)))
+      await server.answer()
+      expect(server.memory().entries.map((e) => e.text)).toEqual([
+        'Merge into main, never dev.',
+        'Entry f',
+      ])
+    })
+
+    it('sends nothing for an entry added and removed before it was sent', async () => {
+      const { result } = await mounted()
+      const server = host()
+      reword(result, 'd', 'Merge into main, never dev.')
+      add(result, 'watch', 'One')
+      act(() => result.current.remove(keyOf(result, 'One')))
+      await server.answer()
+      expect(api.save).toHaveBeenCalledTimes(1)
+      expect(server.memory().entries).toHaveLength(2)
+    })
   })
 })

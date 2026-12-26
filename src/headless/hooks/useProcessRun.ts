@@ -866,17 +866,21 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       try {
         const { data } = await AGENT_PAUSE_ROUTES[action]({
           path: { runId },
-          body: { decidedVia: client, ...(note ? { note } : {}) },
+          body: {
+            decidedVia: client,
+            ...(note ? { note } : {}),
+            ...(parkedAt === undefined ? {} : { parkedAt }),
+          },
           throwOnError: true,
         })
         setRun(data as ProcessRunWithPause)
         return true
       } catch (err) {
-        setActionError(extractErrorMessage(err, AGENT_PAUSE_COPY.failed[action]))
+        await refuse(err, AGENT_PAUSE_COPY.failed[action])
         return false
       }
     },
-    [runId, client, setRun],
+    [runId, client, parkedAt, setRun, refuse],
   )
 
   const deleteRun = useCallback(

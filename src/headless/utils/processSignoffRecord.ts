@@ -3,6 +3,7 @@ import type {
   ProcessLedgerEntry,
   ProcessRun,
   ProcessStepState,
+  ProcessResumeChoice,
 } from 'thefactory-tools/types'
 import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 import {
@@ -50,7 +51,7 @@ export function processSignoffRecord(
         ? processIntegrationChoices(run.workBranch).find((c) => c.mode === override.integration)
             ?.label
         : undefined
-    const decidedBy = decidedByText(run, override)
+    const decidedBy = processDecidedByText(run, override)
     const requestedProof = (override.requestedProof ?? []).map(
       (kind) => REQUEST_PROOF_CHOICES.find((c) => c.kind === kind)?.label ?? kind,
     )
@@ -58,7 +59,7 @@ export function processSignoffRecord(
       entryId: entry.id,
       attempt: index + 1,
       choice: override.choice,
-      ...PROCESS_SIGNOFF_DECISION_VIEW[override.choice],
+      ...processDecisionView(override.choice),
       at: override.at,
       ...(decidedBy ? { decidedBy } : {}),
       ...(override.note?.trim() ? { note: override.note.trim() } : {}),
@@ -86,14 +87,13 @@ function stopAnswersOf(
   return (run.stopAnswers ?? []).flatMap((answer) => {
     const index = entries.findIndex((entry) => entry.id === answer.entryId)
     if (index < 0) return []
-    const decidedBy = answer.decision ? decidedByText(run, answer.decision) : undefined
+    const decidedBy = answer.decision ? processDecidedByText(run, answer.decision) : undefined
     return [
       {
         entryId: entries[index]!.id,
         attempt: index + 1,
         choice: answer.choice,
-        ...(PROCESS_SIGNOFF_STOP_ANSWER_VIEW[answer.choice] ??
-          PROCESS_SIGNOFF_DECISION_VIEW[answer.choice]),
+        ...(PROCESS_SIGNOFF_STOP_ANSWER_VIEW[answer.choice] ?? processDecisionView(answer.choice)),
         at: answer.at,
         ...(decidedBy ? { decidedBy } : {}),
         note: answer.note.trim(),
@@ -102,8 +102,15 @@ function stopAnswersOf(
   })
 }
 
+/** What a decision is called, in its tone; one there are no words for is called as it was given. Pure. */
+export function processDecisionView(
+  choice: ProcessResumeChoice,
+): Pick<ProcessSignoffDecisionView, 'label' | 'tone'> {
+  return PROCESS_SIGNOFF_DECISION_VIEW[choice] ?? { label: choice, tone: 'empty' }
+}
+
 /** Who took a decision and where, in words; none when the decision does not say. */
-function decidedByText(
+export function processDecidedByText(
   run: Pick<ProcessRun, 'id' | 'scope'>,
   override: Pick<ProcessEntryOverride, 'decidedBy' | 'decidedVia' | 'toolName' | 'chatContextId'>,
 ): string | undefined {

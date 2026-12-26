@@ -8,6 +8,16 @@ export const nativeLayouts = new Map<string, number>()
 /** Every `scrollTo` a scroll view was asked for, in order. */
 export const nativeScrolls: Array<{ y?: number; animated?: boolean }> = []
 
+function textRoleOf(role: string | undefined): string | undefined {
+  if (role === 'header') return 'heading'
+  return role === 'button' ? 'button' : undefined
+}
+
+function rotationOf(style: unknown): string | undefined {
+  const transform = (style as { transform?: Array<{ rotate?: string }> } | undefined)?.transform
+  return transform?.find((one) => one.rotate)?.rotate
+}
+
 function MockView({
   children,
   testID,
@@ -15,6 +25,7 @@ function MockView({
   accessibilityLabel,
   accessibilityRole,
   onLayout,
+  style,
 }: Viewed) {
   useLayoutEffect(() => {
     const y = nativeLayouts.get(nativeID ?? testID ?? '') ?? 0
@@ -23,6 +34,7 @@ function MockView({
   return (
     <div
       data-testid={testID}
+      data-rotate={rotationOf(style)}
       aria-label={accessibilityLabel}
       role={accessibilityRole === 'tablist' ? 'tablist' : undefined}
     >
@@ -62,6 +74,7 @@ type Viewed = {
   onLayout?: (event: Layout) => void
   accessibilityLabel?: string
   accessibilityRole?: string
+  style?: unknown
 }
 
 /** The react-native parts the supervisor drawer — its manager defaults included — its button, the queue chip and the story plan review use, as DOM, for their tests. */
@@ -80,7 +93,7 @@ export const reactNativeMock = {
     onPress?: () => void
     accessibilityRole?: string
   }) => (
-    <span onClick={onPress} role={accessibilityRole === 'header' ? 'heading' : undefined}>
+    <span onClick={onPress} role={textRoleOf(accessibilityRole)}>
       {children}
     </span>
   ),

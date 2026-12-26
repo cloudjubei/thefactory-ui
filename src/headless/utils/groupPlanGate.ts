@@ -4,7 +4,7 @@ import { storyPlanDecisions, storyPlanGateView } from './storyPlanGate'
 import type { PlanDismissal } from './planDismissalTypes'
 import type { StoryPlanDecision } from './storyPlanGateTypes'
 import { GROUP_PLAN_STANDING_LABELS } from './groupPlanGateConstants'
-import { groupPlanLegActions, groupPlanLegAtGate } from './groupPlanHold'
+import { groupPlanAnyAtGate, groupPlanLegActions, groupPlanLegAtGate } from './groupPlanHold'
 import type {
   GroupPlanActing,
   GroupPlanLegRow,
@@ -14,13 +14,16 @@ import type {
 
 const ENDED_WITHOUT = ['failed', 'cancelled', 'missing']
 
+const decidedOrAtGate = (leg: GroupPlanView['legs'][number]): boolean =>
+  leg.status === 'succeeded' || groupPlanLegAtGate(leg)
+
 /**
  * Where a group's plan stands: held while a story's plan is rejected and the
  * group waits on the person, rejected once any story's planning ended
  * without its plan and its group run ended, stopped once its group run ended while the plan was
  * decided, apply-failed where a story's plan could not be applied,
- * approved once every plan is applied, ready once every story waits at its
- * plan gate, revising while a planner works a requested change in, planning
+ * approved once every plan is applied, ready once every story not approved yet
+ * waits at its plan gate, revising while a planner works a requested change in, planning
  * otherwise. Pure.
  */
 export function groupPlanPhase(view: GroupPlanView): GroupPlanPhase {
@@ -31,13 +34,13 @@ export function groupPlanPhase(view: GroupPlanView): GroupPlanPhase {
   if (legs.some((l) => l.park && !groupPlanLegAtGate(l))) return 'apply-failed'
   const stories = legs.length + (view.keptOutLegs?.length ?? 0)
   if (stories > 0 && legs.every((l) => l.status === 'succeeded')) return 'approved'
-  if (legs.length > 0 && legs.every(groupPlanLegAtGate)) return 'ready'
+  if (groupPlanAnyAtGate(view) && legs.every(decidedOrAtGate)) return 'ready'
   return legs.some((l) => (l.plan?.changeRequests.length ?? 0) > 0) ? 'revising' : 'planning'
 }
 
 /**
  * The group gate's answers for every story still at its gate: Approve & start
- * and Request changes, once the whole group waits there or while it is on
+ * and Request changes, once no story is planned any more or while it is on
  * hold with a story still at its gate — held while one goes. Reject is each
  * story's own. Pure.
  */

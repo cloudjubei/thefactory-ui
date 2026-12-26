@@ -71,6 +71,52 @@ describe('showcase registry', () => {
     }
   })
 
+  it('shows every answer of a run folded and opened', () => {
+    const scene = SCENES.find((s) => s.id === 'run-answers')
+    expect(scene?.states.map((s) => s.id)).toEqual(['folded', 'opened'])
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    expect(markup('folded')).toMatch(/Answers[\s\S]*5 answers/)
+    expect(markup('folded')).not.toContain('Good now.')
+    expect(markup('opened')).toMatch(/Approved[\s\S]*Good now\.[\s\S]*Implement/)
+  })
+
+  it('says of an app on its project’s fake backend that its data is fake, stopped too', () => {
+    const scene = SCENES.find((s) => s.id === 'test-with-me')
+    for (const state of ['fake-backend', 'fake-backend-stopped']) {
+      expect(
+        renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>),
+      ).toContain('Data: fake — the project’s own fake backend')
+    }
+  })
+
+  it('shows an answer for several runs that missed one, on its card and on the page answered', () => {
+    const scene = SCENES.find((s) => s.id === 'grouped-ask')
+    expect(scene?.states.map((s) => s.id)).toEqual(
+      expect.arrayContaining([
+        'missed',
+        'missed-on-page',
+        'missed-not-sent',
+        'asked-again',
+        'answered-alone',
+      ]),
+    )
+    const card = scene?.states.find((s) => s.id === 'missed')?.render()
+    expect(renderToStaticMarkup(<>{card}</>)).toMatch(/Answered for 2 of 3 runs[\s\S]*had moved on/)
+    const again = scene?.states.find((s) => s.id === 'asked-again')?.render()
+    expect(renderToStaticMarkup(<>{again}</>)).toMatch(
+      /Answered for 1 of 3 runs[\s\S]*2 runs stopped on one cause[\s\S]*— all 2/,
+    )
+  })
+
+  it('shows a run’s flight recorder folded and opened', () => {
+    const scene = SCENES.find((s) => s.id === 'run-diagnostics')
+    expect(scene?.states.map((s) => s.id)).toEqual(['folded', 'opened'])
+    expect(renderToStaticMarkup(<>{scene?.states[0]?.render()}</>)).toContain(
+      'Debug · flight recorder',
+    )
+  })
+
   it('shows the supervisor drawer’s Memory tab in every state the design decided', () => {
     const scene = SCENES.find((s) => s.id === 'supervisor-memory')
     expect(scene?.states.map((s) => s.id)).toEqual([
@@ -81,6 +127,8 @@ describe('showcase registry', () => {
       'full',
       'changed-meanwhile',
       'editing',
+      'put-back',
+      'already-kept',
       'dark',
       'phone',
     ])
@@ -214,6 +262,33 @@ describe('showcase registry', () => {
     expect(markup('changes-two-legs')).toMatch(/NEW|New/)
     expect(markup('changes-two-legs')).not.toMatch(/>Was</)
     expect(markup('changes-nothing')).toMatch(/The plan changes nothing\./)
+    expect(markup('part-approved')).toMatch(
+      /Plan ready[\s\S]*>Approved<[\s\S]*Approve &amp; start[\s\S]*Request changes/,
+    )
+  })
+
+  it('shows an answer with words of its own closed and opened', () => {
+    const scene = SCENES.find((s) => s.id === 'manager-pick')
+    expect(scene?.states.map((s) => s.id)).toEqual(
+      expect.arrayContaining(['reworded-with-note', 'words-open']),
+    )
+  })
+
+  it('shows a group stop with a note beside each answer, and one the manager gave back', () => {
+    const scene = SCENES.find((s) => s.id === 'group-stop-note')
+    expect(scene?.states.map((s) => s.id)).toEqual([
+      'answers',
+      'note-open',
+      'note-for-later-legs',
+      'note-kept',
+      'too-late',
+    ])
+    const held = SCENES.find((s) => s.id === 'group-stop-held')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{held?.states.find((s) => s.id === state)?.render()}</>)
+    expect(markup('held')).toMatch(/Manager on it/)
+    expect(markup('gave-up')).toMatch(/Needs you/)
+    expect(markup('gave-up')).not.toMatch(/Manager/)
   })
 
   it('shows a stop caused in another project offered, held and delivered', () => {

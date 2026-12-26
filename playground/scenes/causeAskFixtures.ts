@@ -5,6 +5,8 @@ import {
   processParkAnswersView,
   stopFindingOfManager,
   supervisorCauseAsks,
+  type CauseAnswered,
+  type CauseCard,
   type ParkAnswersView,
   type ProcessManagerEscalationView,
   type RunCauseGroupView,
@@ -13,6 +15,12 @@ import {
   type SupervisorAskView,
   type SupervisorCauseAskView,
 } from 'thefactory-ui/headless'
+import {
+  causeCardsShown,
+  NO_CAUSE_ANSWERS,
+  withCauseAnswer,
+  withCauseReplies,
+} from '../../src/headless/utils/causeAnswer'
 
 /** The moment every state is read at. */
 export const CAUSE_NOW = Date.parse('2026-12-22T02:35:00Z')
@@ -202,7 +210,9 @@ export const CAUSE_RUN_GROUP: RunCauseGroupView = {
     seen: 3,
     line: SUPERVISOR_CAUSE_COPY.filedProject,
   },
-  others: stops.slice(1).map((s) => ({ runId: s.runId, parkedAt: s.parkedAt })),
+  others: stops
+    .slice(1)
+    .map(({ runId, parkedAt, title, scope }) => ({ runId, parkedAt, title, scope })),
 }
 
 /** The lead stop's answers as its card lays them out. */
@@ -221,6 +231,11 @@ export const CAUSE_ASK_STATES = [
   'split',
   'answered',
   'one-run',
+  'missed',
+  'missed-on-page',
+  'missed-not-sent',
+  'asked-again',
+  'answered-alone',
 ] as const
 
 /** The answer the answered state presses. */
@@ -228,3 +243,23 @@ export const CAUSE_ASK_PRESSED = SUPERVISOR_CAUSE_COPY.forAll(
   'Rebuild the image, then try again',
   3,
 )
+
+/** The answer the answered-alone state presses on the first run's own ask. */
+export const CAUSE_ASK_PRESSED_ALONE = 'Accept and carry on'
+
+/** An answer for all three that the last run had moved on from, as its card says it. */
+export const CAUSE_MISSED: CauseAnswered = {
+  label: 'Rebuild the image, then try again',
+  taken: 2,
+  missed: [{ runId: RUNS[2]!.id, title: RUNS[2]!.title, scope: SCOPE, why: 'moved-on' }],
+}
+
+/** The cards once an answer for all three reached only the first run: the answer as it went, and the two asked again. */
+export const CAUSE_ASKED_AGAIN: readonly CauseCard[] = (() => {
+  const cause = causeAskOf(true)
+  const { sent, id } = withCauseAnswer(NO_CAUSE_ANSWERS, cause, 'Rebuild the image, then try again')
+  const replies = Object.fromEntries(
+    cause.runs.map((run, at) => [run.ask.key, at === 0 ? ('taken' as const) : ('failed' as const)]),
+  )
+  return causeCardsShown([cause], withCauseReplies(sent, id, replies, true))
+})()

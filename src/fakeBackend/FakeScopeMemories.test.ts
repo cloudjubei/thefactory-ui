@@ -68,6 +68,11 @@ describe('FakeScopeMemories', () => {
     const saved = memories.save(PROJECT, edit, refuse)
     expect(saved.version).toBe(2)
     expect(saved.entries).toHaveLength(10)
+    expect(saved.entries[0]).toEqual({
+      ...FAKE_SCOPE_MEMORY_ENTRIES[0],
+      text: 'Group runs merge into main.',
+      lastAt: NOW,
+    })
     expect(saved.entries[2]).toEqual(FAKE_SCOPE_MEMORY_ENTRIES[2])
     expect(saved.entries[9]).toMatchObject({
       kind: 'watch',
@@ -76,6 +81,23 @@ describe('FakeScopeMemories', () => {
       at: NOW,
     })
     expect(memories.read(PROJECT, refuse)).toEqual(saved)
+  })
+
+  it('counts a moved entry as the person’s, just reported, and the same words twice as one', () => {
+    const memories = new FakeScopeMemories(() => NOW)
+    const edit = keep(1)
+    edit.entries[3] = { ...edit.entries[3]!, kind: 'watch' }
+    const twice = { kind: 'fault', text: 'The cache is cold.' } as (typeof edit.entries)[number]
+    edit.entries.push(twice, { ...twice, text: 'The cache is COLD' })
+    const saved = memories.save(PROJECT, edit, refuse)
+    expect(saved.entries[3]).toEqual({
+      ...FAKE_SCOPE_MEMORY_ENTRIES[3],
+      kind: 'watch',
+      by: 'person',
+      lastAt: NOW,
+    })
+    expect(saved.entries).toHaveLength(10)
+    expect(saved.entries[9]).toMatchObject({ text: 'The cache is cold.', seen: 2 })
   })
 
   it('refuses a save made on an older version with the memory as it is', () => {

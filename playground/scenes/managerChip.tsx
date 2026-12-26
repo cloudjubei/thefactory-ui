@@ -5,7 +5,7 @@ import {
   processGroupRunManagerView,
   processManagerBudgetView,
   processManagerRaisable,
-  processRunManagerRaisable,
+  processManagerRaiseOffer,
   processRunManagerView,
   type ProcessManagerRaise,
 } from 'thefactory-ui/headless'
@@ -14,6 +14,8 @@ import { RunManagerChip } from 'thefactory-ui/web'
 import RunManagerLimits from '../../src/web/compound/process/RunManagerLimits'
 import { ProcessGroupRunHeader } from '../../src/web/compound/process/ProcessGroupPipeline'
 import RunChatButton from '../../src/web/compound/process/RunChatButton'
+import type { OverflowMenuItem } from '../../src/web/compound/OverflowMenu'
+import { IconDelete } from '../../src/web/icons'
 import type { Scene } from '../showcase/types'
 import {
   MANAGER_CHIP_ALSO_FOR,
@@ -26,8 +28,10 @@ import {
   MANAGER_CHIP_GROUP_RAISED,
   MANAGER_CHIP_NOW,
   MANAGER_CHIP_RAISED,
+  MANAGER_CHIP_REFUSED,
   MANAGER_CHIP_RUN,
   MANAGER_CHIP_RUN_ENDED,
+  MANAGER_CHIP_VARIANT,
   managerChipCase,
   type ManagerChipCase,
 } from './managerChipFixtures'
@@ -35,13 +39,26 @@ import { OnFixtures } from './onFixtures'
 
 const noop = () => undefined
 
+/** An ended group run's ⋯ menu, as its page builds it. */
+const ENDED_MENU: OverflowMenuItem[] = [
+  {
+    key: 'delete',
+    label: 'Delete group run…',
+    icon: <IconDelete className="size-4" />,
+    destructive: true,
+    onSelect: noop,
+  },
+]
+
 /**
  * A group run's own Manager chip in the group run's real header, the callout
  * drawn open below it; Apply raises the shown limits in the page.
  */
 function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
   const [raised, setRaised] = useState<Partial<ProcessManagerLimits>>({})
-  const group = which === 'group-run-ended' ? MANAGER_CHIP_GROUP_ENDED : MANAGER_CHIP_GROUP
+  const group = MANAGER_CHIP_ENDED_CASES.includes(which)
+    ? MANAGER_CHIP_GROUP_ENDED
+    : MANAGER_CHIP_GROUP
   const view = processGroupRunManagerView(group)
   const budget = processManagerBudgetView(group, raised)
   const raise: ProcessManagerRaise = {
@@ -50,7 +67,7 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
       return true
     },
     applying: false,
-    error: null,
+    error: MANAGER_CHIP_REFUSED[which] ?? null,
     alsoFor: MANAGER_CHIP_GROUP_ALSO_FOR,
   }
   const width = which === 'group-run-phone' ? 390 : 720
@@ -58,7 +75,8 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
     which === 'group-run-callout' ||
     which === 'group-run-raise-form' ||
     MANAGER_CHIP_ENDED_CASES.includes(which)
-  const manager = { view, budget, ...(processManagerRaisable(group) ? { raise } : {}) }
+  const offer = processManagerRaiseOffer(raise, processManagerRaisable(group))
+  const manager = { view, budget, ...offer }
   const ended = PROCESS_RUN_TERMINAL_STATUSES.includes(group.status)
   return (
     <OnFixtures>
@@ -70,7 +88,7 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
             manager={manager}
             chat={<RunChatButton onOpen={noop} unread={false} />}
             {...(ended ? {} : { onStop: noop })}
-            menu={[]}
+            menu={ended ? ENDED_MENU : []}
           />
         </div>
         {open ? (
@@ -79,7 +97,7 @@ function GroupManagerChipCaseView({ which }: { which: ManagerChipCase }) {
               key={which}
               view={view}
               budget={budget}
-              {...(manager.raise ? { raise: manager.raise } : {})}
+              {...offer}
               initialRaising={which === 'group-run-raise-form'}
               {...(which === 'group-run-raise-form'
                 ? { initialDraft: MANAGER_CHIP_GROUP_RAISED }
@@ -105,7 +123,7 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
   const [raised, setRaised] = useState<Partial<ProcessManagerLimits>>(
     which === 'raise-applied' ? MANAGER_CHIP_RAISED : {},
   )
-  const run = which === 'run-ended' ? MANAGER_CHIP_RUN_ENDED : MANAGER_CHIP_RUN
+  const run = MANAGER_CHIP_ENDED_CASES.includes(which) ? MANAGER_CHIP_RUN_ENDED : MANAGER_CHIP_RUN
   const view = processRunManagerView(run, MANAGER_CHIP_NOW)
   const budget = processManagerBudgetView(run, raised)
   const raise: ProcessManagerRaise = {
@@ -114,18 +132,17 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
       return true
     },
     applying: false,
-    error: null,
+    error: MANAGER_CHIP_REFUSED[which] ?? null,
     alsoFor: MANAGER_CHIP_ALSO_FOR,
   }
+  const offer = processManagerRaiseOffer(raise, processManagerRaisable(run))
   return (
     <div className="flex w-[720px] max-w-full flex-col gap-2 rounded-lg border border-(--border-subtle) bg-(--surface-base) p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto text-[13px] font-semibold text-(--text-primary)">{run.title}</span>
-        <RunManagerChip
-          view={view}
-          budget={budget}
-          {...(processRunManagerRaisable(run) ? { raise } : {})}
-        />
+        <span className="mr-auto text-[13px] font-semibold text-(--text-primary)">
+          {which === 'variant-run' ? MANAGER_CHIP_VARIANT.title : run.title}
+        </span>
+        <RunManagerChip view={view} budget={budget} {...offer} />
       </div>
       {which === 'chip-closed' ? null : (
         <div className="self-end rounded-lg border border-(--border-subtle) bg-(--surface-raised) p-3 shadow-md">
@@ -133,7 +150,7 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
             key={which}
             view={view}
             budget={budget}
-            {...(processRunManagerRaisable(run) ? { raise } : {})}
+            {...offer}
             initialRaising={which === 'raise-form'}
             {...(which === 'raise-form' ? { initialDraft: MANAGER_CHIP_RAISED } : {})}
           />
@@ -146,7 +163,7 @@ function RunManagerChipCaseView({ which }: { which: ManagerChipCase }) {
 /**
  * The run head's Manager chip and its limits callout, on fake data.
  *
- * Web, no login: /?scene=run-manager-chip&state=chip-closed|callout-open|raise-form|raise-applied|run-ended|group-run-header|group-run-callout|group-run-raise-form|group-run-phone|group-run-ended
+ * Web, no login: /?scene=run-manager-chip&state=chip-closed|callout-open|raise-form|raise-applied|run-ended|run-ended-refused|variant-run|group-run-header|group-run-callout|group-run-raise-form|group-run-phone|group-run-ended|group-run-ended-refused
  * Native: ?view=run-manager-chip&chip=…
  */
 export const MANAGER_CHIP_SCENES: Scene[] = [
@@ -156,7 +173,7 @@ export const MANAGER_CHIP_SCENES: Scene[] = [
     component: 'RunManagerChip · RunManagerLimits',
     group: 'Process',
     description:
-      'The run page has no Run | Manager switch. The Manager chip in the run head opens its limits the way the cost chip opens its details: hover or focus shows them, a click pins them (a sheet on a phone). Once a limit is used up the chip’s dot turns the stuck colour and the callout leads with why the manager handed over (“Handed to you: its 5 questions are used up.”), then a bar per limit with the used-up one first, Cost so far and Raise limits. Raise limits turns the limits into steppers (questions by 1, turns by 5, spend by $5, time by 30m, never below the limit or what was used), with a tick box to keep them for new runs in the project, or the group for a group run’s leg. A group run’s header shows its own manager with the same chip and callout; raising there raises the group run’s limits and those of its live projects below them. Once a top-level run or a group run has ended its chip opens its limits read-only, with no Raise limits, which the host refuses; a nested or variant run’s page still offers them, since the host judges its top-level run. Apply to this run shows the new limits at once and sends only the ones that changed; a refusal puts them back with why.',
+      'The run page has no Run | Manager switch. The Manager chip in the run head opens its limits the way the cost chip opens its details: hover or focus shows them, a click pins them (a sheet on a phone). Once a limit is used up the chip’s dot turns the stuck colour and the callout leads with why the manager handed over (“Handed to you: its 5 questions are used up.”), then a bar per limit with the used-up one first, Cost so far and Raise limits. Raise limits turns the limits into steppers (questions by 1, turns by 5, spend by $5, time by 30m, never below the limit or what was used), with a tick box to keep them for new runs in the project, or the group for a group run’s leg. A group run’s header shows its own manager with the same chip and callout; raising there raises the group run’s limits and those of its live projects below them. Once a top-level run or a group run has ended its chip opens its limits read-only, with no Raise limits, which the host refuses; a raise refused because the run ended as it was sent keeps saying why until the run is revived. A variant run’s page shows its top-level run’s manager and limits, the ones a raise changes, and offers a raise as long as that run goes on. Apply to this run shows the new limits at once and sends only the ones that changed; a refusal puts them back with why.',
     states: MANAGER_CHIP_CASES.map((item) => ({
       id: item.id,
       title: item.label,

@@ -74,9 +74,9 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
   const setNoteOpen = useCallback(
     (open: boolean) => {
       setNoteShown(open)
-      setHeld((now) => ({ ...now, putAway: !open }))
+      setHeld((now) => (now.story === story ? { ...now, putAway: !open } : now))
     },
-    [setNoteShown],
+    [setNoteShown, story],
   )
   const [only, setOnly] = useState(true)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
@@ -93,18 +93,19 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
 
   const resume = live.resume
   const openedAt = stop?.parkedAt
+  const writtenAt = note.stop
   const decide = useCallback(
     (choice: Parameters<StoryPlanReview['decide']>[0], sent?: string) => {
       const from = openedAt === undefined ? {} : { parkedAt: openedAt }
       void resume(choice, sent, undefined, undefined, undefined, undefined, undefined, from).then(
         (ok) => {
           if (!ok) return
-          setNoteOpen(false)
-          setNote('')
+          setNoteShown(false)
+          setHeld((now) => (now.story === story && now.stop === writtenAt ? NO_NOTE : now))
         },
       )
     },
-    [resume, openedAt, setNoteOpen, setNote],
+    [resume, openedAt, setNoteShown, story, writtenAt],
   )
 
   const jump = useCallback(

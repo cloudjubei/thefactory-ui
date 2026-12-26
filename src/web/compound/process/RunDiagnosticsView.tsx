@@ -93,7 +93,7 @@ function EventRow({ event }: { event: RunDiagnosticsEvent }) {
         <span
           aria-hidden
           className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ background: `var(--status-${tone}-fg)` }}
+          style={{ background: `var(--status-${tone}-soft-fg)` }}
         />
         <span className="shrink-0 text-[10px] tabular-nums text-(--text-muted)">
           {new Date(event.at).toLocaleTimeString()}

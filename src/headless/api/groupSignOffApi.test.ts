@@ -64,7 +64,7 @@ describe('the group sign-off calls', () => {
   it('completes through the SDK and returns the run, not a sign-off view', async () => {
     const run = { id: 'g 1', status: 'succeeded' }
     client.post.mockResolvedValueOnce({ data: run })
-    const body = { decidedVia: 'mobile' } as const
+    const body = { decidedVia: 'mobile', stops: { be: 7 } } as const
 
     expect(await completeGroupSignOff(run.id, body)).toBe(run)
     expect(client.post).toHaveBeenCalledExactlyOnceWith(
@@ -98,14 +98,16 @@ describe('the group sign-off calls', () => {
   it('sends the explicit manual confirmation with its client, not an approval', async () => {
     const reviewHandoff = { offered: true, delivery: 'manual-confirmed', problems: [] }
     client.post.mockResolvedValueOnce({ data: { reviewHandoff } })
-    expect(await deliverGroupReviewHandoff('g 1', 'confirm-manual', 'mobile')).toMatchObject({
+    expect(
+      await deliverGroupReviewHandoff('g 1', 'confirm-manual', 'mobile', { be: 7 }),
+    ).toMatchObject({
       reviewHandoff,
     })
     expect(client.post).toHaveBeenCalledWith(
       expect.objectContaining({
         url: '/api/v1/process-group-runs/{groupRunId}/sign-off/handoff',
         path: { groupRunId: 'g 1' },
-        body: { action: 'confirm-manual', decidedVia: 'mobile' },
+        body: { action: 'confirm-manual', decidedVia: 'mobile', stops: { be: 7 } },
         throwOnError: true,
       }),
     )
@@ -115,10 +117,10 @@ describe('the group sign-off calls', () => {
     const reviewHandoff = { offered: true, delivery: 'posted', problems: [] }
     client.post.mockResolvedValueOnce({ data: { reviewHandoff } })
     const link = 'https://acme.slack.com/archives/C1/p1700000600000200'
-    await deliverGroupReviewHandoff('g1', 'confirm-manual', 'web', link)
+    await deliverGroupReviewHandoff('g1', 'confirm-manual', 'web', {}, link)
     expect(client.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: { action: 'confirm-manual', decidedVia: 'web', permalink: link },
+        body: { action: 'confirm-manual', decidedVia: 'web', stops: {}, permalink: link },
       }),
     )
   })

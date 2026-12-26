@@ -88,6 +88,12 @@ export const GROUP_READY = group([
   { ...apiLeg, status: 'parked', park: AT_GATE, plan: API_PLAN },
 ])
 
+/** One story's plan approved already, with nothing left to answer; the other still at its gate. */
+export const GROUP_PART_APPROVED = group([
+  { ...appLeg, status: 'succeeded', plan: { ...PLAN_READY.view, questions: [] } },
+  { ...apiLeg, status: 'parked', park: AT_GATE, plan: API_PLAN },
+])
+
 /** Sent back with a note: every planner works it in. */
 export const GROUP_REVISING = group([
   { ...appLeg, status: 'running', plan: PLAN_REVISING.view },

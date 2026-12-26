@@ -3,6 +3,7 @@ import {
   createOverseerGithubRepo,
   createProject,
   createProjectGithubRepo,
+  extractErrorMessage,
   listOverseerAuthProviders,
   getResponseDataMessage,
 } from '../../headless/api'
@@ -920,7 +921,7 @@ function ImportProjectForm({ onBack }: { onBack: () => void }) {
       await refresh()
       setActiveProjectId(project.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to import project')
+      setError(extractErrorMessage(err, 'Failed to import project'))
     } finally {
       setSubmitting(false)
     }
@@ -1019,7 +1020,7 @@ function NewProjectForm({ onBack }: { onBack: () => void }) {
       await refresh()
       setActiveProjectId(project.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create project')
+      setError(extractErrorMessage(err, 'Failed to create project'))
     } finally {
       setSubmitting(false)
     }

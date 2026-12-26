@@ -5,6 +5,7 @@ import type {
   GroupSignOffData,
   GroupSignOffDecisionBody,
 } from '../utils/groupSignOffTypes'
+import type { GroupStops } from '../utils/stopKeyTypes'
 import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
 import {
   addProcessGroupRecordingExtra,
@@ -50,15 +51,17 @@ export async function readGroupSignOff(groupRunId: string): Promise<GroupSignOff
   return signOffData(data)
 }
 
+/** Hand the group's work off for review, on the sign-offs as the person saw them (`stops`). */
 export async function deliverGroupReviewHandoff(
   groupRunId: string,
   action: Exclude<GroupReviewHandoffAction, 'resume-tracking'>,
   decidedVia: ProcessDecisionClient,
+  stops: GroupStops,
   permalink?: string,
 ): Promise<GroupSignOffData> {
   const { data } = await deliverProcessGroupReviewHandoff({
     path: { groupRunId },
-    body: { action, decidedVia, ...(permalink ? { permalink } : {}) },
+    body: { action, decidedVia, stops: { ...stops }, ...(permalink ? { permalink } : {}) },
     throwOnError: true,
   })
   return signOffData(data)
@@ -80,12 +83,16 @@ export async function decideGroupSignOff(
   return signOffData(data)
 }
 
-/** Complete a group run at its sign-off: the conflicts resolved first, every pull request merged, the ticket moved. */
+/** Complete a group run at the sign-offs the person saw (`stops`): the conflicts resolved first, every pull request merged, the ticket moved. */
 export async function completeGroupSignOff(
   groupRunId: string,
-  body: { decidedVia: ProcessDecisionClient },
+  { decidedVia, stops }: { decidedVia: ProcessDecisionClient; stops: GroupStops },
 ): Promise<ProcessGroupRun> {
-  const { data } = await completeProcessGroupRun({ path: { groupRunId }, body, throwOnError: true })
+  const { data } = await completeProcessGroupRun({
+    path: { groupRunId },
+    body: { decidedVia, stops: { ...stops } },
+    throwOnError: true,
+  })
   return data
 }
 
@@ -127,11 +134,12 @@ export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOf
 /**
  * Bring in what someone else pushed: a refused push tried again on top of it,
  * and each repo at its sign-off with commits pushed since publish — only
- * `legId`'s when named — as the person's decision on `decidedVia`.
+ * `legId`'s when named, at the sign-off it was asked at (`parkedAt`) — as the
+ * person's decision on `decidedVia`.
  */
 export async function bringInGroupSignOffPushed(
   groupRunId: string,
-  asked: { legId?: string; decidedVia?: ProcessDecisionClient } = {},
+  asked: { legId?: string; parkedAt?: number; decidedVia?: ProcessDecisionClient } = {},
 ): Promise<GroupSignOffData> {
   const { data } = await bringInProcessGroupPushedCommits({
     path: { groupRunId },

@@ -10,13 +10,21 @@ import {
   storyPlanDecisions,
   storyPlanReviewButtons,
   type StoryPlanReview,
+  useStoryPlanReview,
 } from '../../../../headless'
 import {
   STORY_PLAN_REVIEW_READING,
   storyPlanReviewOf,
+  storyPlanRunAt,
 } from '../../../../headless/utils/storyPlanReview.fixture'
 import StoryPlanStrip from './StoryPlanStrip'
 
+vi.mock('../../../../headless/hooks/useProcessRun', () => ({
+  useProcessRun: () => ({ run: undefined, actionError: null, resume: async () => true }),
+}))
+vi.mock('../../../../headless/hooks/useStoryPlan', () => ({
+  useStoryPlan: () => ({ reading: undefined, answering: {}, error: null }),
+}))
 vi.mock('../../process/ParkNoteComposer', () => ({
   default: ({
     copy,
@@ -161,6 +169,23 @@ describe('StoryPlanStrip — the plan waits', () => {
     expect(decide).toHaveBeenCalledWith('request-changes', 'Keep the rework')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel note' }))
     expect(setNoteOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('never calls a note the person cancelled not sent, after a note on another story', () => {
+    const Page = ({ story, at }: { story: string; at: number }) => (
+      <StoryPlanStrip review={useStoryPlanReview(storyPlanRunAt(story, at))} onOpenRun={vi.fn()} />
+    )
+    const { rerender } = render(<Page story="s1" at={1} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }))
+    fireEvent.click(screen.getByText('Type note'))
+    fireEvent.click(screen.getByText('Cancel note'))
+    rerender(<Page story="s2" at={1} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }))
+    rerender(<Page story="s1" at={2} />)
+    expect(document.body.textContent).not.toContain(STOP_DRAFT_COPY.changed)
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }))
+    rerender(<Page story="s1" at={3} />)
+    expect(document.body.textContent).toContain(STOP_DRAFT_COPY.changed)
   })
 
   it('starts the note from the words already typed, keeping every edit in the review', () => {

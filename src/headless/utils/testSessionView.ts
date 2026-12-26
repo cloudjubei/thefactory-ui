@@ -1,6 +1,7 @@
 import {
   PROJECT_APP_FIXTURE_BASE_STATE,
   PROJECT_APP_FIXTURE_LABEL_PREFIX,
+  UI_FAKE_ROUTES_BASE_STATE,
 } from 'thefactory-tools/constants'
 
 import {
@@ -18,6 +19,7 @@ import type {
   TestSessionHelperRow,
   TestSessionHelperStatus,
   TestSessionLineKind,
+  TestSessionPart,
   TestSessionState,
   TestSessionStatus,
   TestSessionTone,
@@ -67,10 +69,14 @@ function actionOf(shown: Shown, offered: boolean, pending: boolean): TestSession
   }
 }
 
+/** The part a person opens. */
+function entryOf(session: TestSession | undefined): TestSessionPart | undefined {
+  return session?.parts.find((part) => part.url === session.url)
+}
+
 /** The Overseer App a person opens: the part served once one is up, else the build the view names. */
 function appBuildOf({ view }: TestSessionState): TestSessionAppBuild | undefined {
-  const session = view?.session
-  const entry = session?.parts.find((part) => part.url === session.url)
+  const entry = entryOf(view?.session)
   return entry?.fakeData?.startsWith(PROJECT_APP_FIXTURE_LABEL_PREFIX) ? entry : view?.appBuild
 }
 
@@ -83,6 +89,16 @@ function appDataOf({ fakeData, fakeDataState, problem }: TestSessionAppBuild): s
     : TEST_SESSION_COPY.fakeData
 }
 
+/** What an app served with its project's own fake backend says of its data: only as the served part names it. */
+function ownFakeDataOf(session: TestSession): string | undefined {
+  const entry = entryOf(session)
+  if (!entry?.fakeData) return undefined
+  const { fakeDataState } = entry
+  return fakeDataState && fakeDataState !== UI_FAKE_ROUTES_BASE_STATE
+    ? TEST_SESSION_COPY.ownFakeDataState(fakeDataState)
+    : TEST_SESSION_COPY.ownFakeData
+}
+
 function detailOf(
   shown: Shown,
   session: TestSession | undefined,
@@ -91,6 +107,8 @@ function detailOf(
   if (session?.problem && (shown === 'failed' || shown === 'stopped')) return session.problem
   if (app) return appDataOf(app)
   if (!session) return undefined
+  const fake = ownFakeDataOf(session)
+  if (fake) return fake
   return session.environment
     ? TEST_SESSION_COPY.data(session.environment)
     : TEST_SESSION_COPY.noData
@@ -137,7 +155,8 @@ function countsOf(session: TestSession | undefined): TestSessionCount[] {
  * The "Test with me" block on a run's sign-off, from the session read and what the person asked:
  * a press shows at once as starting or stopping, before the backend answers. `undefined` until
  * the session is read, and for a run with nothing to serve and no session kept. An Overseer
- * App's build says its data is fake, or that it has none, and has no helper. Pure.
+ * App's build says its data is fake, or that it has none, and has no helper; an
+ * app served with its project's own fake backend says its data is fake too. Pure.
  */
 export function testSessionDisplay(state: TestSessionState): TestSessionDisplay | undefined {
   const { view } = state

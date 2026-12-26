@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
 import type { ProcessRun } from 'thefactory-tools/types'
 import {
   PROCESS_CLOSE_UNMERGED_CONFIRM_COPY,
@@ -8,6 +9,7 @@ import {
   FilesProvider,
   PARK_ANSWERS_COPY,
   PARK_NOTE_COPY,
+  PARK_NOTE_TOO_LONG,
   PROOF_CHANGE_NOTE_PLACEHOLDER,
   PROOF_CHANGE_SEND_LABEL,
   processStopRef,
@@ -458,6 +460,21 @@ export function stopChangePresses({
       )
       return { sent, seen }
     }
+
+    it('holds a note for a group’s planners back past what the host takes, and says why', () => {
+      const { onDecide } = group()
+      const send = () => screen.getByRole('button', { name: PARK_NOTE_COPY.submitLabel })
+      fireEvent.click(screen.getAllByRole('button', { name: 'Request changes' })[0]!)
+      type(screen.getByRole('textbox'), 'x'.repeat(PROCESS_NOTE_MAX_CHARS + 1))
+      expect(page()).toContain(PARK_NOTE_TOO_LONG)
+      fireEvent.click(send())
+      expect(onDecide).not.toHaveBeenCalled()
+      const most = 'x'.repeat(PROCESS_NOTE_MAX_CHARS)
+      type(screen.getByRole('textbox'), ` ${most} `)
+      expect(page()).not.toContain(PARK_NOTE_TOO_LONG)
+      fireEvent.click(send())
+      expect(onDecide).toHaveBeenCalledWith('request-changes', most)
+    })
 
     it('sends a group’s decision on the plans the person saw, and shows the plans as they are when it came too late', async () => {
       const { sent, seen } = late()

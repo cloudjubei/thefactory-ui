@@ -6,6 +6,7 @@ import type {
   ScopeMemoryKind,
   WorkQueueScope,
 } from 'thefactory-tools/types'
+import { scopeMemoryKeyOf } from 'thefactory-tools/utils'
 
 import { extractErrorMessage } from '../api/errorMessage'
 import { readScopeMemory, saveScopeMemory } from '../api/scopeMemoryApi'
@@ -15,11 +16,7 @@ import {
   scopeMemoryEditOf,
   scopeMemoryView,
 } from '../utils/scopeMemory'
-import {
-  SCOPE_MEMORY_COPY,
-  SCOPE_MEMORY_NEW_KEY_PREFIX,
-  SCOPE_MEMORY_SAVE_TRIES,
-} from '../utils/scopeMemoryConstants'
+import { SCOPE_MEMORY_COPY, SCOPE_MEMORY_SAVE_TRIES } from '../utils/scopeMemoryConstants'
 import type { ScopeMemoryChange, ScopeMemoryDraft, UseScopeMemory } from '../utils/scopeMemoryTypes'
 
 export type UseScopeMemoryOptions = {
@@ -31,6 +28,8 @@ type Held = {
   key: string | undefined
   memory?: ScopeMemory
   pending: ScopeMemoryChange[]
+  /** How many of the pending changes, from the first, the save on its way carries. */
+  sent: number
   draft?: ScopeMemoryDraft
   folded: ReadonlySet<ScopeMemoryKind>
   fresh: ReadonlySet<string>
@@ -42,38 +41,32 @@ type Held = {
 const fresh = (key: string | undefined): Held => ({
   key,
   pending: [],
+  sent: 0,
   folded: new Set(),
   fresh: new Set(),
 })
 
-function shownOf(held: Held, now: number): ScopeMemory | undefined {
-  return held.memory && held.pending.reduce((m, c) => scopeMemoryChanged(m, c, now), held.memory)
-}
-
-function isNew(key: string): boolean {
-  return key.startsWith(SCOPE_MEMORY_NEW_KEY_PREFIX)
-}
-
-/**
- * Folds a change into the ones not yet saved: an entry added and not yet
- * saved is edited or dropped in its own add, so it is never sent twice.
- */
-function queued(pending: ScopeMemoryChange[], change: ScopeMemoryChange): ScopeMemoryChange[] {
-  if (change.kind !== 'edit' && change.kind !== 'remove') return [...pending, change]
-  const at = pending.findIndex((c) => c.kind === 'add' && c.key === change.key)
-  const added = pending[at]
-  if (!added || added.kind !== 'add') return [...pending, change]
-  if (change.kind === 'remove') return pending.filter((_, i) => i !== at)
-  return pending.map((c, i) => (i === at ? { ...added, entry: change.entry } : c))
+/** The memory as the save on its way will keep it, then as the one after it will. */
+function shownOf({ memory, pending, sent }: Held, now: number): ScopeMemory | undefined {
+  return (
+    memory &&
+    scopeMemoryChanged(
+      scopeMemoryChanged(memory, pending.slice(0, sent), now),
+      pending.slice(sent),
+      now,
+    )
+  )
 }
 
 /**
  * A scope's memory — the decisions, known faults and things to watch its
  * runs keep in mind — as the supervisor's drawer edits it. Every add, edit,
- * removal and Undo shows at once and is saved behind it as the whole list;
+ * removal and Undo shows at once as its save will keep it, and is saved
+ * behind it as the whole list;
  * one refused as made on an older version (a manager or the supervisor added
  * meanwhile) is made again on the memory as it is now and saved, saying so;
- * any other refusal takes it back with the reason.
+ * any other refusal takes it back with the reason. Changes of a scope left
+ * before they were saved are still saved, and show again if it is opened.
  */
 export function useScopeMemory(
   scope: WorkQueueScope | undefined,
@@ -88,22 +81,42 @@ export function useScopeMemory(
     nowRef.current = now
     scopeKeyRef.current = scopeKey
   })
-  const saving = useRef(false)
+  const left = useRef(new Map<string, Held>())
+  const saving = useRef(new Set<string>())
 
-  if (held.current.key !== scopeKey) held.current = fresh(scopeKey)
+  if (held.current.key !== scopeKey) {
+    const { key, memory, pending, sent } = held.current
+    if (key && pending.length > 0) left.current.set(key, { ...fresh(key), memory, pending, sent })
+    const opened = scopeKey ? left.current.get(scopeKey) : undefined
+    if (scopeKey) left.current.delete(scopeKey)
+    held.current = opened ?? fresh(scopeKey)
+  }
 
-  const update = useCallback((key: string | undefined, next: (h: Held) => Held) => {
-    if (held.current.key !== key) return
-    held.current = next(held.current)
-    rendered()
-  }, [])
+  const heldOf = useCallback(
+    (key: string) => (held.current.key === key ? held.current : left.current.get(key)),
+    [],
+  )
+
+  const update = useCallback(
+    (key: string, next: (h: Held) => Held) => {
+      const was = heldOf(key)
+      if (!was) return
+      const is = next(was)
+      if (held.current.key === key) {
+        held.current = is
+        rendered()
+      } else if (is.pending.length > 0) left.current.set(key, is)
+      else left.current.delete(key)
+    },
+    [heldOf],
+  )
 
   useEffect(() => {
     if (!scopeKey) return
     let live = true
     readScopeMemory(JSON.parse(scopeKey) as WorkQueueScope)
       .then((memory) => {
-        if (live) update(scopeKey, (h) => ({ ...h, memory, error: undefined }))
+        if (live) update(scopeKey, (h) => (h.sent > 0 ? h : { ...h, memory, error: undefined }))
       })
       .catch((err: unknown) => {
         if (live)
@@ -119,22 +132,26 @@ export function useScopeMemory(
 
   const flush = useCallback(async () => {
     const key = held.current.key
-    if (saving.current || !key) return
-    saving.current = true
+    if (!key || saving.current.has(key)) return
+    saving.current.add(key)
     let tries = 0
     try {
       for (;;) {
-        const h = held.current
-        if (h.key !== key || !h.memory || h.pending.length === 0) return
+        const h = heldOf(key)
+        if (!h?.memory || h.pending.length === 0) return
         const sent = h.pending
         const base = h.memory
-        const body = scopeMemoryEditOf(
-          sent.reduce((m, c) => scopeMemoryChanged(m, c, nowRef.current()), base),
-        )
+        const body = scopeMemoryEditOf(base, sent)
+        if (!body) {
+          update(key, (was) => ({ ...was, pending: [], sent: 0 }))
+          return
+        }
+        update(key, (was) => ({ ...was, sent: sent.length }))
         const failed = (err: unknown) =>
           update(key, (was) => ({
             ...was,
             pending: was.pending.slice(sent.length),
+            sent: 0,
             error: extractErrorMessage(err, SCOPE_MEMORY_COPY.saveFailed),
           }))
         let answer
@@ -150,6 +167,7 @@ export function useScopeMemory(
             ...was,
             memory,
             pending: was.pending.slice(sent.length),
+            sent: 0,
             error: undefined,
           }))
           tries = 0
@@ -172,16 +190,16 @@ export function useScopeMemory(
         }))
       }
     } finally {
-      saving.current = false
+      saving.current.delete(key)
     }
-  }, [update])
+  }, [heldOf, update])
 
   const change = useCallback(
     (next: (h: Held, shown: ScopeMemory) => Held | undefined) => {
       const key = scopeKeyRef.current
       const h = held.current
       const shown = shownOf(h, nowRef.current())
-      if (h.key !== key || !shown) return
+      if (!key || h.key !== key || !shown) return
       const after = next(h, shown)
       if (!after) return
       update(key, () => after)
@@ -195,7 +213,7 @@ export function useScopeMemory(
       const key = scopeKeyRef.current
       const h = held.current
       const shown = shownOf(h, nowRef.current())
-      if (h.key !== key || !shown) return
+      if (!key || h.key !== key || !shown) return
       const after = next(h, shown)
       if (after) update(key, () => after)
     },
@@ -263,7 +281,6 @@ export function useScopeMemory(
     [edit],
   )
 
-  const counter = useRef(0)
   const save = useCallback(
     () =>
       change((h, shown) => {
@@ -273,22 +290,20 @@ export function useScopeMemory(
         if (!text) return rest
         if (draft.key === undefined) {
           if (shown.entries.length >= SCOPE_MEMORY_MAX_ENTRIES) return rest
-          counter.current += 1
-          const key = `${SCOPE_MEMORY_NEW_KEY_PREFIX}${counter.current}`
+          const entry = { kind: draft.kind, text }
           return {
             ...rest,
-            pending: queued(h.pending, { kind: 'add', key, entry: { kind: draft.kind, text } }),
+            pending: [...h.pending, { kind: 'add', key: scopeMemoryKeyOf(entry), entry }],
           }
         }
         const before = shown.entries.find((e) => e.key === draft.key)
         if (before && before.kind === draft.kind && before.text === text) return rest
         return {
           ...rest,
-          pending: queued(h.pending, {
-            kind: 'edit',
-            key: draft.key,
-            entry: { kind: draft.kind, text },
-          }),
+          pending: [
+            ...h.pending,
+            { kind: 'edit', key: draft.key, entry: { kind: draft.kind, text } },
+          ],
         }
       }),
     [change],
@@ -303,7 +318,7 @@ export function useScopeMemory(
         const { draft: _draft, note: _note, ...rest } = h
         return {
           ...rest,
-          pending: queued(h.pending, { kind: 'remove', key }),
+          pending: [...h.pending, { kind: 'remove', key }],
           removed: { entry, index },
         }
       }),
@@ -315,14 +330,10 @@ export function useScopeMemory(
       change((h) => {
         const { removed, ...rest } = h
         if (!removed) return undefined
-        const restore: ScopeMemoryChange = isNew(removed.entry.key)
-          ? {
-              kind: 'add',
-              key: removed.entry.key,
-              entry: { kind: removed.entry.kind, text: removed.entry.text },
-            }
-          : { kind: 'restore', entry: removed.entry, index: removed.index }
-        return { ...rest, pending: queued(h.pending, restore) }
+        return {
+          ...rest,
+          pending: [...h.pending, { kind: 'restore', entry: removed.entry, index: removed.index }],
+        }
       }),
     [change],
   )

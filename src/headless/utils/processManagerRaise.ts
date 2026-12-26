@@ -24,8 +24,9 @@ function floorOf(budget: ProcessManagerBudgetView, key: ProcessManagerLimitKey):
 
 /**
  * Whether a top-level run's or a group run's manager limits can still be raised
- * from its Manager chip: never once it ended, which the host refuses for the
- * run it judges. Pure.
+ * from its Manager chip: never once it ended, which the host refuses. A nested
+ * or variant run's chip asks this of its top-level run, the one the host
+ * judges. Pure.
  */
 export function processManagerRaisable(run: { status: ProcessRunStatus }): boolean {
   return !PROCESS_RUN_TERMINAL_STATUSES.includes(run.status)
@@ -45,18 +46,6 @@ export function processManagerRaiseOffer(
     ...(raise && raisable ? { raise } : {}),
     ...(raise?.error ? { error: raise.error } : {}),
   }
-}
-
-/**
- * Whether a process run's Manager chip offers Raise limits: a top-level run's
- * until it ends; a nested or variant run's always, since the host judges its
- * top-level run, whose manager keeps the limits, and says why when it refuses.
- * Pure.
- */
-export function processRunManagerRaisable(
-  run: Pick<ProcessRun, 'status' | 'parentRunId'>,
-): boolean {
-  return run.parentRunId !== undefined || processManagerRaisable(run)
 }
 
 /** The Raise limits form as it opens: the limits the manager works to now. Pure. */

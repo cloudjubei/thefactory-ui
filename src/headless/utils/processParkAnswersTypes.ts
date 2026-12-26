@@ -2,10 +2,19 @@ import type { ProcessParkAction, ProcessParkChoice, ProcessTurnLimit } from 'the
 
 import type { ParkNoteReach } from './processAnswerNoteTypes'
 
+/** What a stop's choice needs to be laid out as an answer: a run's stop's, or a group run's. */
+export type ParkAnswerOffer = {
+  choice: string
+  label: string
+  detail: string
+  detailWithNote?: string
+  recovery?: { id: string }
+}
+
 /** One answer a stop offers the person: one of its choices, and what it sends when the manager wrote it. */
-export interface ParkAnswerView {
+export interface ParkAnswerView<O extends ParkAnswerOffer = ProcessParkChoice> {
   key: string
-  choice: ProcessParkAction
+  choice: O['choice']
   label: string
   /** What the stop itself calls it, when the manager named it in its own words. */
   stopLabel?: string
@@ -32,7 +41,7 @@ export interface ParkAnswerView {
   /** An ending answer asks first: what the question says, and its button. */
   confirm?: { text: string; label: string }
   /** The stop's own offer behind it — a retry's offer, a proof change's plan. */
-  offer: ProcessParkChoice
+  offer: O
   /** The one the card puts forward, as its main button. */
   leads?: true
   /** Shown but not sendable for now; never the one that leads. */
@@ -49,9 +58,9 @@ export type ParkAnswerHolds = Partial<Record<ProcessParkAction, string>>
  * manager's pick first and one that `leads`; and the endings (stop, reject,
  * close unmerged) as quiet links. `fromManager` when the manager wrote them.
  */
-export interface ParkAnswersView {
-  answers: ParkAnswerView[]
-  minor: ParkAnswerView[]
+export interface ParkAnswersView<O extends ParkAnswerOffer = ProcessParkChoice> {
+  answers: ParkAnswerView<O>[]
+  minor: ParkAnswerView<O>[]
   fromManager: boolean
   /** The manager's pick in its own words, when no answer carries it: one line above the answers. */
   managerPick?: string

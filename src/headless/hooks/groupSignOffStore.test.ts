@@ -87,6 +87,16 @@ const refused = (status: number, error: string) => ({
 
 const store = () => new GroupSignOffStore('g1', () => 'web')
 
+const LEFT = { clean: true, needsYou: 0, followUps: 0, changes: 0 }
+
+/** Two repos held at their sign-offs and one that is not. */
+const HELD_REPOS = [
+  { legId: 'be', parkedAt: 7, pullRequest: { state: 'opened' }, leftForYou: LEFT },
+  { legId: 'web', parkedAt: 9, pullRequest: { state: 'opened' }, leftForYou: LEFT },
+  { legId: 'docs', pullRequest: { state: 'left-out' }, leftForYou: LEFT },
+] as unknown as GroupSignOffData['repos']
+const HELD_STOPS = { be: 7, web: 9 }
+
 const opened = async (evidenceId = 'a') => {
   api.readGroupSignOff.mockResolvedValueOnce(view(evidenceId))
   const s = store()
@@ -590,7 +600,9 @@ describe('the decision', () => {
 
 describe('bringing in one repo’s pushed commits', () => {
   it('sends the leg and who asked, shows that repo working at once, and only it', async () => {
-    const s = await opened()
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { repos: HELD_REPOS }))
+    const s = store()
+    await s.refresh()
     const answer = deferred<GroupSignOffData>()
     api.bringInGroupSignOffPushed.mockReturnValueOnce(answer.promise)
     const sent = s.bringInPushed('be')
@@ -601,6 +613,7 @@ describe('bringing in one repo’s pushed commits', () => {
     expect(api.bringInGroupSignOffPushed).toHaveBeenCalledTimes(1)
     expect(api.bringInGroupSignOffPushed).toHaveBeenCalledWith('g1', {
       legId: 'be',
+      parkedAt: 7,
       decidedVia: 'web',
     })
     expect(s.getState().bringingInLeg).toBeUndefined()
@@ -610,6 +623,7 @@ describe('bringing in one repo’s pushed commits', () => {
 describe('review handoff delivery', () => {
   const handoffView = (delivery: NonNullable<GroupSignOffData['reviewHandoff']>['delivery']) =>
     view(undefined, {
+      repos: HELD_REPOS,
       reviewHandoff: {
         offered: true,
         text: 'Review the PRs',
@@ -805,6 +819,7 @@ describe('review handoff delivery', () => {
         'g1',
         'confirm-manual',
         'web',
+        HELD_STOPS,
         link,
       )
       pending.resolve(handoffView('posted'))
@@ -816,7 +831,12 @@ describe('review handoff delivery', () => {
     const s = await readyToSend()
     api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('manual-confirmed'))
     await s.deliverHandoff('confirm-manual', '   ')
-    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledWith('g1', 'confirm-manual', 'web')
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledWith(
+      'g1',
+      'confirm-manual',
+      'web',
+      HELD_STOPS,
+    )
   })
 
   it.each(['blocked', 'uncertain'] as const)(
@@ -827,6 +847,19 @@ describe('review handoff delivery', () => {
       expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
     },
   )
+
+  it('says a hand-off asked on sign-offs that are gone was not sent, and shows where they stand', async () => {
+    const s = await readyToSend()
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { error: 'It moved on.', code: 'stop-moved-on' } },
+    })
+    const now = handoffView('ready')
+    api.readGroupSignOff.mockResolvedValueOnce(now)
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(s.getState()).toMatchObject({ data: now, actionError: 'It moved on.' })
+    expect(s.getState().handoffUnconfirmed).toBeUndefined()
+  })
 
   it('says why a link was refused and keeps Send offered, nothing having been sent', async () => {
     const s = await readyToSend()
@@ -1004,7 +1037,12 @@ describe('review handoff delivery', () => {
       expect(projected(reloaded)).toMatchObject({ pending: 'resume-tracking' })
       expect(await reloaded.deliverHandoff('resume-tracking')).toBe(false)
       expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(2)
-      expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith('g1', action, 'web')
+      expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith(
+        'g1',
+        action,
+        'web',
+        HELD_STOPS,
+      )
       pending.resolve({
         ...saved,
         reviewHandoff: {
@@ -1126,7 +1164,12 @@ describe('review handoff delivery', () => {
     expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
     api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('manual-confirmed'))
     await s.deliverHandoff('confirm-manual')
-    expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith('g1', 'confirm-manual', 'web')
+    expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith(
+      'g1',
+      'confirm-manual',
+      'web',
+      HELD_STOPS,
+    )
   })
 
   it('keeps a repeated refusal unconfirmed when the next read is manual-only', async () => {
@@ -1167,6 +1210,7 @@ describe('review handoff delivery', () => {
       'g1',
       'confirm-manual',
       'web',
+      {},
     )
     pending.resolve(
       view(undefined, {
@@ -1261,7 +1305,7 @@ describe('bringing a repo’s base in', () => {
 describe('Complete', () => {
   const offered = { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' }
   const ready = async () => {
-    api.readGroupSignOff.mockResolvedValueOnce(view('a', { complete: offered }))
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { complete: offered, repos: HELD_REPOS }))
     const s = store()
     await s.refresh()
     return s
@@ -1285,7 +1329,10 @@ describe('Complete', () => {
     })
     completing.resolve({ id: 'g1' })
     expect(await sent).toBe(true)
-    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', {
+      decidedVia: 'web',
+      stops: HELD_STOPS,
+    })
     expect(s.getState().data?.complete?.resolving).toEqual(['be'])
     expect(s.getState().acting).toBeUndefined()
   })
@@ -1371,7 +1418,7 @@ describe('Complete on a run awaiting review', () => {
     expect(s.getState().data).not.toHaveProperty('reviewHandoff')
     completing.resolve({ id: 'g1' })
     expect(await sent).toBe(true)
-    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', { decidedVia: 'web', stops: {} })
   })
 
   it('puts the review back, saying why, when it is refused', async () => {

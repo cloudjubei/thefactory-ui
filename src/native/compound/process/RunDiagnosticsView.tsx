@@ -126,7 +126,14 @@ function EventRow({ event }: { event: RunDiagnosticsEvent }) {
         style={{ flexDirection: 'row', alignItems: 'flex-start', gap: nativeSpace[2] }}
       >
         <View
-          style={{ marginTop: 5, width: 6, height: 6, borderRadius: 3, backgroundColor: tone.fg }}
+          testID="level-dot"
+          style={{
+            marginTop: 5,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: tone.softFg,
+          }}
         />
         <Text style={{ fontSize: 10, color: theme.text.muted }}>
           {new Date(event.at).toLocaleTimeString()}

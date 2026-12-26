@@ -114,6 +114,19 @@ const STATES: Array<{ id: TestWithMeState; title: string; description: string; p
     description: 'The serve stack names no data environment, and the block says so.',
   },
   {
+    id: 'fake-backend',
+    title: 'On the project’s fake backend',
+    description:
+      'The app a person opens is served with its project’s own fake backend: the data line says it is fake, where an App’s does.',
+    phone: true,
+  },
+  {
+    id: 'fake-backend-stopped',
+    title: 'On the project’s fake backend: stopped',
+    description: 'Still says the data was fake once it was stopped.',
+    phone: true,
+  },
+  {
     id: 'app-idle',
     title: 'App build: ready to start',
     description:
@@ -214,7 +227,7 @@ export const TEST_WITH_ME_SCENES: Scene[] = [
     component: 'TestWithMePanel',
     group: 'Process',
     description:
-      'On a run’s sign-off, under Try it on your phone, and once on a group run’s sign-off: the app served from the work’s branches while the person tests, a helper chat on the agent picked beside the start that gathers what the change wrote, its log’s errors, warnings and the change’s own lines, and the proof, each with its source and data environment. A run of an App project serves its App instead, and says its data is fake.',
+      'On a run’s sign-off, under Try it on your phone, and once on a group run’s sign-off: the app served from the work’s branches while the person tests, a helper chat on the agent picked beside the start that gathers what the change wrote, its log’s errors, warnings and the change’s own lines, and the proof, each with its source and data environment. A run of an App project serves its App instead, and says its data is fake, as an app served with its project’s own fake backend does.',
     states: sceneStates,
     controls: [
       {

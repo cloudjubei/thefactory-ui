@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { processParkAnswersView } from '../../../headless'
 
+vi.mock('../files/ReferenceTextarea', () => import('../../../testing/plainReferenceField'))
+
 import ParkAnswers from './ParkAnswers'
 
 const CHOICES: ProcessParkChoice[] = [
@@ -92,6 +94,22 @@ describe('ParkAnswers', () => {
       expect.objectContaining({ key: 'retry:0' }),
       'Open the menu first.',
     )
+  })
+
+  it('has an arrow on the answer that opens its words, turned once they are open, and none on one that sends at once', () => {
+    const view = processParkAnswersView(CHOICES, {
+      answers: [{ choice: 'retry', label: 'Print it slower', note: 'One page first.' }],
+    })
+    render(<ParkAnswers view={view} onSend={vi.fn()} />)
+    const arrowOf = (name: string) => button(name).querySelector('svg')
+    expect(screen.getAllByRole('button').filter((b) => b.querySelector('svg'))).toEqual([
+      button('Print it slower'),
+    ])
+    const closed = arrowOf('Print it slower')?.outerHTML
+    fireEvent.click(button('Print it slower'))
+    expect(arrowOf('Print it slower')?.outerHTML).not.toBe(closed)
+    fireEvent.click(button('Print it slower'))
+    expect(arrowOf('Print it slower')?.outerHTML).toBe(closed)
   })
 
   it('has Add a note beside an answer that can carry one, which asks for the note and sends nothing', () => {

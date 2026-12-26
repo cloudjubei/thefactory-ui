@@ -25,18 +25,18 @@ export class ProcessPublishNowStore {
 
   getState = (): ProcessPublishNowState => this._state
 
-  /** Publish the run's work as it stands. Resolves `false` when refused, with why. */
-  publish = (): Promise<boolean> => {
-    this._going ??= this._publishNow().finally(() => {
+  /** Publish the run's work as it stands, at the stop it was shown at (`parkedAt`). Resolves `false` when refused, with why. */
+  publish = (parkedAt?: number): Promise<boolean> => {
+    this._going ??= this._publishNow(parkedAt).finally(() => {
       this._going = undefined
     })
     return this._going
   }
 
-  private async _publishNow(): Promise<boolean> {
+  private async _publishNow(parkedAt: number | undefined): Promise<boolean> {
     this._set({ phase: 'publishing' })
     try {
-      await publishProcessRunNow(this._runId)
+      await publishProcessRunNow(this._runId, parkedAt)
       this._set({ phase: 'sent' })
       return true
     } catch (err) {
