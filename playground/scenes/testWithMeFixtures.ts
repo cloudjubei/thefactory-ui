@@ -225,6 +225,12 @@ export const TEST_WITH_ME_STATES = {
     view: view({ session: { ...RUNNING, environment: undefined, proof: [] } }),
   },
   'fake-backend': { view: view({ session: ON_FAKE_BACKEND }) },
+  'open-elsewhere': { view: view({ session: ON_FAKE_BACKEND }) },
+  'open-pressed': { view: view({ session: ON_FAKE_BACKEND }), opening: true },
+  'open-refused': {
+    view: view({ session: ON_FAKE_BACKEND }),
+    error: 'The app didn’t open: its server didn’t answer.',
+  },
   'fake-backend-stopped': {
     view: view({
       session: { ...ON_FAKE_BACKEND, status: 'stopped', stoppedAt: 1_763_640_300_000 },

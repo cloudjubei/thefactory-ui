@@ -340,6 +340,16 @@ import type {
   HandOverSignInReturnResponse,
   ListWebSearchKeysData,
   ListWebSearchKeysResponse,
+  GetProcessRunTestSessionData,
+  GetProcessRunTestSessionResponse,
+  StartProcessRunTestSessionData,
+  StartProcessRunTestSessionResponse,
+  StopProcessRunTestSessionData,
+  StopProcessRunTestSessionResponse,
+  OpenProcessRunTestSessionBrowserData,
+  OpenProcessRunTestSessionBrowserResponse,
+  OpenProcessRunChatData,
+  OpenProcessRunChatResponse,
   ListRemoteBrowserSessionsData,
   ListRemoteBrowserSessionsResponse,
   OpenRemoteBrowserSessionData,
@@ -465,7 +475,11 @@ import {
 } from './fixtures/groupProcessLaunch'
 import { FAKE_EVIDENCE_NOT_FOUND } from './fixtures/resolvedEvidenceConstants'
 import { fakeReviewEvidenceList } from './fixtures/reviewEvidence'
-import { FAKE_RUN_THROUGH_RUN_ID, fakeRunThroughEvidence } from './fixtures/runThroughRun'
+import {
+  FAKE_RUN_THROUGH_RUN,
+  FAKE_RUN_THROUGH_RUN_ID,
+  fakeRunThroughEvidence,
+} from './fixtures/runThroughRun'
 import { fakeEvidenceTargetOf, fakeResolvedEvidence } from './fixtures/resolvedEvidence'
 import { FAKE_AT } from './fixtures/stamps'
 import { FAKE_STORIES_BY_PROJECT } from './fixtures/stories'
@@ -481,6 +495,12 @@ import { FakeProviderBillingKeys } from './FakeProviderBillingKeys'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FakeCliImages } from './FakeCliImages'
 import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
+import {
+  FakeTestSessions,
+  fakeRunChat,
+  fakeRunChatKey,
+  type FakeTestedRun,
+} from './FakeTestSessions'
 import { FakeSupervisors } from './FakeSupervisors'
 import { FakeWorkQueues } from './FakeWorkQueues'
 import { FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
@@ -1610,6 +1630,44 @@ function remoteBrowserRoutes(browsers: FakeRemoteBrowsers): FakeRoute[] {
   ]
 }
 
+const TESTED_RUNS: readonly FakeTestedRun[] = [FAKE_RUN_THROUGH_RUN, ...FAKE_PROCESS_RUNS].flatMap(
+  ({ id, projectId }) => (projectId ? [{ id, projectId }] : []),
+)
+
+/** A run's test at its sign-off, and the chat its page opens beside. */
+function testSessionRoutes(sessions: FakeTestSessions): FakeRoute[] {
+  const run = ({ params, missing }: FakeRouteRequest): FakeTestedRun =>
+    TESTED_RUNS.find(({ id }) => id === params.runId) ?? missing(`No fake run '${params.runId}'`)
+  return [
+    read<GetProcessRunTestSessionData, GetProcessRunTestSessionResponse>(
+      '/api/v1/process-runs/{runId}/test-session',
+      (request) => sessions.read(run(request)),
+    ),
+    write<StartProcessRunTestSessionData, StartProcessRunTestSessionResponse>(
+      '/api/v1/process-runs/{runId}/test-session/start',
+      (request) => sessions.start(run(request)),
+    ),
+    write<StopProcessRunTestSessionData, StopProcessRunTestSessionResponse>(
+      '/api/v1/process-runs/{runId}/test-session/stop',
+      (request) => sessions.stop(run(request)),
+    ),
+    write<OpenProcessRunTestSessionBrowserData, OpenProcessRunTestSessionBrowserResponse>(
+      '/api/v1/process-runs/{runId}/test-session/browser',
+      (request) => {
+        const opened = sessions.open(run(request))
+        return 'refused' in opened ? request.refuse(409, opened.refused) : opened
+      },
+    ),
+    write<OpenProcessRunChatData, OpenProcessRunChatResponse>(
+      '/api/v1/process-runs/{runId}/chat',
+      (request) => {
+        const context = fakeRunChat(run(request))
+        return { chatContextId: fakeRunChatKey(context), context }
+      },
+    ),
+  ]
+}
+
 const projectScope = ({ params }: FakeRouteRequest): WorkQueueScope => ({
   kind: 'project',
   projectId: params.projectId ?? '',
@@ -1988,6 +2046,7 @@ export function fakeBackendRoutes(
     ...(goalLoopScene ? { scene: goalLoopScene } : {}),
     emit: (event, data) => socket.emit(event, data),
   })
+  const browsers = new FakeRemoteBrowsers(socket, attachments)
   return [
     ...READS,
     ...goalLoopRoutes(goalLoops),
@@ -2002,7 +2061,8 @@ export function fakeBackendRoutes(
       }),
     ),
     ...groupRunRoutes(new FakeGroupRuns()),
-    ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket, attachments)),
+    ...remoteBrowserRoutes(browsers),
+    ...testSessionRoutes(new FakeTestSessions(socket, browsers)),
     ...workQueueRoutes(new FakeWorkQueues()),
     ...supervisorRoutes(new FakeSupervisors()),
     ...scopeMemoryRoutes(new FakeScopeMemories()),

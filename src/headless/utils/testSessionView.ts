@@ -51,6 +51,21 @@ const LINE_TONES: Record<TestSessionLineKind, TestSessionTone> = {
   feature: 'done',
 }
 
+const STEPS: Record<TestSessionStatus, number> = {
+  starting: 0,
+  running: 1,
+  stopping: 2,
+  stopped: 3,
+  failed: 3,
+}
+
+/** The later of a run's session as answered and as pushed meanwhile: of a later start, or further along the same one. Pure. */
+export function laterTestSession(answered: TestSession, pushed: TestSession): TestSession {
+  if (answered.startedAt !== pushed.startedAt)
+    return answered.startedAt > pushed.startedAt ? answered : pushed
+  return STEPS[pushed.status] >= STEPS[answered.status] ? pushed : answered
+}
+
 function shownStatus(state: TestSessionState, session: TestSession | undefined): Shown {
   if (state.pending === 'start') return 'starting'
   if (state.pending === 'stop') return 'stopping'
@@ -178,7 +193,7 @@ export function testSessionDisplay(state: TestSessionState): TestSessionDisplay 
     ...(state.error ? { error: state.error } : {}),
     ...(action ? { action } : {}),
     ...(shown === 'running' && session?.url
-      ? { open: { href: session.url, label: TEST_SESSION_COPY.open } }
+      ? { open: { href: session.url, label: TEST_SESSION_COPY.open, busy: !!state.opening } }
       : {}),
     counts: countsOf(session),
     lines: lines.map((line, index) => ({

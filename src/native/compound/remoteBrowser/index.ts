@@ -19,3 +19,5 @@ export {
   default as RemoteBrowserLocalAddressBar,
   type RemoteBrowserLocalAddressBarProps,
 } from './RemoteBrowserLocalAddressBar'
+export { default as TestAppPageView, type TestAppPageViewProps } from './TestAppPageView'
+export { default as PageTypeRow, type PageTypeRowProps } from './PageTypeRow'

@@ -110,6 +110,8 @@ export type TestSessionPending = 'start' | 'stop'
 export type TestSessionState = {
   view: TestSessionView | undefined
   pending?: TestSessionPending
+  /** The person pressed Open app, and the chat its page goes beside is on its way. */
+  opening?: boolean
   error?: string
 }
 
@@ -173,7 +175,7 @@ export type TestSessionDisplay = {
   detail?: string
   error?: string
   action?: TestSessionAction
-  open?: { href: string; label: string }
+  open?: { href: string; label: string; busy: boolean }
   counts: TestSessionCount[]
   lines: TestSessionLineRow[]
   linesTitle: string

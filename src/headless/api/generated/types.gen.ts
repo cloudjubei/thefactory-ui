@@ -86187,6 +86187,83 @@ export type StopProcessRunTestSessionResponses = {
 export type StopProcessRunTestSessionResponse =
   StopProcessRunTestSessionResponses[keyof StopProcessRunTestSessionResponses]
 
+export type OpenProcessRunTestSessionBrowserData = {
+  body: {
+    viewport?: {
+      width: number
+      height: number
+    }
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/test-session/browser'
+}
+
+export type OpenProcessRunTestSessionBrowserErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type OpenProcessRunTestSessionBrowserError =
+  OpenProcessRunTestSessionBrowserErrors[keyof OpenProcessRunTestSessionBrowserErrors]
+
+export type OpenProcessRunTestSessionBrowserResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    session: RemoteBrowserSession
+    context: ChatContext
+    /**
+     * The project whose browsers hold it; absent for a group’s.
+     */
+    projectId?: string
+  }
+}
+
+export type OpenProcessRunTestSessionBrowserResponse =
+  OpenProcessRunTestSessionBrowserResponses[keyof OpenProcessRunTestSessionBrowserResponses]
+
 export type AddProcessRunTestSessionProofData = {
   body: {
     items: Array<TestSessionProofInput>

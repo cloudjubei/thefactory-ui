@@ -1413,6 +1413,9 @@ import type {
   OpenProcessRunChatData,
   OpenProcessRunChatErrors,
   OpenProcessRunChatResponses,
+  OpenProcessRunTestSessionBrowserData,
+  OpenProcessRunTestSessionBrowserErrors,
+  OpenProcessRunTestSessionBrowserResponses,
   OpenRemoteBrowserFileData,
   OpenRemoteBrowserFileErrors,
   OpenRemoteBrowserFileResponses,
@@ -6576,6 +6579,27 @@ export const stopProcessRunTestSession = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/test-session/stop',
     ...options,
+  })
+
+/**
+ * Open the product a run’s test session serves in the person’s in-app browser beside the run’s chat (a leg’s: its group run’s), for a person on another device: it is served on this machine alone, and the page streams from here. Their page already open beside the chat moves to it instead. The page reaches every part of the session while it runs, and closes with it unless the person took it elsewhere. 409 while the session is not running.
+ */
+export const openProcessRunTestSessionBrowser = <ThrowOnError extends boolean = false>(
+  options: Options<OpenProcessRunTestSessionBrowserData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    OpenProcessRunTestSessionBrowserResponses,
+    OpenProcessRunTestSessionBrowserErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/test-session/browser',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 /**

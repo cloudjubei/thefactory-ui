@@ -7200,11 +7200,32 @@ export type {
   ProcessTryBuildTone,
   ProcessTryBuildView,
 } from './utils/processTryBuildViewTypes'
-export { readTestSession, startTestSession, stopTestSession } from './api/testSessionApi'
+export {
+  openTestAppPage,
+  readTestSession,
+  startTestSession,
+  stopTestSession,
+} from './api/testSessionApi'
+export { TestAppPageStore } from './hooks/testAppPageStore'
+export { TestAppRefusals, testAppRefusals } from './hooks/testAppRefusals'
+export {
+  useTestAppPage,
+  useTestAppShown,
+  type UseTestAppPage,
+  type UseTestAppPageOptions,
+} from './hooks/useTestAppPage'
+export { testAppOpensHere, testAppPageCover } from './utils/testAppPage'
+export type {
+  TestAppPage,
+  TestAppPageCover,
+  TestAppPagePhase,
+  TestAppPageState,
+} from './utils/testAppPageTypes'
 export { TestSessionStore } from './hooks/testSessionStore'
 export { useTestSession, type UseTestSession } from './hooks/useTestSession'
 export { testSessionDisplay } from './utils/testSessionView'
 export {
+  TEST_APP_PAGE_COPY,
   TEST_SESSION_COPY,
   TEST_SESSION_EVENT,
   TEST_SESSION_LINE_LABELS,

@@ -28,12 +28,15 @@ import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
+import type { ChatContext } from '../../../../headless/api'
 
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /** Open a chat: where "Test with me"'s helper works. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   group: ProcessGroupRun
   onOpenLegRun: (runId: string, projectId: string) => void
 }
@@ -58,6 +61,7 @@ export default function GroupSignOffSection({
   onOpenLegRun,
   renderModelChip,
   onOpenChat,
+  onOpenTestApp,
 }: GroupSignOffSectionProps) {
   const signOff = useGroupSignOff(group.id)
   const testRepo = signOff.screen?.repos.find((repo) => repo.runId)
@@ -231,6 +235,7 @@ export default function GroupSignOffSection({
               }
             : {})}
           {...(onOpenChat ? { onOpenChat } : {})}
+          {...(onOpenTestApp ? { onOpenTestApp } : {})}
         />
       ) : null}
     </div>

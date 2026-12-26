@@ -907,7 +907,7 @@ async function inGroup(onAddNotes?: () => void) {
 describe('RemoteBrowserStore: a group or Overseer chat with no project chosen', () => {
   const OWN: RemoteBrowserSession = { ...PERSON, sessionId: 'own', scope: 'group:g1' }
 
-  async function ownScope(sessions: RemoteBrowserSession[] = [OWN]) {
+  async function ownScope(sessions: RemoteBrowserSession[] = [OWN], context: ChatContext = GROUP) {
     const api = fakeApi(sessions)
     api.open.mockImplementation(async (_p, _c, body: { url: string }) => ({
       ...OWN,
@@ -917,7 +917,7 @@ describe('RemoteBrowserStore: a group or Overseer chat with no project chosen', 
     const ws = fakeSocket()
     const store = new RemoteBrowserStore({
       projectId: '',
-      context: GROUP,
+      context,
       api,
       socket: ws.socket,
       client: 'mobile',
@@ -935,6 +935,17 @@ describe('RemoteBrowserStore: a group or Overseer chat with no project chosen', 
     await store.startRecording()
     expect(api.startRecording).toHaveBeenCalledWith('', GROUP, 'own', { client: 'mobile' })
   })
+
+  it.each([
+    { type: 'GROUP_TOPIC', groupId: 'g1', topicId: 'group-run-1' },
+    { type: 'GROUP_STORY', groupId: 'g1', groupStoryId: 's1' },
+  ] as ChatContext[])(
+    'names its chat as it watches a group’s page from a $type',
+    async (context) => {
+      const { ws } = await ownScope([OWN], context)
+      expect(ws.sent).toEqual([expect.objectContaining({ context: JSON.stringify(context) })])
+    },
+  )
 
   it('watches its own page by the scope it is held in, and goes live on its frames', async () => {
     const { ws, store } = await ownScope()
@@ -1228,5 +1239,47 @@ describe('RemoteBrowserStore: what the agent does on its pages', () => {
     expect(store.getState().agentActivity).toEqual(picking)
     ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(reading))
     expect(store.getState().agentActivity).toEqual(picking)
+  })
+})
+
+describe('RemoteBrowserStore.showOpened', () => {
+  const OPENED: RemoteBrowserSession = {
+    ...PERSON,
+    sessionId: 'served',
+    url: 'http://127.0.0.1:4100/',
+    title: 'Served',
+  }
+
+  async function started(sessions: RemoteBrowserSession[] = []) {
+    const api = fakeApi(sessions)
+    const ws = fakeSocket()
+    const store = new RemoteBrowserStore({
+      projectId: 'p1',
+      context: CONTEXT,
+      api,
+      socket: ws.socket,
+    })
+    store.start()
+    await flush()
+    return { ws, store }
+  }
+
+  it('shows and watches a page the backend opened, with no address typed', async () => {
+    const { ws, store } = await started()
+    store.showOpened(OPENED, 'p1')
+    expect(store.getState()).toMatchObject({
+      shownId: 'served',
+      address: OPENED.url,
+      status: 'opening',
+      history: [OPENED.url],
+    })
+    expect(ws.sent.at(-1)).toMatchObject({ type: 'remoteBrowser:watch', sessionId: 'served' })
+  })
+
+  it('keeps the picture of the page already live as it moves, at its new address', async () => {
+    const { ws, store } = await started([PERSON])
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p1', sessionId: 'mine', frame: FRAME })
+    store.showOpened({ ...PERSON, url: OPENED.url }, 'p1')
+    expect(store.getState()).toMatchObject({ status: 'live', frame: FRAME, address: OPENED.url })
   })
 })

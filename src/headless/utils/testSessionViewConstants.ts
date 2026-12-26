@@ -6,6 +6,9 @@ import {
 /** The websocket event a change to a test session goes out on. */
 export const TEST_SESSION_EVENT = 'process:test-session-update'
 
+/** The websocket event a chat shows the app of a run's test on, once its agent opened it. */
+export const TEST_APP_SHOWN_EVENT = 'process:test-session-page-shown'
+
 /** The most log lines the block shows: the latest. */
 export const TEST_SESSION_SHOWN_LINES = 12
 
@@ -46,6 +49,15 @@ export const TEST_SESSION_COPY = {
   chipNote: 'The helper runs on this.',
   startFailed: 'Could not start the test.',
   stopFailed: 'Could not stop the test.',
+  openFailed: 'The app didn’t open.',
+} as const
+
+/** What stands in place of the app's page while it opens, and once its test stopped. */
+export const TEST_APP_PAGE_COPY = {
+  opening: 'Opening the app…',
+  stoppedTitle: 'The test stopped',
+  stoppedBody: 'The app isn’t served any more, so its page closed.',
+  startAgain: 'Start again',
 } as const
 
 /** What a person confirms before a session is stopped. */

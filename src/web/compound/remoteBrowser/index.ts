@@ -21,3 +21,4 @@ export {
   default as RemoteBrowserRecordingNotice,
   type RemoteBrowserRecordingNoticeProps,
 } from './RemoteBrowserRecordingNotice'
+export { default as TestAppPageView, type TestAppPageViewProps } from './TestAppPageView'
