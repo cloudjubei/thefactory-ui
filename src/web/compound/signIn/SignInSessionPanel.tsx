@@ -10,6 +10,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import Spinner from '../../primitives/Spinner'
+import ChoiceRow from '../ChoiceRow'
 import { CopyButton } from '../CopyButton'
 
 export type SignInSessionPanelProps = {
@@ -67,27 +68,79 @@ function Code({ code }: { code: string }) {
   )
 }
 
+/** A question's answers, one press each; the pressed one turns while it is on its way. */
+function Choices({
+  view,
+  choices,
+  onSend,
+}: Pick<FieldsProps, 'view'> & {
+  choices: NonNullable<SignInSessionInputView['choices']>
+  onSend: (answer: string) => void
+}) {
+  const [pressed, setPressed] = useState<string>()
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {choices.map(({ label, answer }) => (
+        <ChoiceRow
+          key={answer}
+          label={label}
+          action={TEXT.send}
+          disabled={!!view.answering}
+          busy={!!view.answering && pressed === answer}
+          onPress={() => {
+            setPressed(answer)
+            onSend(answer)
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
 /**
- * The value a prompt asks for. Once one was sent, whatever is asked next can
- * be typed straight away: sending disables Send and with it drops the focus,
- * so the field takes it back, unless the person moved it elsewhere.
+ * The value a prompt asks for: typed into a field, or one of its choices.
+ * Once one was sent, whatever is asked next can be answered straight away:
+ * sending disables what was pressed and with it drops the focus, so the field
+ * takes it back, unless the person moved it elsewhere. Choices take it as a
+ * group, so a stray Enter picks none.
  */
 function AnswerField({ view, onAnswer }: Pick<FieldsProps, 'view' | 'onAnswer'>) {
   const [typed, setTyped] = useState('')
   const field = useRef<HTMLInputElement>(null)
+  const group = useRef<HTMLDivElement>(null)
   const sent = useRef(false)
   useEffect(() => {
     const at = document.activeElement
-    const free = !at || at === document.body || !!field.current?.form?.contains(at)
-    if (sent.current && !view.answering && free) field.current?.focus()
+    const asked = field.current?.form ?? group.current
+    const free = !at || at === document.body || !!asked?.contains(at)
+    if (sent.current && !view.answering && free) (field.current ?? group.current)?.focus()
   }, [view.message, view.input?.label, view.answering])
   if (!view.input) return null
+  const send = (text: string) => {
+    if (!text || view.answering) return
+    sent.current = true
+    onAnswer(text)
+    setTyped('')
+  }
+  if (view.input.choices) {
+    return (
+      <div
+        ref={group}
+        role="group"
+        aria-labelledby={`${view.id}-question`}
+        tabIndex={-1}
+        className="flex min-w-0 flex-col gap-3 outline-none"
+      >
+        <p id={`${view.id}-question`} className="m-0 text-sm break-words text-(--text-primary)">
+          {view.input.label}
+        </p>
+        <Choices view={view} choices={view.input.choices} onSend={send} />
+      </div>
+    )
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!typed || view.answering) return
-    sent.current = true
-    onAnswer(typed)
-    setTyped('')
+    send(typed)
   }
   return (
     <form className="flex min-w-0 items-end gap-2" onSubmit={submit}>
@@ -200,6 +253,7 @@ function Fields({ view, onAnswer, onOpenPage, onAlternative }: FieldsProps) {
   const waiting = !view.input && !view.code
   return (
     <div className="flex w-full min-w-0 flex-col gap-3">
+      {view.problem && !view.answering ? <Alert>{view.problem}</Alert> : null}
       {view.url ? (
         <div className="flex min-w-0 flex-col gap-2">
           <p className="m-0 flex items-center gap-2 text-sm font-semibold text-(--text-primary)">
@@ -238,7 +292,7 @@ function Fields({ view, onAnswer, onOpenPage, onAlternative }: FieldsProps) {
  * and what the session shows. A recording site shows its live page here. Any
  * other sign-in finishes in the device's own browser, where saved passwords
  * and passkeys work: the card says so, opens the page again, shows a code to
- * type there with Copy and a value to give back, and, for a browser that does
+ * type there with Copy, a value to give back or answers to press one of, and, for a browser that does
  * not come back by itself, the provider's other way or a field for the
  * address the browser ended on, with Paste. The same for every sign-in.
  */

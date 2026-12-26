@@ -7694,6 +7694,7 @@ export type {
   ShowChatInListResponse,
   ShowChatInListResponses,
   SignInPrompt,
+  SignInPromptChoice,
   SignInPromptInput,
   SignInSessionFailure,
   SignInSessionOutcome,
