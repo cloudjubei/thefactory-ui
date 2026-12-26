@@ -68296,71 +68296,79 @@ export type PublishProcessRunNowErrors = {
     credentialId?: string
   }
   /**
-   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   * Default Response
    */
-  409: {
-    /**
-     * Why, in a sentence a person reads.
-     */
-    error: string
-    code: 'stop-moved-on'
-    run?: ProcessRun & {
-      agentPause?: {
-        stepId: string
+  409:
+    | {
         /**
-         * The attempt of the step whose agent paused.
+         * Why, in a sentence a person reads.
          */
-        entryId: string
-        runner: 'cli' | 'api'
-        /**
-         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
-         */
-        cause: 'asleep' | 'cli-stopped' | 'host-lost'
-        /**
-         * Why it paused, in a sentence a person reads.
-         */
-        reason: string
-        since: number
-        /**
-         * Whether its session can be carried on.
-         */
-        canResume: boolean
-        /**
-         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
-         */
-        actions: Array<'resume' | 'retry' | 'stop'>
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
       }
-      /**
-       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
-       */
-      handFinishTargets?: Array<ProcessHandFinishTarget>
-      networkWait?: {
-        stepId: string
-        /**
-         * When the network was first found down (epoch ms).
-         */
-        since: number
-        /**
-         * When its agent is tried next (epoch ms).
-         */
-        nextTryAt: number
-        /**
-         * The line a person reads: since when, and the next try.
-         */
-        summary: string
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
       }
-      managerBudget?: {
-        limits: ProcessManagerLimits
-        used: ProcessManagerLimits
-        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
-        compact: boolean
-      }
-      /**
-       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
-       */
-      managerWaits?: Array<ProcessManagerWait>
-    }
-  }
 }
 
 export type PublishProcessRunNowError = PublishProcessRunNowErrors[keyof PublishProcessRunNowErrors]
@@ -69419,71 +69427,79 @@ export type BringInProcessRunPushedCommitsErrors = {
     credentialId?: string
   }
   /**
-   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   * Default Response
    */
-  409: {
-    /**
-     * Why, in a sentence a person reads.
-     */
-    error: string
-    code: 'stop-moved-on'
-    run?: ProcessRun & {
-      agentPause?: {
-        stepId: string
+  409:
+    | {
         /**
-         * The attempt of the step whose agent paused.
+         * Why, in a sentence a person reads.
          */
-        entryId: string
-        runner: 'cli' | 'api'
-        /**
-         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
-         */
-        cause: 'asleep' | 'cli-stopped' | 'host-lost'
-        /**
-         * Why it paused, in a sentence a person reads.
-         */
-        reason: string
-        since: number
-        /**
-         * Whether its session can be carried on.
-         */
-        canResume: boolean
-        /**
-         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
-         */
-        actions: Array<'resume' | 'retry' | 'stop'>
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
       }
-      /**
-       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
-       */
-      handFinishTargets?: Array<ProcessHandFinishTarget>
-      networkWait?: {
-        stepId: string
-        /**
-         * When the network was first found down (epoch ms).
-         */
-        since: number
-        /**
-         * When its agent is tried next (epoch ms).
-         */
-        nextTryAt: number
-        /**
-         * The line a person reads: since when, and the next try.
-         */
-        summary: string
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
       }
-      managerBudget?: {
-        limits: ProcessManagerLimits
-        used: ProcessManagerLimits
-        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
-        compact: boolean
-      }
-      /**
-       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
-       */
-      managerWaits?: Array<ProcessManagerWait>
-    }
-  }
 }
 
 export type BringInProcessRunPushedCommitsError =
