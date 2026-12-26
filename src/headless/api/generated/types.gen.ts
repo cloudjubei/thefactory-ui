@@ -39714,8 +39714,14 @@ export type RecordingFetchRequest = {
 
 export type SignInSessionStatus = 'open' | 'finished' | 'closed' | 'timed-out' | 'failed'
 
+export type SignInPromptChoice = {
+  label: string
+  answer: string
+}
+
 export type SignInPromptInput = {
   label: string
+  choices?: Array<SignInPromptChoice>
   secret?: boolean
   fallback?: boolean
 }
@@ -39726,11 +39732,13 @@ export type SignInSurface =
     }
   | {
       kind: 'prompt'
+      problem?: string
       message?: string
       url?: string
       code?: string
       input?: {
         label: string
+        choices?: Array<SignInPromptChoice>
         secret?: boolean
         fallback?: boolean
       }
@@ -45787,11 +45795,13 @@ export type LaunchProfile = unknown
 export type SignInSessionOutcome = 'finished' | 'closed' | 'timed-out' | 'failed'
 
 export type SignInPrompt = {
+  problem?: string
   message?: string
   url?: string
   code?: string
   input?: {
     label: string
+    choices?: Array<SignInPromptChoice>
     secret?: boolean
     fallback?: boolean
   }

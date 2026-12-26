@@ -1,4 +1,4 @@
-import type { SignInSessionState } from 'thefactory-tools/types'
+import type { SignInPromptChoice, SignInSessionState } from 'thefactory-tools/types'
 import type { HandOverSignInReturnResponse } from '../api/generated'
 import type {
   RemoteBrowserActionResult,
@@ -65,7 +65,10 @@ export interface SignInSessionsSnapshot {
 
 /** A value a prompt asks the person for. */
 export interface SignInSessionInputView {
+  /** What the field is called, or the question the choices answer. */
   label: string
+  /** The answers to pick one of, in place of typing: one press sends it. */
+  choices?: readonly SignInPromptChoice[]
   secret?: boolean
 }
 
@@ -81,6 +84,8 @@ export interface SignInSessionView {
   /** What happens once the person is signed in. */
   hint: string
   surface: 'browser' | 'prompt'
+  /** Why the provider did not take the last answer. */
+  problem?: string
   /** A prompt's line. */
   message?: string
   /** The provider's page, open in the device's own browser; the view opens it again. */
