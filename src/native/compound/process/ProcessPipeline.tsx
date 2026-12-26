@@ -342,6 +342,8 @@ export type ProcessPipelineProps = {
    * person handed it to another agent. The host owns chat navigation.
    */
   onOpenChat?: (context: ChatContext) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app is not shown. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /** Open the group run a project's run is a leg of. */
   onOpenGroupRun?: (groupRunId: string) => void
   /** The app's clipboard, for an output's Copy; without it the text stays selectable. */
@@ -416,6 +418,7 @@ function ProcessPipelineAt({
   onSaveFile,
   onCopy,
   onOpenChat,
+  onOpenTestApp,
   onOpenGroupRun,
   onOpenRunChat,
   chatsSeen,
@@ -903,6 +906,7 @@ function ProcessPipelineAt({
             }
           : {})}
         {...(onOpenChat ? { onOpenChat: ({ context }) => onOpenChat(context) } : {})}
+        {...(onOpenTestApp ? { onOpenTestApp } : {})}
       />
       <RunSignoffCarriedCard
         runId={run.id}

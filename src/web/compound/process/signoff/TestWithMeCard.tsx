@@ -10,6 +10,7 @@ import {
   type TestSessionHelperRow,
   type TestSessionTone,
 } from '../../../../headless'
+import type { ChatContext } from '../../../../headless/api'
 import { IconChat, IconExternalLink, IconPlay, IconStop, IconTestTube } from '../../../icons'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
@@ -22,6 +23,12 @@ export type TestWithMeCardProps = {
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   /** Open the helper's chat. */
   onOpenChat?: (chat: TestSessionHelperRow['chat']) => void
+  /**
+   * Open the app beside the run's chat, given that chat: where it opens for a device that is not
+   * the one it is served on. Without it Open app is a link
+   * everywhere.
+   */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
 }
 
 export type TestWithMePanelProps = {
@@ -29,6 +36,8 @@ export type TestWithMePanelProps = {
   onStart?: () => void
   /** Asked once the person confirmed: the panel itself never stops without asking. */
   onStop?: () => void
+  /** Open the app in Overseer's own browser; without it Open app is a link to where it is served. */
+  onOpen?: () => void
   /** Draw the stop confirmation open, for the showcase. */
   confirmingStop?: boolean
   /** The helper's model chip, drawn beside a start. */
@@ -53,15 +62,21 @@ export default function TestWithMeCard({
   runId,
   renderModelChip,
   onOpenChat,
+  onOpenTestApp,
 }: TestWithMeCardProps) {
-  const { display, start, stop } = useTestSession(runId)
+  const { display, start, stop, opensHere, openApp } = useTestSession(runId)
   const { pick, slot } = useLaunchAgentPick()
   if (!display) return null
+  const open = async () => {
+    const context = await openApp()
+    if (context) onOpenTestApp?.(context, runId)
+  }
   return (
     <TestWithMePanel
       display={display}
       onStart={() => void start(launchAgentPickMetadata(pick))}
       onStop={() => void stop()}
+      {...(onOpenTestApp && !opensHere ? { onOpen: () => void open() } : {})}
       {...(renderModelChip ? { modelChip: renderModelChip(slot) } : {})}
       {...(onOpenChat ? { onOpenChat } : {})}
     />
@@ -73,6 +88,7 @@ export function TestWithMePanel({
   display,
   onStart,
   onStop,
+  onOpen,
   confirmingStop,
   modelChip,
   onOpenChat,
@@ -110,7 +126,18 @@ export function TestWithMePanel({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {display.picksAgent && modelChip ? modelChip : null}
-          {display.open ? (
+          {display.open && onOpen ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={display.open.busy}
+              aria-disabled={display.open.busy || undefined}
+              onClick={onOpen}
+            >
+              <IconExternalLink className="h-3.5 w-3.5" />
+              {display.open.label}
+            </Button>
+          ) : display.open ? (
             <a
               className="btn btn-secondary btn-sm inline-flex items-center gap-2"
               href={display.open.href}

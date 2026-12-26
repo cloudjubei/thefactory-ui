@@ -43,6 +43,8 @@ export type ProcessGroupRunsViewProps = {
   renderAgentRun?: (ref: ProcessNodeRunRef, onBack: () => void) => ReactNode
   /** Open a chat by its context — threaded to a project's pipeline. */
   onOpenChat?: (context: ChatContext) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /** Render a run's own chat in the sidebar docked beside the run. Threaded to the pipeline. */
   renderChat?: (context: ChatContext, onClose: () => void) => ReactNode
   /** Render the host's chooser chip for a run's model. Threaded to the pipeline. */
@@ -71,6 +73,7 @@ export default function ProcessGroupRunsView({
   onOpenAgentRun,
   renderAgentRun,
   onOpenChat,
+  onOpenTestApp,
   renderChat,
   renderModelChip,
   narrow = false,
@@ -188,6 +191,7 @@ export default function ProcessGroupRunsView({
           {...(renderModelChip ? { renderModelChip } : {})}
           onOpenRun={(runId) => setInPlaceRunId(runId)}
           narrow={narrow}
+          {...(onOpenTestApp ? { onOpenTestApp } : {})}
         />
       </div>
     </div>
@@ -220,6 +224,7 @@ export default function ProcessGroupRunsView({
               {...(renderModelChip ? { renderModelChip } : {})}
               onOpenRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
               narrow={narrow}
+              {...(onOpenTestApp ? { onOpenTestApp } : {})}
             />
           </div>
         </div>
@@ -239,6 +244,7 @@ export default function ProcessGroupRunsView({
                 }
               : {})}
             narrow={narrow}
+            {...(onOpenTestApp ? { onOpenTestApp } : {})}
           />
         </div>
       )

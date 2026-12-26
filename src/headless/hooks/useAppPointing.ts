@@ -52,6 +52,11 @@ export type UseAppPointingOptions = {
   agentNotes?: readonly AppNote[]
   /** Defaults to the app's socket. */
   socket?: AppNoteSocket
+  /**
+   * Names a page opened to be used rather than picked on, such as the app of a run's test: pointing
+   * starts in Browse as it opens. Absent, it keeps the mode it is in, Pick at first.
+   */
+  opensToUse?: string
   /** The app view a pick is made on. */
   deepLink?: AppDeepLink | null
   /**
@@ -95,7 +100,7 @@ export type UseAppPointingResult = {
  * picture on its press and, once its crop is added or cancelled, goes back to the mode before.
  */
 export function useAppPointing(options: UseAppPointingOptions): UseAppPointingResult {
-  const [mode, setMode] = useState<AppPointingMode>('pick')
+  const [mode, setMode] = useState<AppPointingMode>(options.opensToUse ? 'browse' : 'pick')
   const [pointingOptions, setPointingOptions] = useState<AppPointingOptions>(
     APP_POINTING_DEFAULT_OPTIONS,
   )
@@ -155,6 +160,10 @@ export function useAppPointing(options: UseAppPointingOptions): UseAppPointingRe
     // Only another page, or Capture no longer offered, ends a Capture under way.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageKey, offered])
+
+  useEffect(() => {
+    if (options.opensToUse) setMode('browse')
+  }, [options.opensToUse])
 
   const showNote = (id: string) => {
     if (gone.current) return

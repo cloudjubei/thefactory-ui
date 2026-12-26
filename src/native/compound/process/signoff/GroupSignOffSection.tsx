@@ -20,6 +20,7 @@ import {
   type ProcessGroupRun,
 } from '../../../../headless'
 import type { ChatAttachmentFile } from '../../../../headless/api'
+import type { ChatContext } from '../../../../headless/api'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import type { SaveFileHandler } from '../../chat/signoff'
@@ -38,6 +39,8 @@ export type GroupSignOffSectionProps = {
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /** Open a chat: where "Test with me"'s helper works. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app is not shown. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   group: ProcessGroupRun
   onOpenLegRun: (runId: string, projectId: string) => void
   /** Puts a file where the user can reach it; downloads stay hidden without it. */
@@ -70,6 +73,7 @@ export default function GroupSignOffSection({
   onOpenLegRun,
   renderModelChip,
   onOpenChat,
+  onOpenTestApp,
   onSaveFile,
   onCopy,
   pickLoomVideo,
@@ -261,6 +265,7 @@ export default function GroupSignOffSection({
               }
             : {})}
           {...(onOpenChat ? { onOpenChat } : {})}
+          {...(onOpenTestApp ? { onOpenTestApp } : {})}
         />
       ) : null}
     </View>

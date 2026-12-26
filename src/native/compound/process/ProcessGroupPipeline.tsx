@@ -92,12 +92,16 @@ import { GroupTicketUpdateDraftPanel } from './TicketUpdateCard'
 import RunWaitCard from './RunWaitCard'
 import ProcessGroupParentLink from './ProcessGroupParentLink'
 
+import type { ChatContext } from '../../../headless/api'
+
 export type ProcessGroupPipelineProps = {
   groupRunId: string
   /** Open one project's own pipeline — where it is signed off and its asks are answered. */
   onOpenLegRun: (runId: string, projectId: string) => void
   /** Open a chat for the whole group on the run; no Chat button without it. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app is not shown. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /** Puts a file where the user can reach it; the group sign-off's downloads stay hidden without it. */
   onSaveFile?: SaveFileHandler
   /** The app's clipboard; without it the group sign-off's text stays selectable. */
@@ -133,6 +137,7 @@ export default function ProcessGroupPipeline({
   groupRunId,
   onOpenLegRun,
   onOpenChat,
+  onOpenTestApp,
   onSaveFile,
   onCopy,
   pickLoomVideo,
@@ -395,6 +400,7 @@ export default function ProcessGroupPipeline({
               {...(pickFiles ? { pickFiles } : {})}
               {...(renderModelChip ? { renderModelChip } : {})}
               {...(onOpenChat ? { onOpenChat } : {})}
+              {...(onOpenTestApp ? { onOpenTestApp } : {})}
             />
           </View>
         ) : null}

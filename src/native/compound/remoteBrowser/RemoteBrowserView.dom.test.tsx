@@ -57,6 +57,15 @@ vi.mock('../chat/NoteForAgentSheet', () => ({
     ) : null,
 }))
 
+vi.mock('./PageTypeRow', () => ({
+  default: ({ live, onSend }: { live: boolean; onSend: (input: unknown) => void }) => (
+    <button
+      data-testid="type-row"
+      disabled={!live}
+      onClick={() => onSend({ kind: 'text', text: 'hi' })}
+    />
+  ),
+}))
 vi.mock('./AgentOnPage', () => ({
   default: ({ mark }: { mark: { action: string } | null }) =>
     mark ? <div data-testid="agent-on-page">{mark.action}</div> : null,
@@ -170,5 +179,41 @@ describe('native RemoteBrowserView watching the agent', () => {
     expect(screen.queryByText('Agent driving')).toBeNull()
     view.rerender(<RemoteBrowserView state={live} store={store} agentDriving />)
     expect(screen.getByText('You’re driving')).toBeTruthy()
+  })
+})
+
+describe('typing on the page', () => {
+  const show = (state: Partial<RemoteBrowserState>, props: { toolbar?: boolean } = {}) => {
+    const send = vi.fn()
+    render(
+      <RemoteBrowserView
+        state={{ ...STATE, draft: null, ...state }}
+        store={{ send } as unknown as RemoteBrowserStore}
+        {...props}
+      />,
+    )
+    return send
+  }
+
+  it('sends what is typed under the page to it while the person browses', () => {
+    const send = show({})
+    fireEvent.click(screen.getByTestId('type-row'))
+    expect(send).toHaveBeenCalledWith({ kind: 'text', text: 'hi' })
+  })
+
+  it('waits for the page to be live', () => {
+    show({ status: 'opening' })
+    expect((screen.getByTestId('type-row') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('is away while picking, while the agent drives, with no page, and on a page with no bar', () => {
+    show({ mode: 'pick' })
+    show({
+      sessions: [{ ...STATE.sessions[0]!, holder: { kind: 'agent' } }],
+      takenOver: false,
+    })
+    show({ sessions: [], shownId: null, status: 'idle' })
+    show({}, { toolbar: false })
+    expect(screen.queryByTestId('type-row')).toBeNull()
   })
 })

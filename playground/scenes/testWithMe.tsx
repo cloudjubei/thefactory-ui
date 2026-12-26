@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { testSessionDisplay } from 'thefactory-ui/headless'
-import { TestWithMePanel } from 'thefactory-ui/web'
+import { testSessionDisplay, type TestAppPageCover } from 'thefactory-ui/headless'
+import { RemoteBrowserView, TestAppPageView, TestWithMePanel } from 'thefactory-ui/web'
 import RunModelChip from '../../src/web/compound/chat/signoff/RunModelChip'
 import type { Scene, SceneState } from '../showcase/types'
+import { useRemoteBrowserScene } from './remoteBrowserFixtures'
 import { TEST_WITH_ME_STATES, type TestWithMeState } from './testWithMeFixtures'
 
 const noop = () => {}
@@ -15,6 +16,9 @@ function Phone({ children }: { children: ReactNode }) {
   return <div className="w-[390px] max-w-full p-4">{children}</div>
 }
 
+/** The states drawn for a device the app is not served on, where Open app opens Overseer's own browser. */
+const ELSEWHERE: readonly TestWithMeState[] = ['open-elsewhere', 'open-pressed', 'open-refused']
+
 function Block({ state, confirmingStop }: { state: TestWithMeState; confirmingStop?: boolean }) {
   const display = testSessionDisplay(TEST_WITH_ME_STATES[state])
   if (!display) return null
@@ -24,6 +28,7 @@ function Block({ state, confirmingStop }: { state: TestWithMeState; confirmingSt
       onStart={noop}
       onStop={noop}
       onOpenChat={noop}
+      {...(ELSEWHERE.includes(state) ? { onOpen: noop } : {})}
       modelChip={
         <RunModelChip
           model={{ tool: 'claude-code', tag: 'CLI', model: 'Opus 5.5', effort: undefined }}
@@ -118,6 +123,25 @@ const STATES: Array<{ id: TestWithMeState; title: string; description: string; p
     title: 'On the project’s fake backend',
     description:
       'The app a person opens is served with its project’s own fake backend: the data line says it is fake, where an App’s does.',
+    phone: true,
+  },
+  {
+    id: 'open-elsewhere',
+    title: 'On another device',
+    description:
+      'The app is served on the machine Overseer runs on alone, so Open app opens it in Overseer’s own browser beside the run’s chat.',
+    phone: true,
+  },
+  {
+    id: 'open-pressed',
+    title: 'On another device: opening',
+    description: 'Shown the moment the person presses Open app, until the run’s chat is there.',
+    phone: true,
+  },
+  {
+    id: 'open-refused',
+    title: 'On another device: it did not open',
+    description: 'Back on the sign-off, with why; everything else is as it was.',
     phone: true,
   },
   {
@@ -220,7 +244,66 @@ const sceneStates: SceneState[] = [
 const testWithMeState = (value: string | null | undefined): TestWithMeState =>
   STATES.find((state) => state.id === value)?.id ?? 'running'
 
+const COVERS: Record<string, TestAppPageCover | undefined> = {
+  opening: { kind: 'opening' },
+  open: undefined,
+  stopping: { kind: 'stopped', busy: true },
+  stopped: { kind: 'stopped', busy: false },
+}
+
+function AppPage({ device, cover }: { device: 'desktop' | 'phone'; cover?: TestAppPageCover }) {
+  const { state, store } = useRemoteBrowserScene({ device })
+  const size = device === 'phone' ? { width: 390, height: 640 } : { width: 760, height: 620 }
+  return (
+    <div style={{ ...size, maxWidth: '100%' }} className="flex overflow-hidden rounded-xl border">
+      <TestAppPageView {...(cover ? { cover } : {})} onStartAgain={noop}>
+        <RemoteBrowserView state={state} store={store} compact={device === 'phone'} />
+      </TestAppPageView>
+    </div>
+  )
+}
+
+const APP_PAGE_STATES = [
+  {
+    id: 'opening',
+    title: 'Opening',
+    description: 'From the press until the page’s first picture.',
+  },
+  { id: 'open', title: 'Open', description: 'The page itself, live and driven from here.' },
+  {
+    id: 'stopping',
+    title: 'The test is stopping',
+    description: 'Its page closed; it can start again once it is down.',
+  },
+  {
+    id: 'stopped',
+    title: 'The test stopped',
+    description: 'Start again runs the test and opens the page on the same address.',
+  },
+]
+
+const appPageScene: Scene = {
+  id: 'test-app-page',
+  title: 'Test with me: the app beside the chat',
+  component: 'TestAppPageView',
+  group: 'Process',
+  description:
+    'The app of a run’s test, opened with Open app on a phone or another computer: in Overseer’s own browser beside the run’s chat, with what stands in its place while it opens and once the test stopped.',
+  states: APP_PAGE_STATES.flatMap(({ id, title, description }) =>
+    (['desktop', 'phone'] as const).map((device) => {
+      const cover = COVERS[id]
+      return {
+        id: device === 'phone' ? `${id}-phone` : id,
+        title: device === 'phone' ? `${title} (phone)` : title,
+        description,
+        render: () => <AppPage device={device} {...(cover ? { cover } : {})} />,
+      }
+    }),
+  ),
+}
+
 export const TEST_WITH_ME_SCENES: Scene[] = [
+  appPageScene,
   {
     id: 'test-with-me',
     title: 'Test with me',

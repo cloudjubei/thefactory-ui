@@ -23,7 +23,10 @@ export type UseProcessRunChat = {
   error: string | null
 }
 
-async function readTreeLink(runId: string): Promise<ProcessRunTreeLink | undefined> {
+/** A run as a link of its tree: the one known already, else read. */
+export async function readProcessRunTreeLink(
+  runId: string,
+): Promise<ProcessRunTreeLink | undefined> {
   const cached = cachedProcessRun(runId)
   if (cached) return cached
   const { data } = await getProcessRun({ path: { runId }, throwOnError: true })
@@ -47,11 +50,12 @@ export function useProcessRunChat(run: ProcessRunTreeLink | undefined): UseProce
     const asked = scopeKey ? workScopeOfKey(scopeKey) : undefined
     if (!runId || !asked || !parentRunId) return
     let live = true
-    void resolveProcessRunChatRoot({ id: runId, scope: asked, parentRunId }, readTreeLink).then(
-      (root) => {
-        if (live) setClimbed({ runId, root })
-      },
-    )
+    void resolveProcessRunChatRoot(
+      { id: runId, scope: asked, parentRunId },
+      readProcessRunTreeLink,
+    ).then((root) => {
+      if (live) setClimbed({ runId, root })
+    })
     return () => {
       live = false
     }

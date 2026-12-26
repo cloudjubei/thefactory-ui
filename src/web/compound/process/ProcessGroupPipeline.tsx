@@ -101,6 +101,8 @@ export type ProcessGroupPipelineProps = {
   onOpenLegRun: (runId: string, projectId: string) => void
   /** Open a chat for the whole group on the run elsewhere — used when `renderChat` is not given. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /**
    * Render the group run's chat docked beside the run, as a project run's and a story's chat
    * are: open from the start on a wide screen when the run has its chat, behind Chat otherwise,
@@ -132,6 +134,7 @@ export default function ProcessGroupPipeline({
   groupRunId,
   onOpenLegRun,
   onOpenChat,
+  onOpenTestApp,
   renderChat,
   narrow = false,
   renderModelChip,
@@ -402,6 +405,7 @@ export default function ProcessGroupPipeline({
             onOpenLegRun={onOpenLegRun}
             {...(renderModelChip ? { renderModelChip } : {})}
             {...(canChat ? { onOpenChat: showChat } : {})}
+            {...(onOpenTestApp ? { onOpenTestApp } : {})}
           />
         </div>
       ) : null}

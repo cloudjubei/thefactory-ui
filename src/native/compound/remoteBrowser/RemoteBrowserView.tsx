@@ -41,13 +41,14 @@ import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentSheet from '../chat/NoteForAgentSheet'
 import ToneBadge from '../chips/ToneBadge'
 import AgentOnPage from './AgentOnPage'
+import PageTypeRow from './PageTypeRow'
 import RecordingPill from './RecordingPill'
 import RemoteBrowserLocalAddressBar from './RemoteBrowserLocalAddressBar'
 
 export type RemoteBrowserViewProps = {
   state: RemoteBrowserState
   store: RemoteBrowserStore
-  /** False for a page with no bar of its own: no address. */
+  /** False for a page with no bar of its own: no address, and no row to type on it. */
   toolbar?: boolean
   /**
    * While a chat points at the page: the mode and options from the pointing bar and the chat's
@@ -75,7 +76,8 @@ function boxStyle(box: RemoteBrowserBox) {
 /**
  * Native peer of web's `RemoteBrowserView`: a browser beside a chat, live. A tap clicks the page
  * and a drag scrolls it; in Pick a tap finds the element under it and in Mark a drag draws an
- * area, each opening a note for the agent in a sheet. While the agent drives, the page only
+ * area, each opening a note for the agent in a sheet. While the person browses, a row under the
+ * page types on it. While the agent drives, the page only
  * takes picks and marks until the person takes over, and the agent's pointer shows what it is
  * doing on the page.
  */
@@ -503,6 +505,9 @@ export default function RemoteBrowserView({
           </View>
         ) : null}
       </View>
+      {toolbar && session && mode === 'browse' && !agentDrives ? (
+        <PageTypeRow live={drives} onSend={(input) => void store.send(input)} />
+      ) : null}
       <NoteForAgentSheet
         isOpen={!!draft}
         title={

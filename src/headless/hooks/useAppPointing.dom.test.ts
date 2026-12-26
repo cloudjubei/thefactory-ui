@@ -125,6 +125,16 @@ describe('useAppPointing', () => {
     expect(hook.result.current.bar.recording?.onRecord).toBeUndefined()
   })
 
+  it('starts in Browse on a page opened to be used, and each time one is', () => {
+    const { hook, options } = setup({ opensToUse: 'run-1' })
+    expect(hook.result.current.page.mode).toBe('browse')
+    act(() => hook.result.current.bar.onModeChange('mark'))
+    hook.rerender({ ...options })
+    expect(hook.result.current.page.mode).toBe('mark')
+    hook.rerender({ ...options, opensToUse: 'run-2' })
+    expect(hook.result.current.page.mode).toBe('browse')
+  })
+
   it('changes mode and options for the bar and the page alike', () => {
     const { hook } = setup()
     act(() => hook.result.current.bar.onModeChange('mark'))

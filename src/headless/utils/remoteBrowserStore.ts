@@ -202,6 +202,29 @@ export class RemoteBrowserStore {
     this.show(sessionId)
   }
 
+  /** Show a page the backend opened for the person, held in `projectId`'s browsers (`''`: the chat's own). */
+  showOpened(session: RemoteBrowserSession, projectId: string): void {
+    this.follow(projectId)
+    this.sessionProjects.set(session.sessionId, projectId)
+    const live = session.sessionId === this.state.shownId && this.state.status === 'live'
+    this.set({
+      sessions: [
+        ...this.state.sessions.filter((known) => known.sessionId !== session.sessionId),
+        session,
+      ],
+      shownId: session.sessionId,
+      address: session.url,
+      title: session.title,
+      takenOver: false,
+      draft: null,
+      error: null,
+      localAddress: null,
+      ...(live ? {} : { status: 'opening', frame: null }),
+      ...this.pushed(session.url),
+    })
+    this.sync()
+  }
+
   async open(typed: string, viewport?: RemoteBrowserSize): Promise<void> {
     await this.go(typed, 'push', viewport)
   }
@@ -516,7 +539,7 @@ export class RemoteBrowserStore {
 
   private watchContext(): { context?: string } {
     const { context } = this.options
-    return context.type === 'GROUP' ? { context: JSON.stringify(context) } : {}
+    return context.groupId && !context.projectId ? { context: JSON.stringify(context) } : {}
   }
 
   private async go(

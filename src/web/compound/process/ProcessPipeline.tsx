@@ -337,6 +337,8 @@ export type ProcessPipelineProps = {
    * person handed it to another agent. The host owns chat navigation.
    */
   onOpenChat?: (context: ChatContext) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /** Open the group run a project's run is a leg of. */
   onOpenGroupRun?: (groupRunId: string) => void
   /** Open another run's page — the run building a planning run's approved plan. */
@@ -398,6 +400,7 @@ function ProcessPipelineAt({
   onOpenAgentRun,
   renderAgentRun,
   onOpenChat,
+  onOpenTestApp,
   onOpenGroupRun,
   onOpenRun,
   renderChat,
@@ -853,6 +856,7 @@ function ProcessPipelineAt({
             }
           : {})}
         onOpenChat={({ context }) => showRunChat(context)}
+        {...(onOpenTestApp ? { onOpenTestApp } : {})}
       />
       <RunSignoffCarriedCard
         runId={run.id}

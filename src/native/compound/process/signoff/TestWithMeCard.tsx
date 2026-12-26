@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import {
   launchAgentPickMetadata,
@@ -11,6 +11,7 @@ import {
   type TestSessionHelperRow,
   type TestSessionTone,
 } from '../../../../headless'
+import type { ChatContext } from '../../../../headless/api'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { IconChat, IconExternalLink, IconPlay, IconStop, IconTestTube } from '../../../icons'
@@ -25,6 +26,12 @@ export interface TestWithMeCardProps {
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   /** Open the helper's chat. */
   onOpenChat?: (chat: TestSessionHelperRow['chat']) => void
+  /**
+   * Open the app beside the run's chat, given that chat: where it opens for a device that is not
+   * the one it is served on. A phone never is, so there is
+   * no Open app without it.
+   */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
 }
 
 export interface TestWithMePanelProps {
@@ -32,8 +39,8 @@ export interface TestWithMePanelProps {
   onStart?: () => void
   /** Asked once the person confirmed: the panel itself never stops without asking. */
   onStop?: () => void
-  /** Open the served app. */
-  onOpen?: (href: string) => void
+  /** Open the served app in Overseer's own browser; no Open app without it. */
+  onOpen?: () => void
   /** Draw the stop confirmation open, for the showcase. */
   confirmingStop?: boolean
   /** The helper's model chip, drawn beside a start. */
@@ -49,16 +56,21 @@ export default function TestWithMeCard({
   runId,
   renderModelChip,
   onOpenChat,
+  onOpenTestApp,
 }: TestWithMeCardProps) {
-  const { display, start, stop } = useTestSession(runId)
+  const { display, start, stop, openApp } = useTestSession(runId)
   const { pick, slot } = useLaunchAgentPick()
   if (!display) return null
+  const open = async () => {
+    const context = await openApp()
+    if (context) onOpenTestApp?.(context, runId)
+  }
   return (
     <TestWithMePanel
       display={display}
       onStart={() => void start(launchAgentPickMetadata(pick))}
       onStop={() => void stop()}
-      onOpen={(href) => void Linking.openURL(href)}
+      {...(onOpenTestApp ? { onOpen: () => void open() } : {})}
       {...(renderModelChip ? { modelChip: renderModelChip(slot) } : {})}
       {...(onOpenChat ? { onOpenChat } : {})}
     />
@@ -116,7 +128,7 @@ export function TestWithMePanel({
         </View>
       </View>
 
-      {display.open || action ? (
+      {(display.open && onOpen) || action ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
           {display.picksAgent && modelChip ? modelChip : null}
           {action ? (
@@ -134,12 +146,8 @@ export function TestWithMePanel({
               {action.label}
             </Button>
           ) : null}
-          {display.open ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() => display.open && onOpen?.(display.open.href)}
-            >
+          {display.open && onOpen ? (
+            <Button size="sm" variant="secondary" loading={display.open.busy} onPress={onOpen}>
               <IconExternalLink size={14} color={theme.text.primary} />
               {display.open.label}
             </Button>

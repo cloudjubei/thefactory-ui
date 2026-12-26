@@ -65,6 +65,8 @@ export type ProcessRunsViewProps = {
   renderAgentRun?: (ref: ProcessNodeRunRef, onBack: () => void) => ReactNode
   /** Open a chat by its context — where a waiting agent's ask was handed. Threaded to the pipeline. */
   onOpenChat?: (context: ChatContext) => void
+  /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
+  onOpenTestApp?: (context: ChatContext, runId: string) => void
   /** Render a run's own chat in the sidebar docked beside the run. Threaded to the pipeline. */
   renderChat?: (context: ChatContext, onClose: () => void) => ReactNode
   /** Open the group run a selected run is a leg of. Threaded to the pipeline. */
@@ -101,6 +103,7 @@ export default function ProcessRunsView({
   onOpenAgentRun,
   renderAgentRun,
   onOpenChat,
+  onOpenTestApp,
   renderChat,
   renderModelChip,
   onOpenGroupRun,
@@ -252,6 +255,7 @@ export default function ProcessRunsView({
           onSelectRun(runId, { kind: 'project', projectId: runProjectId ?? projectId })
         }
         narrow={narrow}
+        {...(onOpenTestApp ? { onOpenTestApp } : {})}
       />
     </div>
   ) : (

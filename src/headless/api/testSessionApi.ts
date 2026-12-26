@@ -1,7 +1,9 @@
 import type { LaunchAgentPickMetadata } from '../utils/launchAgentPickTypes'
+import type { TestAppPage } from '../utils/testAppPageTypes'
 import type { TestSessionView } from '../utils/testSessionViewTypes'
 import {
   getProcessRunTestSession,
+  openProcessRunTestSessionBrowser,
   startProcessRunTestSession,
   stopProcessRunTestSession,
 } from './generated'
@@ -29,4 +31,14 @@ export async function startTestSession(
 export async function stopTestSession(runId: string): Promise<TestSessionView> {
   const { data } = await stopProcessRunTestSession({ path: { runId }, throwOnError: true })
   return data as TestSessionView
+}
+
+/** Open the app a run's test session serves in Overseer's own browser, beside the chat it answers with. */
+export async function openTestAppPage(runId: string): Promise<TestAppPage> {
+  const { data } = await openProcessRunTestSessionBrowser({
+    path: { runId },
+    body: {},
+    throwOnError: true,
+  })
+  return data as TestAppPage
 }

@@ -8,8 +8,12 @@ const api = vi.hoisted(() => ({
   stopTestSession: vi.fn(),
 }))
 
-vi.mock('../api/testSessionApi', () => api)
+const chat = vi.hoisted(() => ({ openTestAppChat: vi.fn() }))
 
+vi.mock('../api/testSessionApi', () => api)
+vi.mock('./testAppChat', () => chat)
+
+import { testAppRefusals } from './testAppRefusals'
 import { TestSessionStore } from './testSessionStore'
 
 const session = (over: Partial<TestSession> = {}): TestSession => ({
@@ -186,5 +190,77 @@ describe('TestSessionStore', () => {
     const store = new TestSessionStore('r1')
     store.onUpdate({ key: 'g1', session: session() })
     expect(store.getState().view).toBeUndefined()
+  })
+})
+
+describe('openApp', () => {
+  const CHAT = { type: 'GROUP_TOPIC', groupId: 'g', topicId: 't' }
+
+  it('shows the press at once, and answers the chat to open the app beside', async () => {
+    const store = await loaded(view({ session: session() }))
+    const asked = deferred<unknown>()
+    chat.openTestAppChat.mockReturnValueOnce(asked.promise)
+    testAppRefusals.set('r1', 'before')
+    const opening = store.openApp()
+    expect(store.getState().opening).toBe(true)
+    expect(testAppRefusals.of('r1')).toBeUndefined()
+    expect(await store.openApp()).toBeUndefined()
+    asked.resolve(CHAT)
+    expect(await opening).toEqual(CHAT)
+    expect(store.getState().opening).toBe(false)
+    expect(chat.openTestAppChat).toHaveBeenLastCalledWith('r1', 'g1')
+  })
+
+  it('says why when the chat does not open, and keeps the session as it was', async () => {
+    const store = await loaded(view({ session: session() }))
+    chat.openTestAppChat.mockRejectedValueOnce(refusal(500, 'no chat'))
+    expect(await store.openApp()).toBeUndefined()
+    expect(store.getState()).toMatchObject({ opening: false, error: 'no chat' })
+    expect(store.getState().view?.session?.status).toBe('running')
+  })
+})
+
+describe('a session pushed while an ask is unanswered', () => {
+  const starting = () => session({ status: 'starting', startedAt: 9 })
+
+  it('is kept over the answer when it is further along the same start', async () => {
+    const store = await loaded(view({ session: session({ status: 'stopped' }) }))
+    const asked = deferred<TestSessionView>()
+    api.startTestSession.mockReturnValueOnce(asked.promise)
+    const start = store.start()
+    store.onUpdate({
+      key: 'g1',
+      session: { ...starting(), status: 'failed', problem: 'port in use' },
+    })
+    asked.resolve(view({ session: starting() }))
+    await start
+    expect(store.getState().view?.session).toMatchObject({
+      status: 'failed',
+      problem: 'port in use',
+    })
+  })
+
+  it('gives way to an answer that is later than it', async () => {
+    const store = await loaded(view({ session: session() }))
+    const asked = deferred<TestSessionView>()
+    api.stopTestSession.mockReturnValueOnce(asked.promise)
+    const stop = store.stop()
+    store.onUpdate({ key: 'g1', session: session() })
+    asked.resolve(view({ session: session({ status: 'stopping' }) }))
+    await stop
+    expect(store.getState().view?.session?.status).toBe('stopping')
+  })
+})
+
+describe('why the app did not open', () => {
+  it('goes once the test starts or comes up again, not while it just runs on', async () => {
+    const store = await loaded(view({ session: session() }))
+    testAppRefusals.set('r1', 'its server didn’t answer')
+    store.onUpdate({ key: 'g1', session: session() })
+    expect(testAppRefusals.of('r1')).toBeTruthy()
+    store.onUpdate({ key: 'g1', session: session({ status: 'stopped' }) })
+    expect(testAppRefusals.of('r1')).toBeTruthy()
+    store.onUpdate({ key: 'g1', session: session({ status: 'starting', startedAt: 2 }) })
+    expect(testAppRefusals.of('r1')).toBeUndefined()
   })
 })
