@@ -1561,6 +1561,8 @@ Components the package does not export (e.g. `ApprovalPanel`, `ToolAskCard`) are
 
 ## Consumer-facing UI conventions
 
+How screens look and what they say: [`docs/UI_RULES.md`](UI_RULES.md), one page; the rules a test can check are checked in `src/headless/utils/uiRules.test.ts`.
+
 These rules are part of the package's public contract. Consumers follow them when composing primitives; new primitives added to the package compose with them.
 
 ### "Save" buttons are icon-only

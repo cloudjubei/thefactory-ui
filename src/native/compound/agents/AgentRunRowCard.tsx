@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { IconDelete, IconThumbDown, IconThumbUp } from '../../icons'
 import { Button } from '../../primitives/Button'
 import StatusChip, { type ChipState } from '../chips/StatusChip'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -30,17 +31,16 @@ export interface AgentRunRowCardProps {
 }
 
 function RatingButton({
-  glyph,
+  Icon,
   label,
   active,
   onPress,
 }: {
-  glyph: string
+  Icon: typeof IconThumbUp
   label: string
   active: boolean
   onPress: () => void
 }) {
-  const { theme } = useNativeTheme()
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,7 +54,7 @@ function RatingButton({
         opacity: pressed ? 0.6 : active ? 1 : 0.4,
       })}
     >
-      <Text style={{ fontSize: 16, color: theme.text.primary }}>{glyph}</Text>
+      <Icon size={16} filled={active} />
     </Pressable>
   )
 }
@@ -134,13 +134,13 @@ export default function AgentRunRowCard({
             style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
           >
             <RatingButton
-              glyph="👍"
+              Icon={IconThumbUp}
               label="Thumbs up"
               active={score > 0}
               onPress={() => onRate(score > 0 ? 0 : 1)}
             />
             <RatingButton
-              glyph="👎"
+              Icon={IconThumbDown}
               label="Thumbs down"
               active={score < 0}
               onPress={() => onRate(score < 0 ? 0 : -1)}
@@ -154,7 +154,7 @@ export default function AgentRunRowCard({
         )}
         {onDelete && (
           <Button size="sm" variant="ghost" onPress={onDelete}>
-            <Text style={{ fontSize: 16, color: theme.text.secondary }}>🗑</Text>
+            <IconDelete size={16} color={theme.text.secondary} />
           </Button>
         )}
       </View>

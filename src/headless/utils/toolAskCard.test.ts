@@ -68,6 +68,16 @@ describe('toolAskCardView — sandbox requests', () => {
     })
   })
 
+  it('says when the version is too recent to install without asking for it', () => {
+    const args = { ecosystem: 'npm', name: 'zod', version: '3.23.8' }
+    expect(toolAskCardView(sandbox('requestInstallPackage', args)).consequence).not.toContain(
+      '7 days',
+    )
+    expect(
+      toolAskCardView(sandbox('requestInstallPackage', { ...args, allowRecent: true })).consequence,
+    ).toContain('Allows versions published less than 7 days ago.')
+  })
+
   it('names the latest version when the agent asked for none', () => {
     expect(
       toolAskCardView(

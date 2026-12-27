@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { IconDelete, IconRefreshChat } from '../../icons'
+import { IconDelete, IconLock, IconRefreshChat } from '../../icons'
 import type { MessageDeleteControl } from '../../../headless/utils/chatMessageDeleteTypes'
 import type { MessageRestartControl } from '../../../headless/utils/chatMessageRestartTypes'
 import { MESSAGE_RESTART_ACTION_LABEL } from '../../../headless/utils/chatMessageRestartConstants'
@@ -92,9 +92,7 @@ export function MessageDeleteButton({
               className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
             />
           ) : control.locked ? (
-            <span aria-hidden className="text-[11px] leading-none">
-              🔒
-            </span>
+            <IconLock className="w-3.5 h-3.5" />
           ) : (
             <IconDelete className="w-3.5 h-3.5" />
           )}

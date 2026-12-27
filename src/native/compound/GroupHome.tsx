@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { IconFolder } from '../icons'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 
@@ -132,7 +133,7 @@ export default function GroupHome({
                 {renderProjectIcon ? (
                   renderProjectIcon(p.iconKey ?? 'folder')
                 ) : (
-                  <Text style={{ fontSize: 20 }}>📁</Text>
+                  <IconFolder size={20} />
                 )}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>

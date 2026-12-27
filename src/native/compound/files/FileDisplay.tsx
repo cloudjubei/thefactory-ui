@@ -4,6 +4,14 @@ import type { StyleProp, ViewStyle } from 'react-native'
 import { extFromTypeOrName, formatBytes, formatFileDate } from '../../../headless/utils/path'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import {
+  IconFileBadge,
+  IconFileDefault,
+  IconFileImage,
+  IconFileJson,
+  IconFileText,
+  IconFileZip,
+} from '../../icons/IconFileTypes'
 
 export interface UikitFileMeta {
   name: string
@@ -29,30 +37,40 @@ export interface FileDisplayProps {
   style?: StyleProp<ViewStyle>
 }
 
-const EXT_GLYPH: Record<string, string> = {
-  md: '📝',
-  markdown: '📝',
-  json: '🔖',
-  js: '🟨',
-  cjs: '🟨',
-  mjs: '🟨',
-  ts: '🟦',
-  tsx: '🟦',
-  css: '🎨',
-  png: '🖼️',
-  jpg: '🖼️',
-  jpeg: '🖼️',
-  gif: '🖼️',
-  svg: '🖼️',
-  pdf: '📕',
-  zip: '🗜️',
-  txt: '📄',
-  log: '📜',
+const EXT_BADGE: Record<
+  string,
+  { badgeText: string; fill: string; stroke: string; textColor: string }
+> = {
+  md: { badgeText: 'MD', fill: '#e8eefc', stroke: '#a7b7f9', textColor: '#3b5bdb' },
+  js: { badgeText: 'JS', fill: '#fffbe6', stroke: '#ffe58f', textColor: '#d4b106' },
+  ts: { badgeText: 'TS', fill: '#e7f5ff', stroke: '#a5d8ff', textColor: '#1971c2' },
+  css: { badgeText: 'CSS', fill: '#f3f0ff', stroke: '#d0bfff', textColor: '#7048e8' },
+  pdf: { badgeText: 'PDF', fill: '#fff5f5', stroke: '#ffa8a8', textColor: '#c92a2a' },
 }
 
-function glyphFor(file: UikitFileMeta): string {
-  const ext = extFromTypeOrName(file.type ?? undefined, file.name)
-  return (ext && EXT_GLYPH[ext]) ?? '📄'
+const EXT_ALIAS: Record<string, string> = { markdown: 'md', cjs: 'js', mjs: 'js', tsx: 'ts' }
+
+function iconFor(file: UikitFileMeta): ReactNode {
+  const ext = extFromTypeOrName(file.type ?? undefined, file.name) ?? ''
+  const badge = EXT_BADGE[EXT_ALIAS[ext] ?? ext]
+  if (badge) return <IconFileBadge {...badge} />
+  switch (ext) {
+    case 'json':
+      return <IconFileJson />
+    case 'png':
+    case 'jpg':
+    case 'jpeg':
+    case 'gif':
+    case 'svg':
+      return <IconFileImage />
+    case 'zip':
+      return <IconFileZip />
+    case 'txt':
+    case 'log':
+      return <IconFileText />
+    default:
+      return <IconFileDefault />
+  }
 }
 
 export default function FileDisplay({
@@ -113,7 +131,7 @@ export default function FileDisplay({
       }}
     >
       <View style={{ width: 28, alignItems: 'center', justifyContent: 'center' }}>
-        {leadingVisual ?? <Text style={{ fontSize: 18 }}>{glyphFor(file)}</Text>}
+        {leadingVisual ?? iconFor(file)}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ fontSize: 14, color: theme.text.primary }}>

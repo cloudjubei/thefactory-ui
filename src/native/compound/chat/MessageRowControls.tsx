@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { IconDelete, IconRefreshChat } from '../../icons'
+import { IconDelete, IconLock, IconRefreshChat } from '../../icons'
 import type { MessageDeleteControl } from '../../../headless/utils/chatMessageDeleteTypes'
 import type { MessageRestartControl } from '../../../headless/utils/chatMessageRestartTypes'
 import { MESSAGE_RESTART_ACTION_LABEL } from '../../../headless/utils/chatMessageRestartConstants'
@@ -64,7 +64,7 @@ export function MessageDeleteButton({ binding }: { binding: MessageDeleteBinding
       })}
     >
       {control.locked ? (
-        <Text style={{ fontSize: 11 }}>🔒</Text>
+        <IconLock size={12} />
       ) : (
         <IconDelete size={12} color={theme.text.secondary} />
       )}

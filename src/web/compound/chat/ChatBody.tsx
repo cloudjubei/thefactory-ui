@@ -8,6 +8,7 @@ import { useStoriesOptional } from '../../../headless/contexts/StoriesContext'
 import { chatToolsRef } from '../../../headless/utils/chatToolsRef'
 import { chatAppNotesOf } from '../../../headless/utils/appNotes'
 import { processRunLink } from '../../../headless/utils/resourceNav'
+import { IconLock } from '../../icons'
 import Alert from '../../primitives/Alert'
 import AgentQuestionCard from './AgentQuestionCard'
 import StuckCard from './StuckCard'
@@ -701,7 +702,7 @@ function ChatBodyInner({
             // preserves the record — so the composer is replaced with the reason
             // rather than left to fail on send.
             <div className="px-3 py-2 text-[12px] text-(--text-secondary) border-t border-(--border-subtle)">
-              <span aria-hidden>🔒 </span>
+              <IconLock className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom" />
               This chat is closed. Its history is kept as the record of how the work was done —
               start a new chat to carry on from here.
             </div>

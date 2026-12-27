@@ -11,7 +11,7 @@ import { chatAppNotesOf } from '../../../headless/utils/appNotes'
 import { processRunLink } from '../../../headless/utils/resourceNav'
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 import Alert from '../../primitives/Alert'
-import { IconChevronLeft, IconChevronRight } from '../../icons'
+import { IconChevronLeft, IconChevronRight, IconLock } from '../../icons'
 import AgentQuestionCard from './AgentQuestionCard'
 import StuckCard from './StuckCard'
 import RemedyCard from './RemedyCard'
@@ -744,10 +744,11 @@ function ChatBodyInner({
           <ReviewChatSlot slot={reviewSlot} renderModelChip={renderApprovalModelChip} />
         ) : historyLocked ? (
           // Parity with web: a closed chat keeps its history and takes no new work.
-          <View style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
-            <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+          <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <IconLock size={14} />
+            <Text style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
               {
-                '🔒 This chat is closed. Its history is kept as the record of how the work was done — start a new chat to carry on from here.'
+                'This chat is closed. Its history is kept as the record of how the work was done — start a new chat to carry on from here.'
               }
             </Text>
           </View>

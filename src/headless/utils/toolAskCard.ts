@@ -470,7 +470,9 @@ function askCardView(grant: GrantLike): ToolAskCardView {
       ask: 'The agent wants to install a package',
       tag: 'Sandbox',
       headline: `Install ${name}${version ? ` ${version}` : ''} from ${ecosystem}`,
-      consequence: 'Its package registry opens to the agent’s sandbox, for this package only.',
+      consequence:
+        'Its package registry opens to the agent’s sandbox, for this package only.' +
+        (args.allowRecent === true ? ' Allows versions published less than 7 days ago.' : ''),
       verb: 'Install',
       body: { kind: 'package', ecosystem, name, ...(version ? { version } : {}) },
     }
