@@ -1,6 +1,10 @@
 import type { ProcessLedgerEntry, ProcessRun, ProcessVerifyReview } from 'thefactory-tools/types'
 
-import type { ReviewEvidenceVerdict, ReviewEvidenceVerdictCause } from '../api/generated'
+import type {
+  ProcessReviewVerdict,
+  ReviewEvidenceVerdict,
+  ReviewEvidenceVerdictCause,
+} from '../api/generated'
 import type { PartialProofView } from './processPartialProofViewTypes'
 import type { VerifyReviewStatus } from './processView'
 import type { EvidenceTile, ScreenPair } from './reviewEvidenceViewTypes'
@@ -207,7 +211,7 @@ export type VerifyReviewerVerdict = {
   reason?: string
   /** What a non-approval is about: the change is wrong, or the proof asked for cannot be produced. */
   cause?: ReviewEvidenceVerdictCause
-}
+} & Pick<ProcessReviewVerdict, 'coverage' | 'testsUnexplained'>
 
 /** A conclusion shown above the evidence — the gate's, a person's, or the reviewer's. */
 export type VerifyVerdictNote = {

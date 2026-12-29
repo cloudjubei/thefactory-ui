@@ -234,6 +234,7 @@ import { BUILD_LIMIT_AFTER_SAVE_SCENES } from '../scenes/buildLimitAfterSave'
 import { PROJECT_CHECK_SETTINGS_SCENES } from '../scenes/projectCheckSettings'
 import { SIGNOFF_CHIP_SCENES } from '../scenes/signoffChips'
 import { SIGNOFF_READING_SCENES } from '../scenes/signoffReading'
+import { CODE_REVIEW_LEFT_OPEN_SCENES } from '../scenes/codeReviewLeftOpen'
 import { WAITING_RETRY_NOTE_SCENES } from '../scenes/waitingRetryNote'
 import { VIDEO_SETTINGS_SCENES } from '../scenes/videoSettings'
 import { WORK_LAUNCH_SCENES } from '../scenes/workLaunch'
@@ -373,6 +374,7 @@ export const SCENES: readonly Scene[] = [
   ...PROOF_SCOPE_SCENES,
   ...SIGNOFF_CHIP_SCENES,
   ...SIGNOFF_READING_SCENES,
+  ...CODE_REVIEW_LEFT_OPEN_SCENES,
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,
   ...RUN_ANSWERS_SCENES,

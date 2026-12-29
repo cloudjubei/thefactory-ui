@@ -9,6 +9,7 @@ import {
   CODE_REVIEW_UNPROVEN_CHIPS,
   CODE_REVIEW_WORTH_A_LOOK_LABEL,
   codeReviewFindingGroups,
+  codeReviewLeftOpen,
   codeReviewView,
   fileNameSlug,
   type CodeReviewCriterionRow,
@@ -32,6 +33,7 @@ import {
 } from '../../../icons'
 import Markdown from '../../Markdown'
 import { ReportTab, type SaveFileHandler } from '../../chat/signoff'
+import CodeReviewLeftOpen from './CodeReviewLeftOpen'
 import Pill from './Pill'
 import SignoffSection from './SignoffSection'
 import { reviewToneVariant } from './tones'
@@ -48,8 +50,8 @@ type Filter = CodeReviewTile['key'] | undefined
 /**
  * Native peer of web's `CodeReviewPanel`: the review in its four fixed
  * sections — Verdict with tiles that filter the findings, Findings with the
- * nits folded, Acceptance criteria, Evidence — or its markdown when it cannot
- * be read as sections.
+ * nits folded, Acceptance criteria, Evidence — after what it left open, when it
+ * left anything; or its markdown when it cannot be read as sections.
  */
 export default function CodeReviewPanel({
   review,
@@ -58,10 +60,18 @@ export default function CodeReviewPanel({
 }: CodeReviewPanelProps) {
   const { theme, status } = useNativeTheme()
   const view = useMemo(() => codeReviewView(review, recorded), [review, recorded])
+  const left = useMemo(() => codeReviewLeftOpen(recorded), [recorded])
   const [filter, setFilter] = useState<Filter>()
   const [groupBy, setGroupBy] = useState<CodeReviewFindingsGroupBy>('severity')
 
-  if (!view) return <ReportTab reports={[review]} {...(onSaveFile ? { onSaveFile } : {})} />
+  if (!view) {
+    return (
+      <View>
+        <CodeReviewLeftOpen left={left} />
+        <ReportTab reports={[review]} {...(onSaveFile ? { onSaveFile } : {})} />
+      </View>
+    )
+  }
 
   const severity = filter === 'criteria' ? undefined : filter
   const groups = codeReviewFindingGroups(view.findings, groupBy, severity)
@@ -175,6 +185,7 @@ export default function CodeReviewPanel({
       </View>
 
       <View>
+        <CodeReviewLeftOpen left={left} />
         <SignoffSection
           title={CODE_REVIEW_SECTION_TITLES.findings}
           summary={severity ? `Showing ${severity} only` : view.findingsSummary}

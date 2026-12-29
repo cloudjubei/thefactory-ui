@@ -1574,10 +1574,12 @@ export {
   codeReviewView,
   codeReviewWhere,
 } from './utils/signoffCodeReview'
+export { codeReviewLeftOpen } from './utils/signoffCodeReviewLeftOpen'
 export {
   CODE_REVIEW_GROUP_BY_LABEL,
   CODE_REVIEW_GROUP_BY_OPTIONS,
   CODE_REVIEW_HOW_SHOWN_LABEL,
+  CODE_REVIEW_LEFT_OPEN_TEXT,
   CODE_REVIEW_SECTION_TITLES,
   CODE_REVIEW_UNPROVEN_CHIPS,
   CODE_REVIEW_WORTH_A_LOOK_LABEL,
@@ -1588,6 +1590,8 @@ export type {
   CodeReviewFindingPlace,
   CodeReviewFindingRow,
   CodeReviewFindingsGroupBy,
+  CodeReviewLeftOpen,
+  CodeReviewLeftOpenRow,
   CodeReviewPreview,
   CodeReviewRecordedVerdict,
   CodeReviewTile,

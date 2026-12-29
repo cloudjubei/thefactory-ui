@@ -78,6 +78,18 @@ export const CODE_REVIEW_SECTION_TITLES = {
   unproven: 'Leaves unproven',
 } as const
 
+/** What a review left open, in words: its section, the groups in it and their rows. */
+export const CODE_REVIEW_LEFT_OPEN_TEXT = {
+  title: 'Left open',
+  files: 'Files not read',
+  tests: 'Tests not explained',
+  notSaid: 'The review does not mention it',
+  said: (why: string): string => `The review says: ${why}`,
+  filesLeft: (left: number, changed: number): string =>
+    `${left} of ${changed} changed ${changed === 1 ? 'file' : 'files'} not read`,
+  testsLeft: (left: number): string => `${left} ${left === 1 ? 'test' : 'tests'} not explained`,
+} as const
+
 /** What a severity's group is headed. */
 export const CODE_REVIEW_SEVERITY_GROUP_TITLE: Record<CodeReviewFindingSeverity, string> = {
   blocker: 'Blockers',

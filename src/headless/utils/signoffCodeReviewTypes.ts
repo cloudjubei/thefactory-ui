@@ -1,6 +1,10 @@
 import type { CodeReviewCriterionStatus, CodeReviewFindingSeverity } from 'thefactory-tools/types'
 
-import type { ReviewEvidenceVerdict, ReviewEvidenceVerdictCause } from '../api/generated'
+import type {
+  ProcessReviewVerdict,
+  ReviewEvidenceVerdict,
+  ReviewEvidenceVerdictCause,
+} from '../api/generated'
 
 /** The palette a code review is drawn in — the package's own status keys, plus a neutral grey. */
 export type CodeReviewTone = 'done' | 'review' | 'stuck' | 'working' | 'neutral'
@@ -24,6 +28,22 @@ export type CodeReviewTile = {
 export type CodeReviewRecordedVerdict = {
   verdict: ReviewEvidenceVerdict
   cause?: ReviewEvidenceVerdictCause
+} & Pick<ProcessReviewVerdict, 'coverage' | 'testsUnexplained'>
+
+/** One file or test a review left open. */
+export type CodeReviewLeftOpenRow = {
+  key: string
+  /** The file it is about, when it names one. */
+  file: string | undefined
+  /** What the review or the checks say of it, as inline markdown. */
+  text: string
+}
+
+/** What a review left open, ready to draw as its own section. */
+export type CodeReviewLeftOpen = {
+  /** "3 of 14 changed files not read, 1 test not explained". */
+  summary: string
+  groups: { title: string; rows: CodeReviewLeftOpenRow[] }[]
 }
 
 /** Where a finding or criterion is: code (backticks dropped) or inline markdown. */

@@ -1400,6 +1400,41 @@ export type AgentTaskResult = {
   costUSD: number
 }
 
+export type AgentReadLines = [unknown, unknown]
+
+export type AgentFileRead = {
+  file: string
+  whole: boolean
+  lines: Array<AgentReadLines>
+  inDiff: boolean
+  inSearch: boolean
+}
+
+export type AgentReads = {
+  files: Array<AgentFileRead>
+  urls: Array<string>
+  seenUrls: Array<string>
+}
+
+export type ReviewedFileReading = 'whole' | 'part' | 'diff' | 'unread'
+
+export type ReviewCoverage = {
+  files: Array<{
+    path: string
+    reading: ReviewedFileReading
+  }>
+  generated: Array<string>
+}
+
+export type CitationStanding = 'opened' | 'searched' | 'never-opened' | 'missing'
+
+export type ReportCitation = {
+  kind: 'file' | 'url'
+  cited: string
+  line?: number
+  standing: CitationStanding
+}
+
 export type AgentRunKeptWorkFound =
   | {
       kind: 'kept'
@@ -7579,6 +7614,7 @@ export type CliPackageRequest = {
   name: string
   version?: string
   dev?: true
+  allowRecent?: true
 }
 
 export type HostAddress = {
@@ -10270,6 +10306,13 @@ export type CodeIntelCallGraphMember = {
     endLine: number
   }
   memberCalls?: Array<CodeIntelMemberCall>
+}
+
+export type CodeIntelMemberCallSite = {
+  receiver?: string
+  method: string
+  text: string
+  line: number
 }
 
 export type CodeIntelModuleInstance = {
@@ -22179,6 +22222,10 @@ export type HostPackageRequest = CliPackageRequest & {
   ecosystem: HostPackageInstallEcosystem
 }
 
+export type NpmPublishTimes = {
+  [key: string]: string
+}
+
 export type HostInstallCommandRun = {
   command: string
   cwd: string
@@ -24715,6 +24762,15 @@ export type ReviewEvidenceVerdictCause = 'defect' | 'proof-impossible'
 
 export type ReviewEvidenceMissingProof = 'whole-suite'
 
+export type ProcessReviewCoverage = {
+  opened: number
+  inDiff: number
+  unread: Array<{
+    path: string
+    why?: string
+  }>
+}
+
 export type ProcessReviewVerdict = {
   verdict: ReviewEvidenceVerdict
   reason?: string
@@ -24728,6 +24784,15 @@ export type ProcessReviewVerdict = {
   cause?: 'defect' | 'proof-impossible'
   notShown?: Array<string>
   missingProof?: 'whole-suite'
+  coverage?: {
+    opened: number
+    inDiff: number
+    unread: Array<{
+      path: string
+      why?: string
+    }>
+  }
+  testsUnexplained?: Array<string>
 }
 
 export type ProcessAlreadyMet = {
@@ -24760,6 +24825,47 @@ export type ProcessUiImpact = {
   reason: string
   reportedAt: number
   by: 'developer' | 'developer-verifier' | 'fixer' | 'verifier'
+}
+
+export type NamedTest = {
+  file: string
+  test: string
+}
+
+export type ProjectNewTestsOnBase = {
+  sha: string
+  passing: Array<NamedTest>
+  notRun: Array<string>
+  files: number
+  leftOut?: number
+  durationMs: number
+}
+
+export type WeakenedTestKind = 'deleted' | 'fewer-assertions' | 'skipped' | 'longer-timeout'
+
+export type WeakenedTest = {
+  file: string
+  kind: WeakenedTestKind
+  detail: string
+}
+
+export type ProcessTestProof = {
+  baseSha: string
+  headSha: string
+  onBase?: {
+    sha: string
+    passing: Array<NamedTest>
+    notRun: Array<string>
+    files: number
+    leftOut?: number
+    durationMs: number
+  }
+  weakened: Array<WeakenedTest>
+}
+
+export type ProcessReportCitations = {
+  cited: number
+  unopened: Array<ReportCitation>
 }
 
 export type ProcessRegeneratedCommit = {
@@ -25322,6 +25428,15 @@ export type ProcessLedgerEntry = {
     cause?: 'defect' | 'proof-impossible'
     notShown?: Array<string>
     missingProof?: 'whole-suite'
+    coverage?: {
+      opened: number
+      inDiff: number
+      unread: Array<{
+        path: string
+        why?: string
+      }>
+    }
+    testsUnexplained?: Array<string>
   }
   sendsBack?: true
   outsideScope?: Array<string>
@@ -25344,6 +25459,23 @@ export type ProcessLedgerEntry = {
   }
   checks?: Array<VerificationCheckResult>
   noProjectChecks?: true
+  testProof?: {
+    baseSha: string
+    headSha: string
+    onBase?: {
+      sha: string
+      passing: Array<NamedTest>
+      notRun: Array<string>
+      files: number
+      leftOut?: number
+      durationMs: number
+    }
+    weakened: Array<WeakenedTest>
+  }
+  citations?: {
+    cited: number
+    unopened: Array<ReportCitation>
+  }
   regenerated?: {
     files: Array<string>
     sha: string
@@ -28578,6 +28710,7 @@ export type ProcessFullAutoSignOff = {
   checksAndReviewPassed: boolean
   needsYouSettled: boolean
   scaffoldClean: boolean
+  secretsClean?: boolean
   mergeClean?: boolean
   baseMovedSinceChecks?: number
 }
@@ -28637,6 +28770,7 @@ export type ProcessFullAutoFacts = {
     checksAndReviewPassed: boolean
     needsYouSettled: boolean
     scaffoldClean: boolean
+    secretsClean?: boolean
     mergeClean?: boolean
     baseMovedSinceChecks?: number
   }
@@ -35315,6 +35449,11 @@ export type ProjectCheckArgvRequest = {
   testWorkers?: number
 }
 
+export type ChangeNewTests = {
+  file: string
+  titles: Array<string>
+}
+
 export type NestStartSpec = {
   exportName: string
   candidates: Array<string>
@@ -35383,6 +35522,17 @@ export type ConfigObjectRead = {
     [key: string]: ConfigValueRead
   }
   spreads: boolean
+}
+
+export type TestDiffHunk = {
+  removed: Array<string>
+  added: Array<string>
+}
+
+export type TestFileDiff = {
+  file: string
+  state: 'added' | 'changed' | 'deleted'
+  hunks: Array<TestDiffHunk>
 }
 
 export type ProjectCommandParamType = 'string' | 'number' | 'boolean'
@@ -39478,7 +39628,7 @@ export type AddProductLinkResult = {
   key: string
   childKey?: string
   link: AccessoryLink
-  links: Array<AccessoryLink>
+  linkCount: number
   added: boolean
 }
 
@@ -45790,6 +45940,28 @@ export type SearchNoteOwner =
       groupId: string
     }
 
+export type SecretKind =
+  | 'private key'
+  | 'API key'
+  | 'access token'
+  | 'cloud key'
+  | 'signed token'
+  | 'password'
+
+export type SecretFinding = {
+  file: string
+  line: number
+  kind: SecretKind
+  earlier?: true
+}
+
+export type SecretShape = {
+  kind: SecretKind
+  find: unknown
+  value?: number
+  judged?: true
+}
+
 export type LaunchProfile = unknown
 
 export type SignInSessionOutcome = 'finished' | 'closed' | 'timed-out' | 'failed'
@@ -47719,6 +47891,7 @@ export type SupervisorFullAutoFacts = {
     checksAndReviewPassed?: boolean
     needsYouSettled?: boolean
     scaffoldClean?: boolean
+    secretsClean?: boolean
     mergeClean?: boolean
     baseMovedSinceChecks?: number
   }
@@ -57473,6 +57646,15 @@ export type ProcessStepResult = {
     cause?: 'defect' | 'proof-impossible'
     notShown?: Array<string>
     missingProof?: 'whole-suite'
+    coverage?: {
+      opened: number
+      inDiff: number
+      unread: Array<{
+        path: string
+        why?: string
+      }>
+    }
+    testsUnexplained?: Array<string>
   }
   sendsBack?: true
   outsideScope?: Array<string>
@@ -57495,6 +57677,23 @@ export type ProcessStepResult = {
   }
   checks?: Array<VerificationCheckResult>
   noProjectChecks?: true
+  testProof?: {
+    baseSha: string
+    headSha: string
+    onBase?: {
+      sha: string
+      passing: Array<NamedTest>
+      notRun: Array<string>
+      files: number
+      leftOut?: number
+      durationMs: number
+    }
+    weakened: Array<WeakenedTest>
+  }
+  citations?: {
+    cited: number
+    unopened: Array<ReportCitation>
+  }
   regenerated?: {
     files: Array<string>
     sha: string
@@ -58160,6 +58359,15 @@ export type ProcessStepState = {
       cause?: 'defect' | 'proof-impossible'
       notShown?: Array<string>
       missingProof?: 'whole-suite'
+      coverage?: {
+        opened: number
+        inDiff: number
+        unread: Array<{
+          path: string
+          why?: string
+        }>
+      }
+      testsUnexplained?: Array<string>
     }
     sendsBack?: true
     outsideScope?: Array<string>
@@ -58182,6 +58390,23 @@ export type ProcessStepState = {
     }
     checks?: Array<VerificationCheckResult>
     noProjectChecks?: true
+    testProof?: {
+      baseSha: string
+      headSha: string
+      onBase?: {
+        sha: string
+        passing: Array<NamedTest>
+        notRun: Array<string>
+        files: number
+        leftOut?: number
+        durationMs: number
+      }
+      weakened: Array<WeakenedTest>
+    }
+    citations?: {
+      cited: number
+      unopened: Array<ReportCitation>
+    }
     regenerated?: {
       files: Array<string>
       sha: string

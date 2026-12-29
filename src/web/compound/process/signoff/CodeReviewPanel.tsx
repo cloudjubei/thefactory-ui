@@ -8,6 +8,7 @@ import {
   CODE_REVIEW_UNPROVEN_CHIPS,
   CODE_REVIEW_WORTH_A_LOOK_LABEL,
   codeReviewFindingGroups,
+  codeReviewLeftOpen,
   codeReviewView,
   fileNameSlug,
   type CodeReviewCriterionRow,
@@ -30,6 +31,7 @@ import {
 import Markdown from '../../Markdown'
 import { ReportTab } from '../../chat/signoff'
 import { downloadDataUri } from '../../chat/signoff/download'
+import CodeReviewLeftOpen from './CodeReviewLeftOpen'
 import SignoffSection from './SignoffSection'
 import { REVIEW_TONE_BADGE, REVIEW_TONE_SURFACE, REVIEW_TONE_TEXT } from './tones'
 
@@ -45,15 +47,24 @@ type Filter = CodeReviewTile['key'] | undefined
 /**
  * A code review in its four fixed sections — Verdict (highlighted, with tiles
  * that filter the findings), Findings by severity with the nits folded,
- * Acceptance criteria, Evidence. A review that cannot be read as sections is
+ * Acceptance criteria, Evidence — after what it left open, when it left
+ * anything. A review that cannot be read as sections is
  * shown as the markdown it was filed as.
  */
 export default function CodeReviewPanel({ review, verdict }: CodeReviewPanelProps) {
   const view = useMemo(() => codeReviewView(review, verdict), [review, verdict])
+  const left = useMemo(() => codeReviewLeftOpen(verdict), [verdict])
   const [filter, setFilter] = useState<Filter>()
   const [groupBy, setGroupBy] = useState<CodeReviewFindingsGroupBy>('severity')
 
-  if (!view) return <ReportTab reports={[review]} />
+  if (!view) {
+    return (
+      <div className="flex flex-col">
+        <CodeReviewLeftOpen left={left} />
+        <ReportTab reports={[review]} />
+      </div>
+    )
+  }
 
   const severity = filter === 'criteria' ? undefined : filter
   const groups = codeReviewFindingGroups(view.findings, groupBy, severity)
@@ -129,6 +140,7 @@ export default function CodeReviewPanel({ review, verdict }: CodeReviewPanelProp
       </section>
 
       <div>
+        <CodeReviewLeftOpen left={left} />
         <SignoffSection
           title={CODE_REVIEW_SECTION_TITLES.findings}
           summary={severity ? `Showing ${severity} only` : view.findingsSummary}

@@ -1097,7 +1097,11 @@ status; "How it was shown" and where, as code, open under the row), Evidence as
 one card — what it shows, then what it leaves unproven as a list, a "Nothing
 left unproven" chip when the reviewer said none (a filed `''`), or a dashed chip
 when an older review never said (`CodeReviewView.unproven`) — every
-section collapsible under one header layout (`SignoffSection`). Its badge reads
+section collapsible under one header layout (`SignoffSection`). "Left open"
+(`CodeReviewLeftOpen`, web + native, from `codeReviewLeftOpen`) comes before Findings,
+open, only when the run's record of the review names changed files its agent never read
+(`coverage.unread`, each with what the review says of it) or tests it did not explain
+(`testsUnexplained`); showcase: `code-review-left-open`. The badge reads
 the run's ledger verdict first (`codeReviewVerdictOf`; `OverallSignoff.codeReview`
 for the story's, the step's `entry.review` in the pipeline) — a restart strips a
 filing's own verdict — then the filing's, and the headline's opening word only

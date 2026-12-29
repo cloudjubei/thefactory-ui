@@ -114,6 +114,7 @@ import { MACHINE_TOOLS_VIEWS } from './machineToolsViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
 import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
 import { SIGNOFF_READING_VIEWS } from './signoffReadingViews'
+import { CODE_REVIEW_LEFT_OPEN_VIEWS } from './codeReviewLeftOpenViews'
 import { AGENT_DEFERRED_NEEDS_YOU_VIEWS } from './agentDeferredNeedsYouViews'
 import { HOST_PROOF_VIEWS } from './hostProofViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
@@ -860,6 +861,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SUPERSEDED_FILINGS_VIEWS,
   ...PROOF_SCOPE_VIEWS,
   ...SIGNOFF_READING_VIEWS,
+  ...CODE_REVIEW_LEFT_OPEN_VIEWS,
   ...AGENT_DEFERRED_NEEDS_YOU_VIEWS,
   ...HOST_PROOF_VIEWS,
   ...PLAN_WINDOW_VIEWS,
