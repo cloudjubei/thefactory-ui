@@ -75,7 +75,11 @@ describe('mcpServerHost', () => {
 })
 
 describe('mcpServerDraftProblem', () => {
-  const draft = { name: 'Zephi', url: 'https://mcp.zephi.example.com/mcp', authType: 'oauth' as const }
+  const draft = {
+    name: 'Zephi',
+    url: 'https://mcp.zephi.example.com/mcp',
+    authType: 'oauth' as const,
+  }
 
   it('passes a named https server', () => {
     expect(mcpServerDraftProblem(draft, [])).toBeUndefined()
