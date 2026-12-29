@@ -23,9 +23,10 @@ export function goalNumber(value: number | undefined): string {
   return value === undefined ? GOAL_LOOP_NO_NUMBER : value.toLocaleString('en-US')
 }
 
-/** A charge: `$19.70`. Pure. */
-export function goalCost(usd: number): string {
-  return formatCostUSD(usd) ?? GOAL_LOOP_NO_NUMBER
+/** A charge: `$19.70`, or `about $19.70` while a part of it is an estimate. Pure. */
+export function goalCost(usd: number, estimatedUsd?: number): string {
+  const cost = formatCostUSD(usd) ?? GOAL_LOOP_NO_NUMBER
+  return estimatedUsd ? GOAL_LOOP_COPY.about(cost) : cost
 }
 
 /** A budget in whole dollars, with its cents only when it has some: `$1,250`. Pure. */
@@ -46,6 +47,13 @@ export function goalDuration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
 }
 
+/** `22 to 41m`, `52m to 1h 10m`, or one time where both read the same. Pure. */
+export function goalDurationRange(leastMs: number, mostMs: number): string {
+  const [least, most] = [goalDuration(leastMs), goalDuration(mostMs)]
+  if (least === most) return least
+  return GOAL_LOOP_COPY.range(Math.round(mostMs / MIN_MS) < 60 ? least.slice(0, -1) : least, most)
+}
+
 /** `12 min ago`, `22 h ago`, `3 days ago`. Pure. */
 export function goalAgo(now: number, then: number): string {
   const ms = Math.max(0, now - then)
@@ -62,6 +70,11 @@ export function goalDay(at: number): string {
 /** `08:24`, in the reader's own time zone. Pure. */
 export function goalTime(at: number): string {
   return TIME.format(at)
+}
+
+/** `15:05`, or `25 Dec, 15:05` on another day than `now`. Pure. */
+export function goalClock(at: number, now: number): string {
+  return goalDay(at) === goalDay(now) ? goalTime(at) : goalStamp(at)
 }
 
 /** `24 Dec, 08:24`. Pure. */

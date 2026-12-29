@@ -148,6 +148,10 @@ const SENTENCES: readonly string[] = [
     goalChanged: REFUSED.goalChanged(['test/a.test.ts']),
     budget: REFUSED.budget(40),
     noListPrice: REFUSED.noListPrice('opus'),
+    agentTwice: REFUSED.agentTwice('Codex · gpt-5'),
+    agentCap: REFUSED.agentCap('Codex · gpt-5', 40),
+    shortModelName: REFUSED.shortModelName('opus', []),
+    modelRoutesItself: REFUSED.modelRoutesItself('auto', []),
   }),
 ]
 
@@ -172,7 +176,7 @@ describe('the Loop tab against the routes', () => {
     expect([...read, ...made].flatMap(problemsOf)).toEqual([])
   })
 
-  it('leaves out no route of a loop: approving a goal is a card in the project’s chat', () => {
+  it('leaves out no route of a loop but two: a goal is approved on a card in the project’s chat, and the list of agents has no screen yet', () => {
     const all = [...operations].filter(([route]) => /\/goal(s|-loops?)(\/|$)/.test(route))
     const called = new Set([...ACTS, LOOK].map(({ operation }) => operation))
     expect(
@@ -180,7 +184,7 @@ describe('the Loop tab against the routes', () => {
         .map(([, name]) => name)
         .filter((name) => !called.has(name))
         .sort(),
-    ).toEqual(['ApproveGoal', 'GetGoalLoop'])
+    ).toEqual(['ApproveGoal', 'GetGoalLoop', 'SetGoalLoopAgents'])
   })
 
   it.each(ACTS)('$name says every refusal in the backend’s words', async (action) => {

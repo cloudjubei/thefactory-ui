@@ -1,4 +1,9 @@
-import type { GoalLoopAnswer, GoalLoopView, ProcessRun } from 'thefactory-tools/types'
+import type {
+  GoalAgentView,
+  GoalLoopAnswer,
+  GoalLoopView,
+  ProcessRun,
+} from 'thefactory-tools/types'
 import type {
   GitDiffSummary,
   RaiseGoalLoopBudgetData,
@@ -16,9 +21,12 @@ import {
 } from './fixtures/goalLoopConstants'
 import {
   fakeFreshGoalLoop,
+  fakeGoalAgentModel,
   fakeGoalBatchBroughtIn,
   fakeGoalBatchTakenOff,
   fakeGoalLoopDiffOf,
+  fakeGoalLoopInstalling,
+  fakeGoalLoopOnClock,
   fakeGoalLoopScene,
   fakeGoalLoopStopped,
   fakeGoalLoopWithRound,
@@ -34,14 +42,16 @@ type Refuse = FakeRouteRequest['refuse']
 export interface FakeGoalLoopsOptions {
   scene?: string
   now?: () => number
+  /** Moves the loop on by itself this often; without it only a read does. */
+  tickMs?: number
   emit?: (event: string, data: unknown) => void
 }
 
 /**
  * The fake's one goal loop, on the project the clients open first: it stands in
  * one of the scenes, and every action of the person moves it on as the real
- * driver would, minus the hours of work between. Each change goes out over the
- * socket. Any other project has no goal yet. One per route table, so each fake
+ * driver would. A loop at work goes on with the clock: its steps, runs and
+ * turns take their usual times. Each change goes out over the socket. Any other project has no goal yet. One per route table, so each fake
  * server starts from its scene.
  */
 export class FakeGoalLoops {
@@ -49,13 +59,14 @@ export class FakeGoalLoops {
   private readonly _emit: (event: string, data: unknown) => void
   private _scene: FakeGoalLoopSceneId
   private _answer: GoalLoopAnswer
-  /** What the loop waited for when it was stopped: it waits for it again once started again. */
-  private _stoppedAt: { state: GoalLoopView['state']; waits: GoalLoopView['waits'] } | undefined
+  /** The loop as it was when it was stopped: what it waited for it waits for again once started again. */
+  private _stoppedAt: GoalLoopView | undefined
   private _started = 0
 
   constructor({
     scene = FAKE_GOAL_LOOP_START_SCENE,
     now = Date.now,
+    tickMs,
     emit = () => {},
   }: FakeGoalLoopsOptions = {}) {
     if (!isFakeGoalLoopScene(scene)) throw new Error(REFUSED.noScene(scene, FAKE_GOAL_LOOP_SCENES))
@@ -63,6 +74,9 @@ export class FakeGoalLoops {
     this._emit = emit
     this._scene = scene
     this._answer = fakeGoalLoopScene(scene, { now: now() })
+    if (tickMs === undefined) return
+    const timer = setInterval(() => this.tick(), tickMs)
+    ;(timer as unknown as { unref?: () => void }).unref?.()
   }
 
   /** The scene shown last, and every one there is. */
@@ -80,7 +94,16 @@ export class FakeGoalLoops {
     return this._write(fakeGoalLoopScene(scene, { now: this._now() }))
   }
 
+  /** Move the loop on to the present moment, and say so where that changed anything. */
+  tick(): void {
+    const { loop } = this._answer
+    if (!loop) return
+    const next = fakeGoalLoopOnClock(loop, this._now())
+    if (JSON.stringify(next) !== JSON.stringify(loop)) this._put(next)
+  }
+
   read(projectId: string, refuse: Refuse): GoalLoopAnswer {
+    this.tick()
     if (projectId === FAKE_PROJECT_ID) return this._answer
     if (FAKE_GROUPS.some((group) => group.id === projectId)) return refuse(400, REFUSED.group)
     if (!FAKE_PROJECTS.some((project) => project.id === projectId)) {
@@ -106,18 +129,27 @@ export class FakeGoalLoops {
       goal,
       { now: this._now(), budgetUsd },
     )
+    const at = { startedAt: this._now(), now: this._now(), isKnown: false }
     const { runner, cliTool, cliModel } = body
-    const agent: GoalLoopView['agent'] =
-      runner === 'cli'
-        ? { runner, ...(cliTool ? { cli: cliTool } : {}), ...(cliModel ? { model: cliModel } : {}) }
-        : fresh.agent
-    return this._put(this._nextRound({ ...fresh, agent }))
+    if (runner !== 'cli') return this._put(fakeGoalLoopInstalling(fresh, at))
+    const { turnLimit } = fresh.agents[0]!
+    const agent: GoalAgentView = {
+      runner,
+      ...(cliTool ? { cli: cliTool } : {}),
+      ...(cliModel ? { model: cliModel } : {}),
+      turnLimit,
+      name: [cliTool, cliModel].filter(Boolean).join(' · '),
+      spentUsd: 0,
+    }
+    return this._put(
+      fakeGoalLoopInstalling({ ...fresh, agent: fakeGoalAgentModel(agent), agents: [agent] }, at),
+    )
   }
 
   stop(loopId: string, refuse: Refuse): GoalLoopAnswer {
     const loop = this._loop(loopId, refuse)
     if (this._isOver(loop)) return refuse(409, REFUSED.alreadyEnded)
-    this._stoppedAt = { state: loop.state, waits: loop.waits }
+    this._stoppedAt = loop
     return this._put(fakeGoalLoopStopped(loop, this._now()))
   }
 
@@ -132,6 +164,7 @@ export class FakeGoalLoops {
         state: before.state,
         line: before.waits.text,
         waits: before.waits,
+        ...(before.work ? { work: before.work } : {}),
       })
     }
     return this._put(
@@ -153,13 +186,7 @@ export class FakeGoalLoops {
         fakeGoalLoopWithRound(
           { ...loop, rounds, spentUsd: loop.spentUsd - open.costUsd },
           open.batch,
-          {
-            step: 'Measure',
-            detail: TEXT.allTests,
-            startedAt: open.startedAt,
-            since: this._now(),
-            costUsd: open.costUsd,
-          },
+          { startedAt: open.startedAt, now: this._now(), measuredSince: this._now() },
         ),
       )
     }
@@ -193,7 +220,7 @@ export class FakeGoalLoops {
     }
     const signedOff = fakeGoalBatchBroughtIn(loop)
     if (pack.after > loop.target) return this._put(this._nextRound(signedOff))
-    const { waits: _waits, ...rest } = signedOff
+    const { waits: _waits, work: _work, ...rest } = signedOff
     return this._put({ ...rest, state: 'reached', line: TEXT.endedTarget })
   }
 
@@ -232,12 +259,9 @@ export class FakeGoalLoops {
 
   /** The next round at work: in a new batch, unless the open one goes on. */
   private _nextRound(loop: GoalLoopView, batch = this._nextBatch(loop)): GoalLoopView {
-    return fakeGoalLoopWithRound(loop, batch, {
-      step: 'Build',
-      detail: TEXT.attempt(1),
-      since: this._now(),
-      costUsd: 0,
-    })
+    const agents = loop.agents.map(({ away: _away, ...agent }) => agent)
+    const now = this._now()
+    return fakeGoalLoopWithRound({ ...loop, agents }, batch, { startedAt: now, now })
   }
 
   private _put(loop: GoalLoopView): GoalLoopAnswer {

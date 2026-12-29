@@ -26,9 +26,10 @@ export type GoalLoopPageProps = {
   onAsk?: () => void
 }
 
+/** On a small screen the columns are gone and their cards stand among the page's own, where `order` moves them. */
 function TwoColumns({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-3.5 @max-[981px]:grid-cols-[minmax(0,1fr)_270px] @max-[761px]:grid-cols-[minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-3.5 @max-[981px]:grid-cols-[minmax(0,1fr)_270px] @max-[761px]:grid-cols-[minmax(0,1fr)] @max-[521px]:contents">
       {children}
       <div className="flex min-w-0 flex-col gap-3.5 @max-[521px]:contents">{side}</div>
     </div>
@@ -122,15 +123,26 @@ export default function GoalLoopPage({
                 <GoalLoopNeedsYou needs={dashboard.needs} onReview={loop.openSignOff} />
               ) : null}
               <GoalLoopWorkingNow
-                live={dashboard.live}
+                work={dashboard.work}
                 quiet={dashboard.quiet}
+                className="@max-[521px]:-order-1"
                 {...(onOpenRun ? { onOpenRun } : {})}
               />
             </>
           }
         >
-          <GoalLoopCard title={dashboard.chart.title} meta={dashboard.chart.meta}>
-            <GoalLoopChartView chart={dashboard.chart.data} onOpenRound={loop.openRound} />
+          <GoalLoopCard
+            title={dashboard.chart.title}
+            meta={dashboard.chart.meta}
+            {...(dashboard.chart.empty ? { className: 'flex flex-col self-stretch' } : {})}
+          >
+            {dashboard.chart.empty ? (
+              <div className="mx-4 mb-4 grid min-h-[150px] flex-1 place-items-center rounded-lg border border-dashed border-(--border-default) text-center text-(--text-muted)">
+                {dashboard.chart.empty}
+              </div>
+            ) : (
+              <GoalLoopChartView chart={dashboard.chart.data} onOpenRound={loop.openRound} />
+            )}
           </GoalLoopCard>
         </TwoColumns>
         <TwoColumns side={<GoalLoopGoal goal={dashboard.goal} />}>

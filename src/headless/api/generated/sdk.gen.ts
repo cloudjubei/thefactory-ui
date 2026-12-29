@@ -1967,6 +1967,9 @@ import type {
   SetColleagueReviewSourceSettingsData,
   SetColleagueReviewSourceSettingsErrors,
   SetColleagueReviewSourceSettingsResponses,
+  SetGoalLoopAgentsData,
+  SetGoalLoopAgentsErrors,
+  SetGoalLoopAgentsResponses,
   SetGroupManagerDefaultsData,
   SetGroupManagerDefaultsErrors,
   SetGroupManagerDefaultsResponses,
@@ -5696,7 +5699,7 @@ export const reviveGoalLoop = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Carry on a loop that waits because its host failed twice in a row, or because its kept rounds did not hold on the project as it is now.
+ * Carry on a loop that waits because its host failed twice in a row, because none of its agents could work, or because its kept rounds did not hold on the project as it is now.
  */
 export const goOnGoalLoop = <ThrowOnError extends boolean = false>(
   options: Options<GoOnGoalLoopData, ThrowOnError>,
@@ -5726,6 +5729,27 @@ export const raiseGoalLoopBudget = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/goal-loops/{loopId}/budget',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Give a loop its agents in the order they are to be used, whether it works, waits or has ended; an ended one stays so until it is started again. From the next round on each round goes to the first that can work: one under way keeps its agent. Nobody is away in a saved list, and a loop that waited for an agent goes on. Refused (400) when the list is empty, names an agent twice, one without a list price or a login, or a share that covers no round; 409 when the loop has other agents than were last read, or a stored API model is another by now.
+ */
+export const setGoalLoopAgents = <ThrowOnError extends boolean = false>(
+  options: Options<SetGoalLoopAgentsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetGoalLoopAgentsResponses,
+    SetGoalLoopAgentsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/agents',
     ...options,
     headers: {
       'Content-Type': 'application/json',

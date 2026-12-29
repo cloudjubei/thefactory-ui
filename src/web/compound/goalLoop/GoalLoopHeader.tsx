@@ -48,9 +48,9 @@ function HeaderButton({
 }
 
 /**
- * The loop's header: its name and state, since when it runs and on which agent,
- * and Stop — which asks under the header before anything ends — or, once it was
- * stopped, Start again.
+ * The loop's header: its name and state, since when it runs, what it does now in
+ * one line, its agent, and Stop — which asks under the header before anything
+ * ends — or, once it was stopped, Start again.
  */
 export default function GoalLoopHeader({
   header,
@@ -84,6 +84,24 @@ export default function GoalLoopHeader({
         <>
           <span>{header.kind}</span>
           <span className="text-(--text-muted)">{header.since}</span>
+          {header.now ? (
+            <span
+              className="font-semibold @max-[521px]:basis-full"
+              style={{ color: `var(--status-${header.now.tone}-soft-fg)` }}
+            >
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-[7px] rounded-full"
+                style={{
+                  background:
+                    header.now.tone === 'queued'
+                      ? 'var(--border-strong)'
+                      : `var(--status-${header.now.tone}-bg)`,
+                }}
+              />
+              {header.now.text}
+            </span>
+          ) : null}
         </>
       }
       trailing={

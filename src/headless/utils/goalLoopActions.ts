@@ -7,7 +7,7 @@ const { stop, signOff } = GOAL_LOOP_COPY
 
 /** The loop going on by itself again, with nothing asked of the person. */
 function goingOn(loop: GoalLoopView): GoalLoopView {
-  const { waits: _waits, line: _line, ...rest } = loop
+  const { waits: _waits, line: _line, work: _work, ...rest } = loop
   return { ...rest, state: 'working' }
 }
 
@@ -41,7 +41,7 @@ const droppedSteps = (steps: GoalRoundView['steps']): GoalRoundView['steps'] =>
 
 function stopped(loop: GoalLoopView, now: number): GoalLoopView {
   if (!goalLoopCanStop(loop)) return loop
-  const { live: _live, waits: _waits, ...rest } = loop
+  const { live: _live, waits: _waits, work: _work, signOffIn: _signOffIn, ...rest } = loop
   const drop = (round: GoalRoundView): GoalRoundView =>
     round.result
       ? round
@@ -88,7 +88,8 @@ export function applyGoalLoopAction(
         return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy(action.note)))
       }
       const next = goingOn(broughtIn(loop, pack.rounds))
-      return pack.after <= loop.target ? { ...next, state: 'reached' } : next
+      if (pack.after <= loop.target) return { ...next, state: 'reached' }
+      return { ...next, work: { at: 'bring-in', since: now, steps: [] } }
     }
   }
 }

@@ -242,14 +242,16 @@ export function groupTabIndicator(
   return { kind: 'none' }
 }
 
-/** The Loop row: one while the project's loop needs the person, moving while it works by itself. */
-function loopTabIndicator(state: GoalLoopNavState): NavRowIndicator {
-  if (!state) return { kind: 'none' }
+/** The Loop row: one while the project's loop needs the person, moving while it works by itself, still while it waits. */
+function loopTabIndicator(loop: GoalLoopNavState): NavRowIndicator {
+  if (!loop) return { kind: 'none' }
+  const title = loop.line ?? GOAL_LOOP_COPY.nav[loop.state]
+  if (loop.state === 'waiting') return { kind: 'paused', title }
   const badge =
-    state === 'needs'
+    loop.state === 'needs'
       ? { parts: [{ channel: 'processes' as const, count: 1 }] }
       : { parts: [], running: 'processes' as const }
-  return { kind: 'ink', badge: { ...badge, rollup: false }, title: GOAL_LOOP_COPY.nav[state] }
+  return { kind: 'ink', badge: { ...badge, rollup: false }, title }
 }
 
 /** The Deployment row: the deployments that wait on the person, in the needs-you count. */

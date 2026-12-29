@@ -35,11 +35,14 @@ const answer = (scene: FakeGoalLoopSceneId) => fakeGoalLoopScene(scene, { now })
 const loopOf = (scene: FakeGoalLoopSceneId): GoalLoopView => answer(scene).loop!
 const page = (scene: FakeGoalLoopSceneId) =>
   goalLoopDashboard(loopOf(scene), { now, look: loopOf(scene).look })
-const WITH_LOOP = FAKE_GOAL_LOOP_SCENES.filter((scene) => scene !== 'none')
+/** The scenes of a loop that has ended a round. */
+const WITH_LOOP = FAKE_GOAL_LOOP_SCENES.filter(
+  (scene) => scene !== 'none' && !/^(installing|reading)/.test(scene),
+)
 
 describe('the sample goal loop', () => {
   it('speaks in the tools’ own words', () => {
-    const { round, reading, shown, wait, ended, environment, progress, goal, refused } =
+    const { round, reading, shown, wait, ended, environment, progress, goal, refused, agent } =
       GOAL_LOOP_TEXT
     const pairs: [string, string][] = [
       [FAKE.fewerFailing(3), round.fewerFailing(3)],
@@ -71,7 +74,17 @@ describe('the sample goal loop', () => {
       [FAKE.endedStopped, ended.stopped],
       [FAKE.dockerAway, environment.dockerAway],
       [FAKE.attempt(2), progress.attempt(2)],
-      [FAKE.allTests, progress.all],
+      [FAKE.starting, progress.starting],
+      [FAKE.tests.counted, progress.counted],
+      [FAKE.tests.all, progress.all],
+      [FAKE.tests.again, progress.again],
+      [FAKE.agentFailed('a'), round.agentFailed('a')],
+      [FAKE.planUsed, agent.planUsed],
+      [FAKE.signInLost, agent.signInLost],
+      [FAKE.apiAgent('a'), agent.api('a')],
+      [FAKE.agentIs('a', 'b'), wait.agentIs('a', 'b')],
+      [FAKE.noAgent(['a', 'b']), wait.noAgent(['a', 'b'])],
+      [FAKE.noAgentYet(['a', 'b']), wait.noAgentYet(['a', 'b'])],
       [FAKE.line('a', 3, 0), goal.line('a', 3, 0)],
       [FAKE.line('a', undefined, 0), goal.line('a', undefined, 0)],
       [FAKE.signOffAfter(3, 8), goal.signOffAfter(3, 8)],
@@ -135,6 +148,9 @@ describe('the sample goal loop', () => {
   it('closes a batch only for a reason the loop has', () => {
     const others: Partial<Record<FakeGoalLoopSceneId, Record<number, string>>> = {
       between: { 2: 'its budget, raised since' },
+      'no-agent': { 2: 'its budget, raised since' },
+      confirm: { 2: 'its budget, raised since' },
+      'bring-in': { 2: 'its budget, raised since' },
       needs: { 2: 'its budget, raised since' },
       'needs-pasted': { 2: 'its budget, raised since' },
       'not-brought-in': { 2: 'its budget, raised since' },
@@ -191,7 +207,7 @@ describe('the sample goal loop', () => {
   it('shows each state it is named after', () => {
     expect(page('working')).toMatchObject({
       header: { tone: { label: 'Working' } },
-      live: { title: 'Round 16', step: 'Measure · all tests', duration: '37m', cost: '$9.50' },
+      live: { title: 'Round 16', step: 'Measure · all tests', duration: '46m', cost: '$16.40' },
     })
     expect(page('needs').needs).toEqual({
       title: 'Sign off 3 kept changes',
@@ -201,12 +217,12 @@ describe('the sample goal loop', () => {
     expect(page('budget').tiles[3]).toMatchObject({ value: '$258', sub: 'of $260', spent: true })
     expect(page('reached').banner?.title).toBe('Target reached: 0')
     expect(page('stopped').header).toMatchObject({ canStartAgain: true, canStop: false })
-    expect(page('ended')).toMatchObject({ quiet: 'Stopped: 3 rounds without a keep' })
+    expect(page('ended')).toMatchObject({ work: { line: 'Stopped: 3 rounds without a keep' } })
     expect(page('host-fault').banner).toMatchObject({
       title: 'The last round could not be measured, twice',
       body: 'Docker is not running. The round’s work is safe and nothing was decided.',
     })
-    expect(page('host-fault').since).toMatchObject({ rounds: '2 rounds', cost: '$44.20' })
+    expect(page('host-fault').since).toMatchObject({ rounds: '2 rounds', cost: '$51.10' })
     expect(page('not-started').banner).toMatchObject({
       title: 'The loop could not go on, twice',
       body: 'Its agent did not start. Nothing kept was lost.',
@@ -301,7 +317,7 @@ describe('the sample goal loop', () => {
       title: 'What breaks? · Round 16',
       goalRound: { loopId: loopOf('working').id, round: 16 },
     })
-    expect(run.totals).toMatchObject({ costUsd: 9.5, workMs: 37 * 60_000 })
+    expect(run.totals).toMatchObject({ costUsd: 16.4, workMs: 46 * 60_000 })
     expect(run.plan.steps.map(({ id, name, kind }) => ({ id, name, kind }))).toEqual(
       GOAL_ROUND_PROCESS_DEFINITION.steps.map(({ id, name, kind }) => ({ id, name, kind })),
     )

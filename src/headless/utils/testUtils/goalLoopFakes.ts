@@ -1,4 +1,9 @@
-import type { GoalLoopAnswer, GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
+import type {
+  GoalAgentView,
+  GoalLoopAnswer,
+  GoalLoopView,
+  GoalRoundView,
+} from 'thefactory-tools/types'
 
 const HOUR = 3_600_000
 
@@ -19,6 +24,7 @@ export const goalRound = (n: number, over: Partial<GoalRoundView> = {}): GoalRou
   n,
   batch: 1,
   runId: `run-${n}`,
+  agent: { runner: 'cli', cli: 'codex', model: 'gpt-5' },
   result: 'dropped',
   tried: `Try ${n}`,
   why: 'no gain',
@@ -73,6 +79,15 @@ export const GOAL_ROUNDS: readonly GoalRoundView[] = [
 
 export const GOAL_NOW = goalAt(60)
 
+export const GOAL_AGENT: GoalAgentView = {
+  runner: 'cli',
+  cli: 'codex',
+  model: 'gpt-5',
+  turnLimit: { limitTurns: true, maxTurns: 50 },
+  name: 'Codex · gpt-5',
+  spentUsd: 44,
+}
+
 export const goalLoop = (over: Partial<GoalLoopView> = {}): GoalLoopView => ({
   id: 'loop-1',
   projectId: 'shop',
@@ -84,6 +99,7 @@ export const goalLoop = (over: Partial<GoalLoopView> = {}): GoalLoopView => ({
   state: 'working',
   startedAt: GOAL_T0,
   agent: { runner: 'cli', cli: 'codex', model: 'gpt-5' },
+  agents: [GOAL_AGENT],
   start: 20,
   now: 15,
   target: 5,

@@ -53,7 +53,7 @@ import {
 } from '../utils/testUtils/goalLoopFakes'
 import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
 import { useGoalLoop } from './useGoalLoop'
-import { useGoalLoopNavState } from './useGoalLoopNavState'
+import { useGoalLoopNavState, useGoalRoundLine } from './useGoalLoopNavState'
 
 const EMPTY_DIFF = { baseRef: '', headRef: '', files: [], insertions: 0, deletions: 0 }
 const now = () => GOAL_NOW
@@ -341,16 +341,42 @@ describe('a phone’s page while its app is in the background', () => {
   })
 })
 
+describe('useGoalRoundLine', () => {
+  const goalRound = { goalId: 'g', goalVersion: 1, goalHash: 'h', loopId: 'loop-1', round: 5 }
+  const line = async (run: Parameters<typeof useGoalRoundLine>[0]) => {
+    const { result } = renderHook(() => useGoalRoundLine(run))
+    await act(async () => {})
+    return result.current
+  }
+
+  it('says of the round at work what its loop says, and nothing of any other run', async () => {
+    const steps = [{ name: 'Build', state: 'now' }] as const
+    const work = { at: 'round', round: 5, steps: [...steps] } as const
+    api.readGoalLoop.mockResolvedValue(
+      goalAnswer(goalLoopAtWork({ work: { ...work, steps: [...steps] } })),
+    )
+    const run = { id: 'run-5', projectId: 'shop', status: 'running', goalRound } as const
+    expect(await line(run)).toBe('Round 5: Build')
+    expect(await line({ ...run, id: 'run-4' })).toBeUndefined()
+    expect(await line({ ...run, status: 'succeeded' })).toBeUndefined()
+  })
+
+  it('reads no loop for a run that is no round', async () => {
+    expect(await line({ id: 'run-5', projectId: 'elsewhere', status: 'running' })).toBeUndefined()
+    expect(api.readGoalLoop).not.toHaveBeenCalled()
+  })
+})
+
 describe('useGoalLoopNavState', () => {
   it('follows the project’s loop, and no other project’s', async () => {
     api.readGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
     const { result } = renderHook(() => useGoalLoopNavState('shop'))
     await act(async () => {})
-    expect(result.current).toBe('working')
+    expect(result.current?.state).toBe('working')
     act(() => socket.update?.({ ...goalAnswer(), projectId: 'other' }))
-    expect(result.current).toBe('working')
+    expect(result.current?.state).toBe('working')
     act(() => socket.update?.(goalAnswer(goalLoopAtSignOff())))
-    expect(result.current).toBe('needs')
+    expect(result.current?.state).toBe('needs')
   })
 
   it('reads nothing without a project', async () => {

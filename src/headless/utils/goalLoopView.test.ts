@@ -21,6 +21,7 @@ import {
   goalTestLine,
 } from './goalLoopView'
 import {
+  GOAL_AGENT,
   GOAL_NOW,
   GOAL_ROUNDS,
   GOAL_T0,
@@ -150,6 +151,17 @@ describe('the four tiles', () => {
     expect(tiles(goalLoop({ rounds: [goalRound(1)] })).rounds!.sub).toBe('0 kept')
   })
 
+  it('says that a part of what was spent is an estimate', () => {
+    expect(tiles(goalLoop({ estimatedUsd: 3 })).budget!.sub).toBe('of $200, a part estimated')
+  })
+
+  it('has words in place of a chart only until there is something to draw', () => {
+    const fresh = page(goalLoop({ start: undefined, now: undefined, rounds: [] }))
+    expect(fresh.chart.empty).toBe('The line begins with the starting point.')
+    expect(page(goalLoop({ rounds: [] })).chart).not.toHaveProperty('empty')
+    expect(page(goalLoop({ start: undefined })).chart).not.toHaveProperty('empty')
+  })
+
   it('makes up no number before the first reading', () => {
     const fresh = tiles(goalLoop({ start: undefined, now: undefined, rounds: [] }))
     expect(fresh.measure).toMatchObject({ value: '—', sub: 'not read yet' })
@@ -234,6 +246,34 @@ describe('the banner', () => {
     })
   })
 
+  it('asks nothing while an agent comes back by itself, and names each reason when none does', () => {
+    const agents = [{ ...GOAL_AGENT, away: { why: 'its sign-in is lost' } }]
+    const forAgent = (until?: number) =>
+      goalLoop({
+        state: 'needs',
+        agents,
+        waits: {
+          kind: 'host-fault',
+          text: 'No agent can work.',
+          since: GOAL_NOW,
+          forAgent: true,
+          ...(until ? { until } : {}),
+        },
+      })
+    const back = page(forAgent(GOAL_NOW + 1))
+    expect(back).not.toHaveProperty('banner')
+    expect(back.header.tone).toEqual({ label: 'Waiting', tone: 'queued' })
+    expect(back.quiet).toBe(back.work!.line)
+    expect(page(forAgent()).header.tone.label).toBe('Needs you')
+    expect(page(forAgent()).banner).toEqual({
+      kind: 'fault',
+      tone: 'on_hold',
+      title: 'No agent can work',
+      body: 'Codex · gpt-5: its sign-in is lost. Put one right, then go on. Nothing kept was lost.',
+      actions: [{ kind: 'go-on', label: 'Go on' }],
+    })
+  })
+
   it('offers two amounts to a spent budget, and a new loop at the target', () => {
     expect(page(goalLoop({ state: 'budget', spentUsd: 190.4 })).banner).toMatchObject({
       body: '$190.40 of $200, not enough for another round. The loop waits.',
@@ -276,6 +316,19 @@ describe('needs you and working now', () => {
       runId: 'run-5',
     })
     expect(page(goalLoopAtWork())).not.toHaveProperty('quiet')
+  })
+
+  it('shows its steps, and says the same line in the header', () => {
+    const steps = [{ name: 'Build', state: 'now' }] satisfies NonNullable<
+      GoalLoopView['work']
+    >['steps']
+    const loop = goalLoopAtWork({
+      work: { at: 'round', round: 5, steps, agent: { name: 'x', turn: 3 } },
+    })
+    expect(page(loop).work).toMatchObject({ title: 'Round 5', line: 'Round 5: Build, turn 3' })
+    expect(page(loop).header.now).toEqual({ text: 'Round 5: Build, turn 3', tone: 'running' })
+    expect(page(goalLoop())).not.toHaveProperty('work')
+    expect(page(goalLoop()).header).not.toHaveProperty('now')
   })
 
   it('says why nothing works', () => {
@@ -338,6 +391,20 @@ describe('the rounds’ list', () => {
     expect(rows(goalLoop({ rounds }), { all: true })).toMatchObject({ more: 'Show fewer' })
     expect(rows(goalLoop({ rounds }), { all: true }).rows).toHaveLength(9)
     expect(rows(goalLoop({ rounds: rounds.slice(1) }))).not.toHaveProperty('more')
+  })
+
+  it('says what stands there before a round has ended, and that an amount is an estimate', () => {
+    expect(rows(goalLoop({ start: undefined, rounds: [] })).empty).toBe(
+      'None yet. Round 1 starts by itself once the starting point is read.',
+    )
+    const first = goalLoop({ rounds: [goalRound(1, { result: undefined })] })
+    expect(rows(first).empty).toBe('None yet.')
+    expect(rows(goalLoop())).not.toHaveProperty('empty')
+    const [row] = rows(goalLoop({ rounds: [goalRound(1, { estimatedUsd: 2 })] })).rows
+    expect(row!.cost).toBe('about $10.00')
+    expect(goalRoundPanel(goalLoop({ rounds: [goalRound(1, { estimatedUsd: 2 })] }), 1)!.cost).toBe(
+      'about $10.00',
+    )
   })
 
   it('dates a round without a recorded end where it began', () => {
@@ -457,6 +524,8 @@ describe('a round opened', () => {
     expect(note(goalLoop())).toBe(kept)
     expect(note(waiting('host-fault', 'x'))).toBe(kept)
     expect(note(waiting('host-fault', 'x', { rounds: goalLoopAtWork().rounds }))).toBe(keptOnly)
+    expect(note(goalLoop({ work: { at: 'confirm', steps: [] } }))).toBe(keptOnly)
+    expect(note(goalLoop({ work: { at: 'bring-in', steps: [] } }))).toBe(kept)
   })
 
   it('opens neither a round at work nor one that is not there', () => {
@@ -589,6 +658,22 @@ describe('the start card and the nav row', () => {
     expect(goalLoopStartView([], { busy: true })).toEqual({ goals: [], busy: true })
   })
 
+  it('says in one line what the loop does, and tells a wait from a question', () => {
+    const nav = (loop: GoalLoopView) => goalLoopNavState(goalAnswer(loop), GOAL_NOW)
+    const at = goalLoopAtWork({ work: { at: 'round', round: 5, steps: [] } })
+    expect(nav(at)).toEqual({ state: 'working', line: 'Round 5', runId: 'run-5' })
+    expect(nav(goalLoop())).toEqual({ state: 'working' })
+    expect(nav(goalLoop({ state: 'stopped', line: 'Stopped by you' }))).toEqual({
+      state: 'waiting',
+      line: 'Stopped by you',
+    })
+    const waits = { kind: 'host-fault', text: 'x', since: GOAL_NOW, forAgent: true } as const
+    const away = goalLoop({ state: 'needs', waits: { ...waits, until: GOAL_NOW + 1 } })
+    expect(nav(away)?.state).toBe('waiting')
+    expect(nav(goalLoop({ state: 'needs', waits }))).toMatchObject({ state: 'needs' })
+    expect(nav(goalLoop({ state: 'reached' }))).toBeUndefined()
+  })
+
   it.each([
     ['', undefined],
     ['0', undefined],
@@ -614,12 +699,13 @@ describe('the start card and the nav row', () => {
   ])('reads a budget typed as “%s” as %s', (text, usd) => expect(goalBudgetOf(text)).toBe(usd))
 
   it('marks a loop that needs the person or works, and nothing else', () => {
-    expect(goalLoopNavState(goalAnswer(goalLoopAtSignOff()))).toBe('needs')
-    expect(goalLoopNavState(goalAnswer(goalLoopAtWork()))).toBe('working')
-    for (const state of ['budget', 'reached', 'stopped', 'ended'] as const)
-      expect(goalLoopNavState(goalAnswer(goalLoop({ state })))).toBeUndefined()
-    expect(goalLoopNavState(goalAnswer())).toBeUndefined()
-    expect(goalLoopNavState(undefined)).toBeUndefined()
+    const state = (loop?: GoalLoopView) => goalLoopNavState(goalAnswer(loop), GOAL_NOW)?.state
+    expect(state(goalLoopAtSignOff())).toBe('needs')
+    expect(state(goalLoopAtWork())).toBe('working')
+    for (const over of ['budget', 'reached', 'ended'] as const)
+      expect(goalLoopNavState(goalAnswer(goalLoop({ state: over })), GOAL_NOW)).toBeUndefined()
+    expect(goalLoopNavState(goalAnswer(), GOAL_NOW)).toBeUndefined()
+    expect(goalLoopNavState(undefined, GOAL_NOW)).toBeUndefined()
   })
 })
 

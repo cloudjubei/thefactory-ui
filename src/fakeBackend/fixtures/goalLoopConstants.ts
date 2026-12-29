@@ -1,6 +1,20 @@
+import type { GoalLiveTool } from 'thefactory-tools/types'
+
 /** Every state of a goal loop the fake can show, by the id a scene and a browser run name it with. */
 export const FAKE_GOAL_LOOP_SCENES = [
+  'installing',
+  'installing-again',
+  'reading',
+  'reading-again',
+  'building',
   'working',
+  'machine',
+  'agent-away',
+  'limit',
+  'next-try',
+  'no-agent',
+  'confirm',
+  'bring-in',
   'between',
   'needs',
   'needs-pasted',
@@ -18,6 +32,33 @@ export const FAKE_GOAL_LOOP_SCENES = [
 
 /** The scene a fake backend starts in when nothing names another. */
 export const FAKE_GOAL_LOOP_START_SCENE = 'needs'
+
+/** How often a fake server moves its loop on, as often as the real one tells of an agent at work. */
+export const FAKE_GOAL_LOOP_TICK_MS = 3_000
+
+/** The turns each step of a sample round gets, and how long one of them takes. */
+export const FAKE_GOAL_TURN_LIMIT = 50
+export const FAKE_GOAL_TURN_MS = 40_000
+
+/** What the sample agent says and calls, turn by turn, over and over. */
+export const FAKE_GOAL_AGENT_TURNS: readonly { says: string; tool: GoalLiveTool }[] = [
+  {
+    says: 'The failing tests all store a function in a field first.',
+    tool: { name: 'Grep', on: 'callers of a stored function' },
+  },
+  {
+    says: 'Two unit tests fail. The link has to stay inside one class.',
+    tool: { name: 'Bash', on: 'npx vitest run src/graph' },
+  },
+  {
+    says: 'Callbacks stored in a class field have no caller yet. I link them where the field is read.',
+    tool: { name: 'Read', on: 'src/graph/callDependencies.ts' },
+  },
+  {
+    says: 'The type of the field names the class, so the link can be exact.',
+    tool: { name: 'Edit', on: 'src/graph/callDependencies.ts' },
+  },
+]
 
 /** The moment the scenes' times are counted back from in a showcase: every capture draws the same text. */
 export const FAKE_GOAL_LOOP_NOW = new Date(2026, 11, 24, 13, 55).getTime()
@@ -89,6 +130,15 @@ export const FAKE_GOAL_LOOP_TEXT = {
   notBuilt: (why: string) => `not built: ${why}`,
   reportMissing: 'the test report was missing',
   agentNotStarted: 'its agent did not start',
+  agentFailed: (why: string) => `its agent could not go on: ${why}`,
+  planUsed: 'its plan is used up for now',
+  signInLost: 'its sign-in is lost',
+  apiAgent: (model: string) => `API · ${model}`,
+  agentIs: (name: string, why: string) => `${name}: ${why}`,
+  noAgent: (whys: readonly string[]) =>
+    `No agent can work: ${whys.join('; ')}. Put one right and go on, or change the list.`,
+  noAgentYet: (whys: readonly string[]) =>
+    `No agent can work right now: ${whys.join('; ')}. It goes on by itself as soon as one can.`,
   stopped: 'stopped by you',
   rejected: (note?: string) => (note ? `rejected by you: ${note}` : 'rejected by you'),
   notConfirmed: (why: string) => `did not hold on the project as it is now: ${why}`,
@@ -113,7 +163,8 @@ export const FAKE_GOAL_LOOP_TEXT = {
   endedStopped: 'Stopped by you',
   dockerAway: 'Docker is not running.',
   attempt: (n: number) => `attempt ${n}`,
-  allTests: 'all tests',
+  starting: 'starting',
+  tests: { counted: 'counted tests', all: 'all tests', again: 'again' },
   line: (measure: string, start: number | undefined, target: number) =>
     `${measure}: ${start === undefined ? 'down to' : `${start} →`} ${target}`,
   signOffAfter: (kept: number, rounds: number) =>

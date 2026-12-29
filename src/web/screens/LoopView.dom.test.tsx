@@ -47,7 +47,7 @@ afterEach(() => {
 
 const settled = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))))
 
-async function open(scene: FakeGoalLoopSceneId) {
+async function open(scene: FakeGoalLoopSceneId, onOpenRun?: (runId: string) => void) {
   const routes = fakeBackendRoutes(new FakeBackendSocket(), { goalLoopScene: scene })
   client.setConfig({
     adapter: fakeBackendAdapter(routes, ({ route }) => {
@@ -57,10 +57,21 @@ async function open(scene: FakeGoalLoopSceneId) {
   })
   render(
     <LLMConfigsProvider storage={{ get: () => null, set: () => {}, keys: () => [] }}>
-      <LoopView projectId={FAKE_PROJECT_ID} />
+      <LoopView projectId={FAKE_PROJECT_ID} {...(onOpenRun ? { onOpenRun } : {})} />
     </LLMConfigsProvider>,
   )
   await settled()
+}
+
+/** The card “Working now”, each step as its mark, name, time and bar. */
+function workingNow() {
+  const card = within(screen.getByRole('region', { name: 'Working now' }))
+  const steps = card.getAllByRole('listitem').map((step) => ({
+    mark: within(step).getByRole('img').getAttribute('aria-label'),
+    text: step.textContent ?? '',
+    bar: within(step).queryByRole('meter')?.getAttribute('aria-valuenow'),
+  }))
+  return { card, steps }
 }
 
 async function press(name: string) {
@@ -122,5 +133,67 @@ describe('LoopView', () => {
 
     await open('none')
     expect(screen.getByRole('heading', { name: 'No loop yet' })).toBeTruthy()
+  })
+
+  it('draws the steps of a round with the one at work open, and leads to its process', async () => {
+    const onOpenRun = vi.fn()
+    await open('working', onOpenRun)
+    const { card, steps } = workingNow()
+    expect(steps.map(({ mark }) => mark)).toEqual([
+      'Done',
+      'Done',
+      'Done',
+      'Running',
+      'Not started',
+    ])
+    expect(steps.map(({ bar }) => bar !== undefined)).toEqual([false, false, false, true, false])
+    expect(steps[3]!.text).toContain('run 2 of 3 or 4')
+    expect(card.getByText('After 1 more kept round, or 4 more in all')).toBeTruthy()
+    fireEvent.click(card.getByRole('button', { name: 'Open process' }))
+    expect(onOpenRun).toHaveBeenCalledWith('fake-goal-round-16')
+  })
+
+  it('shows the agent at work in its own words, and no bar for it', async () => {
+    await open('building')
+    const [build] = workingNow().steps
+    expect(build!.text).toContain('The agent says')
+    expect(build!.text).toContain('Reads callDependencies.ts')
+    expect(build!.bar).toBeUndefined()
+  })
+
+  it.each([
+    ['installing', 'Installing the container', ['Running', 'Not started', 'Not started']],
+    ['limit', /^Agent’s limit reached, goes on at/, ['Void', 'Waiting', 'Not started']],
+    ['machine', 'Round 16: Checks, waits its turn', ['Done', 'Waiting', 'Not started']],
+    ['needs', 'Your sign-off, 3 kept changes', ['Done', 'Done', 'Needs you', 'Not started']],
+    ['stopped', 'Stopped by you', ['Waiting']],
+  ] as const)(
+    '%s: says the same line in the header, over its steps',
+    async (scene, line, marks) => {
+      await open(scene)
+      const header = within(screen.getByRole('banner'))
+      expect(header.getByText(line)).toBeTruthy()
+      expect(
+        workingNow()
+          .steps.map(({ mark }) => mark)
+          .slice(0, marks.length),
+      ).toEqual(marks)
+    },
+  )
+
+  it('says why the chart and the rounds are empty before the first reading', async () => {
+    await open('reading')
+    expect(screen.getByText('The line begins with the starting point.')).toBeTruthy()
+    expect(screen.getByText(/^None yet\. Round 1 starts by itself/)).toBeTruthy()
+  })
+
+  it('asks nothing at a limit that ends by itself, and offers Go on where none does', async () => {
+    await open('limit')
+    expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull()
+    cleanup()
+    await open('no-agent')
+    await press('Go on')
+    expect(sent()).toEqual(['POST /api/v1/goal-loops/{loopId}/go-on'])
+    expect(workingNow().steps[0]!.text).toContain('Build')
   })
 })

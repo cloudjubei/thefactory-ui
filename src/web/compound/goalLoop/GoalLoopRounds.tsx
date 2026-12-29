@@ -55,6 +55,9 @@ export default function GoalLoopRounds({ rounds, onOpenRound }: GoalLoopRoundsPr
         />
       }
     >
+      {rounds.empty ? (
+        <div className="px-4 pt-1 pb-4 text-(--text-secondary)">{rounds.empty}</div>
+      ) : null}
       <div>
         {rounds.rows.map((row) => (
           <Fragment key={row.n}>

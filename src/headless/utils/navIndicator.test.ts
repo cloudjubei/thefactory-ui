@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ZERO_BADGE_COUNTS, type BadgeCounts } from '../hooks/useBadgeCountsCore'
+import type { GoalLoopNavState } from './goalLoopViewTypes'
 import type { BadgeState } from './badgeAggregationTypes'
 import type { GroupTabKey, ShellTabKey } from './shellNav'
 import {
@@ -690,21 +691,28 @@ describe('groupTabIndicator', () => {
 })
 
 describe('the Loop row', () => {
-  const row = (goalLoop?: 'needs' | 'working') =>
+  const row = (goalLoop?: GoalLoopNavState) =>
     shellTabIndicator('loop', counts(), { viewing: false, goalLoop })
 
   it('counts the one loop that needs the person, and moves while it works', () => {
-    expect(row('needs')).toEqual({
+    expect(row({ state: 'needs' })).toEqual({
       kind: 'ink',
       badge: { parts: [{ channel: 'processes', count: 1 }], rollup: false },
       title: '1 loop needs you',
     })
-    expect(row('working')).toEqual({
+    expect(row({ state: 'working' })).toEqual({
       kind: 'ink',
       badge: { parts: [], running: 'processes', rollup: false },
       title: 'The loop is working',
     })
     expect(row()).toEqual({ kind: 'none' })
+  })
+
+  it('says the loop’s own line where it has one, and stands still while it waits', () => {
+    const line = 'Agent’s limit reached, goes on at 15:05'
+    expect(row({ state: 'waiting', line })).toEqual({ kind: 'paused', title: line })
+    expect(row({ state: 'waiting' })).toEqual({ kind: 'paused', title: 'The loop waits' })
+    expect(row({ state: 'working', line })).toMatchObject({ kind: 'ink', title: line })
   })
 })
 

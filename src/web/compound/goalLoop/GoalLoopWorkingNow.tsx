@@ -1,47 +1,70 @@
-import { GOAL_LOOP_COPY, type GoalLoopLiveView } from '../../../headless'
+import { GOAL_LOOP_COPY, type GoalLoopWork } from '../../../headless'
 import CostChip from '../chips/CostChip'
-import DurationChip from '../chips/DurationChip'
-import StatusMarker from '../process/StatusMarker'
 import GoalLoopCard from './GoalLoopCard'
+import GoalLoopWorkSteps from './GoalLoopWorkSteps'
 
 export type GoalLoopWorkingNowProps = {
-  live: GoalLoopLiveView | undefined
-  /** What stands here without a round at work. */
+  work: GoalLoopWork | undefined
+  /** What stands here without any steps to show. */
   quiet: string | undefined
   /** Opens the round's own process; no link without it. */
   onOpenRun?: (runId: string) => void
+  className?: string
 }
 
-/** The round at work: what it tries, the step it is on, its time and cost, and the way to its process. */
-export default function GoalLoopWorkingNow({ live, quiet, onOpenRun }: GoalLoopWorkingNowProps) {
+/** What the loop does now: its steps with the one at work open, what the round used, the way to its process, and when it next needs the person. */
+export default function GoalLoopWorkingNow({
+  work,
+  quiet,
+  onOpenRun,
+  className,
+}: GoalLoopWorkingNowProps) {
   const { title, openProcess } = GOAL_LOOP_COPY.now
-  return (
-    <GoalLoopCard title={title}>
-      {live ? (
-        <div className="flex gap-2.5 border-t border-(--border-subtle) px-4 pt-2.5 pb-3">
-          <StatusMarker shape="ring" tone="running" spin />
-          <div className="flex min-w-0 flex-col items-start gap-[3px]">
-            <b className="font-bold">{live.title}</b>
-            {live.tried ? <span>{live.tried}</span> : null}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-medium text-(--status-running-soft-fg)">{live.step}</span>
-              <DurationChip label={live.duration} />
-              <CostChip label={live.cost} />
-            </div>
-            {onOpenRun ? (
-              <button
-                type="button"
-                onClick={() => onOpenRun(live.runId)}
-                className="text-[13px] font-medium text-(--accent-primary) hover:underline"
-              >
-                {openProcess}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : (
+  const styled = className ? { className } : {}
+  if (!work) {
+    return (
+      <GoalLoopCard title={title} {...styled}>
         <div className="px-4 pt-1 pb-4 text-(--text-secondary)">{quiet}</div>
-      )}
+      </GoalLoopCard>
+    )
+  }
+  const { runId } = work
+  return (
+    <GoalLoopCard
+      title={title}
+      {...styled}
+      end={
+        <span className="flex flex-wrap items-center gap-1.5">
+          {work.cost ? <CostChip label={work.cost} /> : null}
+          {runId && onOpenRun ? (
+            <button
+              type="button"
+              onClick={() => onOpenRun(runId)}
+              className="text-[13px] font-medium text-(--accent-primary) hover:underline"
+            >
+              {openProcess}
+            </button>
+          ) : null}
+        </span>
+      }
+    >
+      <div className="flex flex-col px-4 pb-2">
+        <b className="text-[14px] font-bold">{work.title}</b>
+        {work.tried ? <span className="text-(--text-secondary)">{work.tried}</span> : null}
+      </div>
+      <GoalLoopWorkSteps rows={work.rows} />
+      {work.you ? (
+        <div className="flex items-baseline gap-3 border-t border-(--border-subtle) px-4 pt-2.5 pb-3">
+          <span className="shrink-0 text-(--text-muted)">{GOAL_LOOP_COPY.work.you.title}</span>
+          <b
+            className={
+              work.mood === 'asks' ? 'font-semibold text-(--status-on_hold-soft-fg)' : 'font-medium'
+            }
+          >
+            {work.you}
+          </b>
+        </div>
+      ) : null}
     </GoalLoopCard>
   )
 }

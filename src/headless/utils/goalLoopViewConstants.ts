@@ -1,6 +1,12 @@
 import type { GoalRoundStepName } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
-import type { GoalLoopTone, GoalLoopToneKey, GoalRoundResult } from './goalLoopViewTypes'
+import type {
+  GoalLoopTone,
+  GoalLoopToneKey,
+  GoalRoundResult,
+  GoalWorkMood,
+  GoalWorkRowState,
+} from './goalLoopViewTypes'
 
 /** Sent after every write of a goal or a loop, with the project's whole answer. */
 export const GOAL_LOOP_UPDATE_EVENT = 'goal:loop-update'
@@ -45,6 +51,7 @@ export const GOAL_LOOP_NO_NUMBER = '—'
 export const GOAL_LOOP_TONES: Record<GoalLoopToneKey, GoalLoopTone> = {
   working: { label: 'Working', tone: 'running' },
   needs: { label: 'Needs you', tone: 'on_hold' },
+  waiting: { label: 'Waiting', tone: 'queued' },
   fault: { label: 'Could not run', tone: 'stuck' },
   budget: { label: 'Budget spent', tone: 'working' },
   reached: { label: 'Target reached', tone: 'done' },
@@ -60,6 +67,35 @@ export const GOAL_ROUND_RESULTS: Record<
   dropped: { label: 'Dropped', tone: 'queued' },
   void: { label: 'Void', tone: 'stuck' },
 }
+
+/** What the mark of each step in “Working now” says. */
+export const GOAL_WORK_STATE_LABELS: Record<GoalWorkRowState, string> = {
+  done: 'Done',
+  now: 'Running',
+  next: 'Not started',
+  void: 'Void',
+  wait: 'Waiting',
+  hold: 'Needs you',
+}
+
+/** The tone of the one line that says what a loop does. */
+export const GOAL_WORK_MOOD_TONES: Record<GoalWorkMood, ProcessStatusTone> = {
+  working: 'running',
+  asks: 'on_hold',
+  waits: 'queued',
+}
+
+/** What an agent does with a tool, by the tool's name; the first one that fits. */
+export const GOAL_LIVE_TOOL_VERBS: readonly { names: RegExp; verb: string; files?: true }[] = [
+  { names: /^(read|view|open|cat)/i, verb: 'Reads', files: true },
+  {
+    names: /^(\w*edit|write|create|apply_?patch|str_?replace|update)/i,
+    verb: 'Edits',
+    files: true,
+  },
+  { names: /^(bash|shell|local_shell|exec|command|run)/i, verb: 'Runs' },
+  { names: /^(grep|glob|search|find|codebase_?search|list|ls$)/i, verb: 'Searches' },
+]
 
 /** The step a round's own number is read in. */
 export const GOAL_ROUND_MEASURE_STEP: GoalRoundStepName = 'Measure'
@@ -88,6 +124,8 @@ export const GOAL_LOOP_CHART_END_ROOM_AT_MARK = 14
 
 /** Every word of the Loop tab that is not in the loop's own record. */
 export const GOAL_LOOP_COPY = {
+  about: (cost: string) => `about ${cost}`,
+  range: (least: string, most: string) => `${least} to ${most}`,
   mainLoop: 'Main loop',
   chip: 'Loop',
   back: 'Back to the loop',
@@ -131,10 +169,12 @@ export const GOAL_LOOP_COPY = {
     noneKept: '0 kept',
     budget: 'Budget',
     of: (budget: string) => `of ${budget}`,
+    ofEstimated: (budget: string) => `of ${budget}, a part estimated`,
   },
 
   chart: {
     lowerIsBetter: 'lower is better',
+    empty: 'The line begins with the starting point.',
     now: (value: string) => `Now ${value}`,
     target: (value: string) => `Target ${value}`,
     legend: (label: string, count: number) => `${label} ${count}`,
@@ -159,8 +199,133 @@ export const GOAL_LOOP_COPY = {
     at: (step: string, detail: string) => (detail ? `${step} · ${detail}` : step),
   },
 
+  work: {
+    beforeRound: (n: number) => `Before round ${n}`,
+    between: 'Between rounds',
+    signOff: 'Sign-off',
+    nothingRuns: 'Nothing runs',
+    together: (count: number) =>
+      count === 1 ? '1 kept round again' : `${count} kept rounds together`,
+    keptRounds: (count: number) => counted(count, 'kept round'),
+    parts: {
+      install: 'Install the container',
+      'read-base': 'Read the starting point',
+      'read-change': 'Read the change',
+      'run-checks': 'Checks',
+      'run-compare': 'Compare real projects',
+    },
+    readProject: 'Read the project as it is now',
+    readTogether: (count: number) =>
+      count === 1 ? 'Read it with the change' : `Read it with the ${count} changes`,
+    measured: 'Measured together',
+    yourSignOff: 'Your sign-off',
+    bringIn: 'Bring in what you approved',
+
+    line: {
+      install: 'Installing the container',
+      start: 'Reading the starting point',
+      together: (count: number) =>
+        count === 1
+          ? 'Measuring the kept round again'
+          : `Measuring the ${count} kept rounds together`,
+      signOff: (count: number) => `Your sign-off, ${counted(count, 'kept change')}`,
+      bringIn: 'Bringing in what you approved',
+      step: (round: string, step: string) => `${round}: ${step}`,
+      with: (what: string, more: string) => `${what}, ${more}`,
+      run: (n: number) => `run ${n}`,
+      turn: (n: number) => `turn ${n}`,
+      starting: 'starting',
+      waitsTurn: 'waits its turn',
+      goesOn: (what: string, at: string) => `${what}, goes on at ${at}`,
+      nextTry: (what: string, at: string) => `${what}, next try at ${at}`,
+    },
+
+    run: (n: number, least: number, most: number) => {
+      if (least === most) return `run ${n} of ${most}`
+      return most === least + 1 ? `run ${n} of ${least} or ${most}` : `run ${n}, at most ${most}`
+    },
+    turn: (n: number, limit?: number) =>
+      limit === undefined ? `turn ${n}` : `turn ${n}, at most ${limit}`,
+    attempt: (words: string) => `${words}.`,
+
+    tests: {
+      counted: 'The counted tests',
+      all: 'All tests',
+      again: 'Some tests once more',
+    },
+    detail: {
+      plain: (tests: string) => `${tests}.`,
+      beforeAnything: (tests: string) => `${tests}, before anything is changed.`,
+      onKept: (tests: string) => `${tests}, on the last kept commit.`,
+      enoughGain: (tests: string) => `${tests}. Run 1 found enough of a gain to go on.`,
+      installOnce: 'Later rounds use it again.',
+      installFirst: 'Installs the container first.',
+      voidRound: 'Void. It counts for no limit but the budget.',
+      keptStays: 'Everything kept stays.',
+      since: (at: string) => `Waiting since ${at}. Nothing runs until you answer.`,
+    },
+
+    usual: {
+      last: (time: string) => `About ${time} last time`,
+      lastUnder: 'Under 1m last time',
+      over: (last: string, by: string) => `${last}. ${by} longer so far.`,
+      rounds: (range: string, count: number) => `${range} in the last ${count} rounds`,
+      none: 'No earlier time to compare with.',
+      noneWithLimit: (limit: string) =>
+        `No earlier time to compare with. It stops at ${limit} at the latest.`,
+    },
+    next: {
+      about: (time: string) => `about ${time}`,
+      upTo: (time: string) => `up to ${time}`,
+    },
+    under: 'under 1m',
+
+    machine: {
+      waits: 'Waits its turn on this machine.',
+      next: 'Waits its turn on this machine, next in line.',
+      before: (count: number) => `Waits its turn on this machine, ${count} before it.`,
+    },
+
+    agent: {
+      says: 'The agent says',
+      limit: 'Agent’s limit reached',
+      providerDown: 'Agent’s provider is down',
+      noneYet: 'No agent can work yet',
+      none: 'No agent can work',
+      opensAt: (at: string) => `It opens again at ${at}. The loop goes on by itself.`,
+      firstAt: (at: string) => `The first one can again at ${at}. The loop goes on by itself.`,
+      notSaid: (at: string) =>
+        `The agent did not say when it opens again. The loop tries again at ${at}.`,
+      triesAt: (at: string) => `The loop tries again at ${at}.`,
+      left: (time: string) => `${time} left`,
+      share: (waited: string, whole: string) => `${waited} of ${whole}`,
+      reason: (name: string, why: string) => `${name}: ${why}.`,
+      uses: (tool: string, on?: string) => (on ? `Uses ${tool}: ${on}` : `Uses ${tool}`),
+      does: (verb: string, on: string) => `${verb} ${on}`,
+    },
+
+    you: {
+      title: 'Needs you',
+      after: (kept: number, rounds: number) =>
+        `After ${counted(kept, 'kept round')}, or ${rounds} in all`,
+      afterMore: (kept: number, rounds: number) =>
+        `After ${kept} more kept ${kept === 1 ? 'round' : 'rounds'}, or ${rounds} more in all`,
+      afterThis: 'After this round',
+      afterNext: 'After the next round',
+      inAbout: (time: string) => `In about ${time}, for the sign-off`,
+      inAtLeast: (time: string) => `In ${time} or more, for the sign-off`,
+      soon: 'Soon, for the sign-off',
+      whenDone: 'When this is done, for the sign-off',
+      notNow: 'Not now',
+      now: 'Now',
+      startAgain: 'To start it again',
+    },
+  },
+
   rounds: {
     title: 'Rounds',
+    none: 'None yet.',
+    noneBefore: 'None yet. Round 1 starts by itself once the starting point is read.',
     done: (done: number, kept: number) => `${done} done · ${kept} kept`,
     all: 'All',
     kept: 'Kept',
@@ -185,6 +350,8 @@ export const GOAL_LOOP_COPY = {
     couldNotRun: 'The loop could not go on, twice',
     faultBody: (why: string) => `${why} The round’s work is safe and nothing was decided.`,
     faultBodyNoWork: (why: string) => `${why} Nothing kept was lost.`,
+    noAgent: 'No agent can work',
+    noAgentBody: (whys: string) => `${whys} Put one right, then go on. Nothing kept was lost.`,
     checkoutBehind: 'Your checkout did not follow',
     moved: 'The kept changes no longer hold',
     movedBody: (why: string) =>
@@ -258,5 +425,6 @@ export const GOAL_LOOP_COPY = {
   nav: {
     needs: '1 loop needs you',
     working: 'The loop is working',
+    waiting: 'The loop waits',
   },
 } as const

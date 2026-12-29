@@ -13,7 +13,7 @@ export default function GoalLoopNeedsYou({ needs, onReview }: GoalLoopNeedsYouPr
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-2 rounded-xl border border-(--status-on_hold-soft-border) bg-[color-mix(in_srgb,var(--status-on_hold-soft-bg)_55%,var(--surface-raised))] px-4 py-3 @max-[521px]:order-first"
+      className="flex flex-col gap-2 rounded-xl border border-(--status-on_hold-soft-border) bg-[color-mix(in_srgb,var(--status-on_hold-soft-bg)_55%,var(--surface-raised))] px-4 py-3 @max-[521px]:-order-2"
     >
       <div className="text-[11px] font-semibold tracking-wider text-(--status-on_hold-soft-fg) uppercase">
         {title}

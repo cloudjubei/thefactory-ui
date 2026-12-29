@@ -24,7 +24,7 @@ export default function GoalLoopBanner({
   return (
     <section
       aria-label={banner.title}
-      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-4 py-3 @max-[521px]:-order-3"
       style={{
         borderColor: `var(--status-${banner.tone}-soft-border)`,
         background: `color-mix(in srgb, var(--status-${banner.tone}-soft-bg) 60%, var(--surface-raised))`,

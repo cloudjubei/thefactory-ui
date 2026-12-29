@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import type { GoalLoopAnswer } from 'thefactory-tools/types'
+import type { GoalLoopAnswer, ProcessRun } from 'thefactory-tools/types'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
 import { readGoalLoop } from '../api/goalLoopApi'
@@ -34,7 +34,7 @@ function navStoreFor(ws: WsLike): LiveResourceStore<GoalLoopAnswer> {
   return store
 }
 
-/** What the sidebar's Loop row shows of a project's loop: that it needs the person, or works. */
+/** What the sidebar's Loop row shows of a project's loop: that it needs the person, works or waits, and what it does in one line. */
 export function useGoalLoopNavState(projectId: string | undefined): GoalLoopNavState {
   const { token } = useAuth()
   const { ws } = useApi()
@@ -51,5 +51,14 @@ export function useGoalLoopNavState(projectId: string | undefined): GoalLoopNavS
     () => store.snapshot(key),
     () => store.snapshot(key),
   )
-  return goalLoopNavState(snapshot.data)
+  return goalLoopNavState(snapshot.data, Date.now())
+}
+
+/** What the round's loop says it does, for the row of the run at work on it; absent for every other run. */
+export function useGoalRoundLine(
+  run: Pick<ProcessRun, 'id' | 'projectId' | 'status' | 'goalRound'>,
+): string | undefined {
+  const isAtWork = run.goalRound !== undefined && run.status === 'running'
+  const loop = useGoalLoopNavState(isAtWork ? run.projectId : undefined)
+  return loop?.runId === run.id ? loop.line : undefined
 }

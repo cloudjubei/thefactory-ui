@@ -18,6 +18,7 @@ import {
   useDurationTimer,
   PROCESS_RUN_LIST_COPY,
   useProcessRunChatNews,
+  useGoalRoundLine,
   useProcessRunNeedLookup,
   useProcessRuns,
   useProcessStopClock,
@@ -367,7 +368,7 @@ export function ProcessRunList({
     <ul className="flex flex-col gap-1">
       {runs.map((run) => (
         <li key={run.id}>
-          <RunRow
+          <ListedRun
             run={run}
             now={now}
             stopNow={stopNow}
@@ -383,16 +384,7 @@ export function ProcessRunList({
   )
 }
 
-function RunRow({
-  run,
-  now,
-  stopNow,
-  chatNews,
-  selected,
-  home,
-  onClick,
-  onOpenChat,
-}: {
+type RunRowProps = {
   run: ProcessRun
   /** The list's live clock — a running row's elapsed ticks against it. */
   now: number
@@ -404,9 +396,34 @@ function RunRow({
   onClick: () => void
   /** Open a chat by its context: the line of a stop waiting on a request to be accepted opens it. */
   onOpenChat?: (context: ChatContext) => void
-}) {
+  /** What the loop of a round at work says it does, in place of the run's own line. */
+  loopLine?: string
+}
+
+/** A round's row says what its loop does; every other run speaks for itself. */
+function ListedRun(props: RunRowProps) {
+  return props.run.goalRound ? <GoalRoundRow {...props} /> : <RunRow {...props} />
+}
+
+function GoalRoundRow(props: RunRowProps) {
+  const loopLine = useGoalRoundLine(props.run)
+  return <RunRow {...props} {...(loopLine ? { loopLine } : {})} />
+}
+
+function RunRow({
+  run,
+  now,
+  stopNow,
+  chatNews,
+  selected,
+  home,
+  onClick,
+  onOpenChat,
+  loopLine,
+}: RunRowProps) {
   const lookup = useProcessRunNeedLookup(run)
-  const row = processRunListRow(run, stopNow, chatNews, lookup)
+  const shown = processRunListRow(run, stopNow, chatNews, lookup)
+  const row = loopLine && shown.section === 'running' ? { ...shown, line: loopLine } : shown
   const accept = row.accept
   const spend = processRunSpend(run)
   const work = processRunWorkLabel(run, now)

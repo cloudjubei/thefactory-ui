@@ -25,6 +25,16 @@ describe('an action shown before the backend answered', () => {
     expect(resultOf(next, 3)!.result).toBe('kept')
   })
 
+  it('leaves nothing at work that the action ended, and shows an approval on its way in', () => {
+    const work = { at: 'sign-off', steps: [] } as const
+    const facts = { work: { ...work, steps: [] }, signOffIn: { kept: 1, rounds: 4 } }
+    const stopped = after(goalLoopAtWork(facts), { kind: 'stop', loopId })
+    for (const part of ['work', 'signOffIn']) expect(stopped).not.toHaveProperty(part)
+    const asked = goalLoopAtSignOff({ work: facts.work })
+    expect(after(asked, signOff()).work).toEqual({ at: 'bring-in', since: GOAL_NOW, steps: [] })
+    expect(after(asked, signOff({ choice: 'reject' }))).not.toHaveProperty('work')
+  })
+
   it('stop leaves no step of the dropped round at work, and none measured that was not', () => {
     const steps = (at: 'Build' | 'Measure') => {
       const loop = goalLoopAtWork()

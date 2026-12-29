@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { GoalLoopView } from 'thefactory-tools/types'
 import type { StartGoalLoopData } from '../headless/api/generated/types.gen'
-import { FakeGoalLoops } from './FakeGoalLoops'
+import { FakeGoalLoops, type FakeGoalLoopsOptions } from './FakeGoalLoops'
 import {
   FAKE_GOAL_ID,
   FAKE_GOAL_LOOP_ID as ID,
@@ -23,12 +23,13 @@ const refuse = (status: number, message: string): never => {
   throw new Error(`${status} ${message}`)
 }
 
-function loops(scene?: string) {
+function loops(scene?: string, over: Partial<FakeGoalLoopsOptions> = {}) {
   const emit = vi.fn()
   const fake = new FakeGoalLoops({
     ...(scene ? { scene } : {}),
     now: () => FAKE_GOAL_LOOP_NOW,
     emit,
+    ...over,
   })
   const loop = (): GoalLoopView => fake.read(FAKE_PROJECT_ID, refuse).loop!
   return { fake, emit, loop }
@@ -172,10 +173,9 @@ describe('FakeGoalLoops', () => {
     expect(loop()).toMatchObject({
       state: 'working',
       budgetUsd: 250,
-      start: 31,
-      now: 31,
-      live: { round: 1 },
+      work: { at: 'start', steps: [{ name: 'install', state: 'now' }, { name: 'read-base' }] },
     })
+    for (const part of ['start', 'now', 'live']) expect(loop()).not.toHaveProperty(part)
     expect(loop()).not.toHaveProperty('look')
     refused({}).toThrow(/^409 /)
     refused({ spendCapUsd: 39 }).toThrow(/^400 /)
@@ -208,6 +208,36 @@ describe('FakeGoalLoops', () => {
       () => fake.signOff('x', { ...VIA, choice: 'approve', commit: 'c' }, refuse),
     ])
       expect(act).toThrow(/^404 /)
+  })
+
+  it('goes on with the clock, and says so on the socket only when something changed', () => {
+    let now = FAKE_GOAL_LOOP_NOW
+    const { fake, emit, loop } = loops('building', { now: () => now })
+    fake.tick()
+    expect(emit).not.toHaveBeenCalled()
+    now += 60_000
+    fake.tick()
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).toHaveBeenLastCalledWith('goal:loop-update', fake.read(FAKE_PROJECT_ID, refuse))
+    expect(loop().work!.agent!.turn).toBe(19)
+    now += 60_000
+    expect(loop().work!.agent!.turn).toBe(21)
+  })
+
+  it('moves by itself only when it is told how often', () => {
+    vi.useFakeTimers()
+    try {
+      let now = FAKE_GOAL_LOOP_NOW
+      const still = loops('building', { now: () => now })
+      const ticking = loops('building', { now: () => now, tickMs: 3000 })
+      now += 60_000
+      vi.advanceTimersByTime(3000)
+      expect(still.emit).not.toHaveBeenCalled()
+      expect(ticking.emit).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    }
   })
 
   it('has a run for the round at work only', () => {

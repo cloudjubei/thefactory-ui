@@ -2037,13 +2037,21 @@ function cliImageRoutes(images: FakeCliImages): FakeRoute[] {
 
 export function fakeBackendRoutes(
   socket = new FakeBackendSocket(),
-  { goalLoopScene }: { goalLoopScene?: string | undefined } = {},
+  {
+    goalLoopScene,
+    goalLoopTickMs,
+  }: {
+    goalLoopScene?: string | undefined
+    /** Moves the goal loop on by itself this often. */
+    goalLoopTickMs?: number
+  } = {},
 ): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
   const attachments = new FakeChatAttachments()
   const images = new FakeCliImages(socket)
   const goalLoops = new FakeGoalLoops({
     ...(goalLoopScene ? { scene: goalLoopScene } : {}),
+    ...(goalLoopTickMs === undefined ? {} : { tickMs: goalLoopTickMs }),
     emit: (event, data) => socket.emit(event, data),
   })
   const browsers = new FakeRemoteBrowsers(socket, attachments)

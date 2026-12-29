@@ -114,14 +114,94 @@ export const GOAL_LOOP_SCENES: Scene[] = [
     component: 'LoopView',
     group: 'Project',
     description:
-      'A project’s goal loop: what changed since the last look, its figures and its number over time, what needs the person, the round at work, every round, and the goal it is held to.',
+      'A project’s goal loop: what changed since the last look, its figures and its number over time, what needs the person, what it does now step by step, every round, and the goal it is held to.',
     wide: true,
     states: [
       {
+        id: 'installing',
+        title: 'Installing',
+        description:
+          'Before round 1: the container is installed, with the time it stops at the latest.',
+        render: () => <Loop answer={at('installing')} />,
+      },
+      {
+        id: 'installing-again',
+        title: 'Installing, a time on record',
+        description: 'A bar against the last time, and how long the reading after it took.',
+        render: () => <Loop answer={at('installing-again')} />,
+      },
+      {
+        id: 'reading',
+        title: 'Reading the starting point',
+        description:
+          'Which run of how many, and why the chart and the list of rounds are still empty.',
+        render: () => <Loop answer={at('reading')} />,
+      },
+      {
+        id: 'reading-again',
+        title: 'Reading, a time on record',
+        description: 'The run at work against the last one of its kind.',
+        render: () => <Loop answer={at('reading-again')} />,
+      },
+      {
+        id: 'building',
+        title: 'A round builds',
+        description:
+          'The turn, the agent’s own words and its tool, and how long builds took: no bar, because nobody knows how long an agent needs.',
+        render: () => <Loop answer={at('building')} />,
+      },
+      {
         id: 'working',
-        title: 'Working',
-        description: 'A round at work: its step, its time and cost, and the way to its process.',
+        title: 'A round is measured',
+        description:
+          'Its steps with their times, the run at work against the last one, its cost, and the way to its process.',
         render: () => <Loop answer={at('working')} />,
+      },
+      {
+        id: 'machine',
+        title: 'A round waits its turn',
+        description:
+          'Other heavy work goes first on this machine: since when, and how many are before it. Its cost holds an estimate.',
+        render: () => <Loop answer={at('machine')} />,
+      },
+      {
+        id: 'agent-away',
+        title: 'The next agent works',
+        description:
+          'The first agent of the list is at its limit, so the round goes to the second one.',
+        render: () => <Loop answer={at('agent-away')} />,
+      },
+      {
+        id: 'limit',
+        title: 'At the agent’s limit',
+        description:
+          'The round went void, and the loop goes on by itself at the moment the plan named: nothing is asked.',
+        render: () => <Loop answer={at('limit')} />,
+      },
+      {
+        id: 'next-try',
+        title: 'At a limit with no moment named',
+        description:
+          'The agent did not say when it opens again: the time of the next try, and no bar.',
+        render: () => <Loop answer={at('next-try')} />,
+      },
+      {
+        id: 'no-agent',
+        title: 'No agent can work',
+        description: 'None comes back by itself: each one’s reason, and Go on.',
+        render: () => <Loop answer={at('no-agent')} />,
+      },
+      {
+        id: 'confirm',
+        title: 'The kept rounds together',
+        description: 'The kept changes are measured together, and in how long the sign-off comes.',
+        render: () => <Loop answer={at('confirm')} />,
+      },
+      {
+        id: 'bring-in',
+        title: 'Bringing in',
+        description: 'What was approved is brought into the project.',
+        render: () => <Loop answer={at('bring-in')} />,
       },
       {
         id: 'stop-asked',
@@ -131,16 +211,15 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       },
       {
         id: 'between',
-        title: 'Working between rounds',
-        description:
-          'The kept changes are measured together, or brought in: no round is at work, and nothing is asked.',
+        title: 'Between two pieces of work',
+        description: 'For a moment nothing is at work, and nothing is asked.',
         render: () => <Loop answer={at('between')} />,
       },
       {
         id: 'needs',
         title: 'Needs you',
         description:
-          'A batch waits for the sign-off: Review beside the chart, and nothing at work.',
+          'A batch waits for the sign-off: since when, Review beside the chart, and nothing runs until the answer.',
         render: () => <Loop answer={at('needs')} />,
       },
       {

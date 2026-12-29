@@ -20,6 +20,7 @@ import {
   goalStamp,
 } from './goalLoopFormat'
 import { goalLoopChart } from './goalLoopChart'
+import { goalAgentsAway, goalLoopWaitsForAgent, goalLoopWork } from './goalLoopWork'
 import {
   GOAL_LOOP_BUDGET_CENTS_COMMA,
   GOAL_LOOP_BUDGET_PATTERN,
@@ -30,6 +31,7 @@ import {
   GOAL_ROUND_MEASURE_STEP,
   GOAL_ROUND_RESULTS,
   GOAL_TEST_ID_SEPARATOR,
+  GOAL_WORK_MOOD_TONES,
 } from './goalLoopViewConstants'
 import type { GitDiffSummary } from '../api/generated'
 import type {
@@ -44,6 +46,7 @@ import type {
   GoalLoopStartView,
   GoalLoopTile,
   GoalLoopToneKey,
+  GoalLoopWork,
   GoalLookLine,
   GoalRoundEvidence,
   GoalRoundPanel,
@@ -78,7 +81,9 @@ const roundLine = (round: GoalRoundView): string => COPY.rounds.line(round.n, ro
 
 /** What a loop's pill says. Pure. */
 export function goalLoopToneKey(loop: Pick<GoalLoopView, 'state' | 'waits'>): GoalLoopToneKey {
-  return loop.state === 'needs' && loop.waits?.kind === 'host-fault' ? 'fault' : loop.state
+  if (goalLoopWaitsForAgent(loop)) return 'waiting'
+  const isFault = loop.waits?.kind === 'host-fault' && !loop.waits.forAgent
+  return loop.state === 'needs' && isFault ? 'fault' : loop.state
 }
 
 const isOver = (loop: Pick<GoalLoopView, 'state'>): boolean =>
@@ -148,7 +153,16 @@ function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
       })),
     }
   }
-  if (loop.state !== 'needs' || !loop.waits) return undefined
+  if (loop.state !== 'needs' || !loop.waits || goalLoopWaitsForAgent(loop)) return undefined
+  if (loop.waits.forAgent) {
+    return {
+      kind: 'fault',
+      tone: 'on_hold',
+      title: banner.noAgent,
+      body: banner.noAgentBody(goalAgentsAway(loop) || withStop(loop.waits.text)),
+      actions: goOn,
+    }
+  }
   if (isPartlyIn(loop)) {
     return {
       kind: 'fault',
@@ -187,10 +201,9 @@ function sinceOf(
 ): GoalLoopSinceView | undefined {
   if (!look) return undefined
   const fresh = goalEndedRounds(loop).filter((round) => endOf(round) > look.at)
-  const costUsd = [...fresh, ...loop.rounds.filter((round) => !isEnded(round))].reduce(
-    (sum, round) => sum + round.costUsd,
-    0,
-  )
+  const counted = [...fresh, ...loop.rounds.filter((round) => !isEnded(round))]
+  const costUsd = counted.reduce((sum, round) => sum + round.costUsd, 0)
+  const estimatedUsd = counted.reduce((sum, round) => sum + (round.estimatedUsd ?? 0), 0)
   return {
     title: COPY.look.title,
     ago: goalAgo(now, look.at),
@@ -205,7 +218,7 @@ function sinceOf(
       .map(({ result, count }) => `${count} ${GOAL_ROUND_RESULTS[result].label.toLowerCase()}`)
       .join(', '),
     costUsd,
-    cost: goalCost(costUsd),
+    cost: goalCost(costUsd, estimatedUsd),
     name: loop.name,
     lines: fresh.map((round) => ({
       n: round.n,
@@ -257,18 +270,19 @@ function tilesOf(loop: GoalLoopView): GoalLoopTile[] {
       key: 'budget',
       label: tiles.budget,
       value: goalSpent(loop.spentUsd),
-      sub: tiles.of(goalBudget(loop.budgetUsd)),
+      sub: (loop.estimatedUsd ? tiles.ofEstimated : tiles.of)(goalBudget(loop.budgetUsd)),
       bar: loop.budgetUsd > 0 ? Math.min(1, loop.spentUsd / loop.budgetUsd) : 1,
       ...(loop.state === 'budget' ? { spent: true as const } : {}),
     },
   ]
 }
 
-function quietOf(loop: GoalLoopView): string {
+function quietOf(loop: GoalLoopView, work: GoalLoopWork | undefined): string {
   if (loop.state === 'working') {
     return goalEndedRounds(loop).length === 0 ? COPY.now.before : COPY.now.between
   }
   if (loop.state === 'needs' && loop.waits?.kind === 'sign-off') return COPY.now.afterSignOff
+  if (goalLoopWaitsForAgent(loop) && work) return work.line
   return loop.state === 'ended' && loop.line ? loop.line : COPY.now.notRunning
 }
 
@@ -298,6 +312,8 @@ export function goalLoopDashboard(
   const { signOff } = loop.waits ?? {}
   const canStop = goalLoopCanStop(loop)
   const { live } = loop
+  const work = goalLoopWork(loop, now)
+  const isEmpty = loop.start === undefined && loop.rounds.length === 0
   const notice = noticeOf(loop)
   return {
     id: loop.id,
@@ -306,6 +322,7 @@ export function goalLoopDashboard(
       tone: GOAL_LOOP_TONES[goalLoopToneKey(loop)],
       kind: COPY.mainLoop,
       since: COPY.since(goalDay(loop.startedAt)),
+      ...(work ? { now: { text: work.line, tone: GOAL_WORK_MOOD_TONES[work.mood] } } : {}),
       agent: processRunModelChip(loop.agent),
       canStop,
       canStartAgain: isOver(loop),
@@ -318,6 +335,7 @@ export function goalLoopDashboard(
       title: loop.measure,
       meta: COPY.chart.lowerIsBetter,
       data: goalLoopChart(loop, { now, look }),
+      ...(isEmpty ? { empty: COPY.chart.empty } : {}),
     },
     ...(signOff
       ? {
@@ -328,6 +346,7 @@ export function goalLoopDashboard(
           },
         }
       : {}),
+    ...(work ? { work } : {}),
     ...(live
       ? {
           live: {
@@ -336,11 +355,11 @@ export function goalLoopDashboard(
             step: COPY.now.at(live.step, live.detail),
             duration: goalDuration(now - beganAt(loop, live)),
             costUsd: live.costUsd,
-            cost: goalCost(live.costUsd),
+            cost: goalCost(live.costUsd, live.estimatedUsd),
             runId: live.runId,
           },
         }
-      : { quiet: quietOf(loop) }),
+      : { quiet: quietOf(loop, work) }),
     goal: {
       about: loop.about,
       rows: [
@@ -380,12 +399,15 @@ export function goalRoundRows(
       when: goalAgo(now, endOf(round)),
       duration: goalDuration(endOf(round) - round.startedAt),
       costUsd: round.costUsd,
-      cost: goalCost(round.costUsd),
+      cost: goalCost(round.costUsd, round.estimatedUsd),
       lookAbove: at > 0 && at === firstSeen,
     })),
     ...(listed.length > GOAL_LOOP_ROUNDS_SHOWN
       ? { more: all ? COPY.rounds.showFewer : COPY.rounds.showAll(listed.length) }
       : {}),
+    ...(ended.length > 0
+      ? {}
+      : { empty: loop.rounds.length > 0 ? COPY.rounds.none : COPY.rounds.noneBefore }),
     ...(look && firstSeen > 0 ? { lookLine: COPY.look.line(goalAgo(now, look.at)) } : {}),
   }
 }
@@ -441,12 +463,15 @@ function evidenceOf(round: GoalRoundView): GoalRoundEvidence {
 }
 
 /**
- * Whether an approved batch may be on its way into the project: between two
- * rounds, or held up there by the host. The answer does not tell that from a
- * batch not yet confirmed.
+ * Whether an approved batch may be on its way into the project: what the loop
+ * is at says so, except between two pieces of work and where the host holds it
+ * up. The answer does not tell those from a batch not yet confirmed.
  */
-const mayBeComingIn = ({ rounds, state, waits }: GoalLoopView): boolean =>
-  rounds.every((round) => round.result) && (state === 'working' || waits?.kind === 'host-fault')
+const mayBeComingIn = ({ rounds, state, waits, work }: GoalLoopView): boolean => {
+  if (work) return work.at === 'bring-in'
+  const isHeldUp = waits?.kind === 'host-fault' && !waits.forAgent
+  return rounds.every((round) => round.result) && (state === 'working' || isHeldUp)
+}
 
 /** What is said of a round that ended: whether it was taken off, or its work is in the project. */
 function noteOf(loop: GoalLoopView, round: GoalRoundView): string {
@@ -492,7 +517,7 @@ export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | 
     })),
     duration: goalDuration(endOf(round) - round.startedAt),
     costUsd: round.costUsd,
-    cost: goalCost(round.costUsd),
+    cost: goalCost(round.costUsd, round.estimatedUsd),
     note: noteOf(loop, round),
     ...(earlier ? { earlier: earlier.n } : {}),
     ...(later ? { later: later.n } : {}),
@@ -632,8 +657,20 @@ export function goalBudgetOf(text: string): number | undefined {
   return usd > 0 ? usd : undefined
 }
 
-/** What the Loop tab's nav row shows of a project's loop. Pure. */
-export function goalLoopNavState(answer: GoalLoopAnswer | undefined): GoalLoopNavState {
-  const state = answer?.loop?.state
-  return state === 'needs' || state === 'working' ? state : undefined
+/** What the Loop tab's nav row shows of a project's loop, and the one line it does it in. Pure. */
+export function goalLoopNavState(
+  answer: GoalLoopAnswer | undefined,
+  now: number,
+): GoalLoopNavState {
+  const loop = answer?.loop
+  if (!loop) return undefined
+  const isStill = goalLoopWaitsForAgent(loop) || loop.state === 'stopped'
+  const state = isStill ? 'waiting' : loop.state
+  if (state !== 'needs' && state !== 'working' && state !== 'waiting') return undefined
+  const line = goalLoopWork(loop, now)?.line
+  return {
+    state,
+    ...(line ? { line } : {}),
+    ...(loop.live ? { runId: loop.live.runId } : {}),
+  }
 }

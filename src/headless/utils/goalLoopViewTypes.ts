@@ -18,10 +18,11 @@ import type { GitChangeFile } from './processRunChangesTypes'
 import type { ProcessStatusTone } from './processView'
 import type { RunModel } from './runModel'
 
-/** What a loop's pill says: its state, with a wait of the host's own told apart from a sign-off. */
+/** What a loop's pill says: its state, with a wait of the host's own told apart from a sign-off, and one that ends by itself from both. */
 export type GoalLoopToneKey =
   | 'working'
   | 'needs'
+  | 'waiting'
   | 'fault'
   | 'budget'
   | 'reached'
@@ -136,6 +137,8 @@ export type GoalRoundRows = {
   more?: string
   /** “Last look, 22 h ago”, for the row that has it above. */
   lookLine?: string
+  /** What stands in the list before a round has ended. */
+  empty?: string
 }
 
 export type GoalLoopSinceView = {
@@ -181,6 +184,50 @@ export type GoalLoopBanner = {
   )[]
 }
 
+/** A step in “Working now”: done, at work, not begun, taken off, waiting by itself, or waiting for the person. */
+export type GoalWorkRowState = 'done' | 'now' | 'next' | 'void' | 'wait' | 'hold'
+
+/** Whether a loop works, asks the person, or stands still until something else ends. */
+export type GoalWorkMood = 'working' | 'asks' | 'waits'
+
+export type GoalWorkRow = {
+  name: string
+  state: GoalWorkRowState
+  /** What its mark says. */
+  stateLabel: string
+  /** “12m”, “about 4m”, “1h 10m left”; absent when nobody knows. */
+  time?: string
+  /** “run 2 of 3 or 4”, “turn 18, at most 50”. */
+  pill?: string
+  detail?: string
+  /** The time so far against the last time, or a wait against its whole, 0 to 1; no bar when absent. */
+  bar?: number
+  /** What the bar or the time is held against. */
+  usual?: string
+  /** The agent's own last words. */
+  says?: string
+  /** What its agent does with its last tool, and all of what that was called on. */
+  doing?: { text: string; on?: string }
+}
+
+/** What a loop does now, step by step. */
+export type GoalLoopWork = {
+  /** “Round 16”, “Before round 1”. */
+  title: string
+  /** What the round tries, once its agent said so. */
+  tried?: string
+  /** The whole of it in one line: the header, the nav row and the list of processes say it. */
+  line: string
+  mood: GoalWorkMood
+  rows: GoalWorkRow[]
+  /** When the loop next needs the person; absent when that is not known. */
+  you?: string
+  /** What the round used so far. */
+  cost?: string
+  /** The process of the round at work. */
+  runId?: string
+}
+
 export type GoalLoopLiveView = {
   title: string
   tried: string
@@ -198,6 +245,8 @@ export type GoalLoopHeaderView = {
   kind: string
   /** “since 14 Dec”. */
   since: string
+  /** What the loop does now, in one line. */
+  now?: { text: string; tone: ProcessStatusTone }
   agent: RunModel
   canStop: boolean
   canStartAgain: boolean
@@ -353,14 +402,19 @@ export type GoalLoopDashboard = {
   banner?: GoalLoopBanner
   since?: GoalLoopSinceView
   tiles: GoalLoopTile[]
-  chart: { title: string; meta: string; data: GoalLoopChart }
+  /** `empty`: what stands in place of a chart with no number to draw yet. */
+  chart: { title: string; meta: string; data: GoalLoopChart; empty?: string }
   /** `notice`: why the last approval of it brought nothing in. */
   needs?: { title: string; line: string; notice?: string }
+  /** What “Working now” shows step by step; absent where it has only `quiet` to say. */
+  work?: GoalLoopWork
   live?: GoalLoopLiveView
   /** What stands in “Working now” without a round at work. */
   quiet?: string
   goal: GoalLoopGoalView
 }
 
-/** The Loop tab's nav row. */
-export type GoalLoopNavState = 'needs' | 'working' | undefined
+/** The Loop tab's nav row: how the loop stands, and what it does in one line where it says so. */
+export type GoalLoopNavState =
+  | { state: 'needs' | 'working' | 'waiting'; line?: string; runId?: string }
+  | undefined
