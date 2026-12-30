@@ -10,6 +10,7 @@ import {
   buildBridgeResponse,
   buildNavOpenMessage,
   parseBridgeMessage,
+  readBridgeData,
   safeOrigin,
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
@@ -172,8 +173,10 @@ export default function ProjectAppView({
 
   const handleMessage = async (event: WebViewMessageEvent) => {
     if (!origin.current || safeOrigin(event.nativeEvent.url) !== origin.current) return
-    if (captureRef.current?.receive(event.nativeEvent.data)) return
-    const req = parseBridgeMessage(event.nativeEvent.data)
+    // Read once: a message that hands over files is tens of megabytes.
+    const data = readBridgeData(event.nativeEvent.data)
+    if (captureRef.current?.receive(data)) return
+    const req = parseBridgeMessage(data)
     if (!req) return
     if (picker.receive(req.type, req.payload)) return
     if (onNavChanged && bridgeMessageName(req.type) === NAV_CHANGED_MESSAGE) {

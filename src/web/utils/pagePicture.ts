@@ -1,4 +1,5 @@
 import { framePicture, inwardCrop } from '../../headless/utils/pageCapture'
+import { blobOfBase64 } from './fileBlob'
 import type { UiScreencastFrame } from '../../headless/api/generated'
 import type {
   ScreenshotCaptureAdapter,
@@ -24,11 +25,6 @@ async function decoded(blob: Blob): Promise<{ image: HTMLImageElement; close: ()
   return { image, close: () => URL.revokeObjectURL(url) }
 }
 
-function blobOf(base64: string, type: string): Blob {
-  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-  return new Blob([bytes], { type })
-}
-
 /**
  * Capture for a website beside the chat: the frame it shows now, sized as the page is, so a crop
  * is kept in the page's own points. Web and desktop alike.
@@ -41,7 +37,7 @@ export function remoteBrowserCaptureAdapter(
       signal.throwIfAborted()
       const picture = framePicture(getFrame())
       if (!picture) throw new Error(NO_FRAME)
-      const blob = blobOf(picture.base64, picture.type)
+      const blob = blobOfBase64(picture.base64, picture.type)
       const shown = await decoded(blob)
       const image = { width: shown.image.naturalWidth, height: shown.image.naturalHeight }
       shown.close()

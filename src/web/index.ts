@@ -864,6 +864,7 @@ export { useAppTabLastOpened } from './compound/notifications/appLastOpened'
 // Utils
 export { cn } from './utils/cn'
 export { playBeep } from './utils/beep'
+export { saveAppFile } from './utils/saveAppFile'
 export { cropPicture, remoteBrowserCaptureAdapter } from './utils/pagePicture'
 export {
   arrayBufferToBase64,

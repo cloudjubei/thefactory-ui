@@ -32,20 +32,23 @@ export function bridgeMessageName(type: string): string {
   return type.startsWith(BRIDGE_PREFIX) ? type.slice(BRIDGE_PREFIX.length) : type
 }
 
+/** What was posted, a JSON string (native WebView) read into its value; `null` for one that is no JSON. */
+export function readBridgeData(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Normalize a raw `postMessage` payload into a `BridgeRequest`, or `null` if
  * it isn't an `overseer:`-prefixed message. Accepts a JSON string (native
  * WebView) or an object (web iframe).
  */
 export function parseBridgeMessage(raw: unknown): BridgeRequest | null {
-  let obj: unknown = raw
-  if (typeof raw === 'string') {
-    try {
-      obj = JSON.parse(raw)
-    } catch {
-      return null
-    }
-  }
+  const obj = readBridgeData(raw)
   if (typeof obj !== 'object' || obj === null) return null
   const rec = obj as Record<string, unknown>
   if (typeof rec.type !== 'string' || !rec.type.startsWith(BRIDGE_PREFIX)) return null

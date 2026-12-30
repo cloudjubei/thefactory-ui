@@ -6762,6 +6762,7 @@ export {
   type BridgeResponse,
 } from './utils/appBridge'
 export * from './utils/appBridgeConstants'
+export type { AppFileToSave, SaveAppFile } from './utils/appFilesTypes'
 export {
   appLiveDataEntry,
   appSourceNotFound,

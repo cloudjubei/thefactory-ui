@@ -15283,6 +15283,120 @@ export type RunDiagnostics = {
   truncated: boolean
 }
 
+export type DocumentSpan = {
+  text: string
+  bold?: boolean
+  italic?: boolean
+  link?: string
+  sources?: Array<string>
+}
+
+export type DocumentText = string | Array<DocumentSpan>
+
+export type DocumentAlign = 'left' | 'center' | 'right'
+
+export type DocumentHeading = {
+  kind: 'heading'
+  level: 1 | 2 | 3 | 4
+  text: DocumentText
+}
+
+export type DocumentParagraph = {
+  kind: 'paragraph'
+  text: DocumentText
+}
+
+export type DocumentSplit = {
+  kind: 'split'
+  left: DocumentText
+  right: DocumentText
+}
+
+export type DocumentTableColumn = {
+  widthPercent?: number
+  align?: 'left' | 'center' | 'right'
+}
+
+export type DocumentTable = {
+  kind: 'table'
+  header?: Array<DocumentText>
+  rows: Array<Array<DocumentText>>
+  columns?: Array<DocumentTableColumn>
+}
+
+export type DocumentImage = {
+  kind: 'image'
+  mediaType: 'image/png' | 'image/jpeg'
+  data: string
+  alt: string
+  widthMm?: number
+}
+
+export type DocumentPageBreak = {
+  kind: 'page-break'
+}
+
+export type DocumentContents = {
+  kind: 'contents'
+  levels?: 1 | 2 | 3 | 4
+}
+
+export type DocumentSource = {
+  id: string
+  text: DocumentText
+}
+
+export type DocumentSources = {
+  kind: 'sources'
+  items: Array<DocumentSource>
+}
+
+export type DocumentChartSeries = {
+  name: string
+  values: Array<number | unknown>
+}
+
+export type DocumentChart = {
+  kind: 'chart'
+  type: 'line' | 'bar'
+  alt: string
+  labels: Array<string>
+  series: Array<DocumentChartSeries>
+  prefix?: string
+  suffix?: string
+}
+
+export type DocumentPage = {
+  size?: 'A4' | 'Letter'
+  marginMm?: number
+  numbers?: boolean
+}
+
+export type DocumentStyle = {
+  font?: string
+  textSizePt?: number
+  accentColor?: string
+}
+
+export type SpreadsheetValue = number | string | boolean | unknown
+
+export type SpreadsheetCell = {
+  address: string
+  value: SpreadsheetValue
+  formula?: string
+  numberFormat?: string
+}
+
+export type SpreadsheetSheet = {
+  name: string
+  cells: Array<SpreadsheetCell>
+  columnWidths?: Array<number>
+}
+
+export type SpreadsheetDocument = {
+  sheets: Array<SpreadsheetSheet>
+}
+
 export type EfficiencyFindingKind =
   | 'idle-cache-miss'
   | 'history-rewrite'
@@ -16391,7 +16505,7 @@ export type ClonePair = {
   destination: string
 }
 
-export type ReadableFileKind = 'text' | 'pdf' | 'binary'
+export type ReadableFileKind = 'text' | 'pdf' | 'word' | 'excel' | 'binary'
 
 export type AgentReadableFile = {
   kind: ReadableFileKind
@@ -23921,6 +24035,7 @@ export type ProcessStep = {
   onlyWhenSentBack?: boolean
   produces?: Array<string>
   mayChangeNothing?: boolean
+  writesRecordTypes?: Array<string>
   checksStoryReadiness?: true
   cleanupPathsOnly?: boolean
   serveVariant?: boolean
@@ -24004,6 +24119,7 @@ export type ProcessPlanStep = {
   onlyWhenSentBack?: boolean
   produces?: Array<string>
   mayChangeNothing?: boolean
+  writesRecordTypes?: Array<string>
   checksStoryReadiness?: true
   cleanupPathsOnly?: boolean
   serveVariant?: boolean
@@ -34356,6 +34472,70 @@ export type TestFrameworksByLanguage = {
   kotlin: Array<KotlinTestFramework>
   swift: Array<SwiftTestFramework>
   other: [unknown]
+}
+
+export type ProjectAppFileInput = {
+  name: string
+  mediaType: string
+  base64: string
+}
+
+export type ProjectAppFilesPut = {
+  folder: string
+  files: Array<ProjectAppFileInput>
+}
+
+export type ProjectAppFileRef = {
+  folder: string
+  name: string
+}
+
+export type ProjectAppFilesQuery = {
+  folder?: string
+}
+
+export type ProjectAppKeptFile = {
+  folder: string
+  name: string
+  mediaType: string
+  bytes: number
+  keptAt: string
+}
+
+export type ProjectAppFilesPutResult = {
+  files: Array<ProjectAppKeptFile>
+}
+
+export type ProjectAppFileRemoveResult = {
+  removed: boolean
+}
+
+export type ProjectAppDocumentFormat = 'pdf' | 'word'
+
+export type ProjectAppSpreadsheetFile = {
+  name: string
+  spreadsheet: SpreadsheetDocument
+}
+
+export type ProjectAppFileSaveResult = {
+  saved: boolean
+}
+
+export type ProjectAppPlannedFile = {
+  name: string
+  mediaType: string
+  base64: string
+  folder: string
+  bytes: number
+}
+
+export type ProjectAppKeptFileContent = {
+  folder: string
+  name: string
+  mediaType: string
+  bytes: number
+  keptAt: string
+  content: unknown
 }
 
 export type ProjectAppSharedFile = 'bridge.js' | 'locale.js'
@@ -48776,6 +48956,54 @@ export type SupervisorSweep = {
   starts: Array<WorkQueueEntry>
 }
 
+export type ProcessParallelGroup = {
+  id: string
+  steps: Array<string>
+}
+
+export type ProcessSignOff = 'person' | 'automatic'
+
+export type ProcessRepoEffects = 'changes' | 'none'
+
+export type ProcessDefinition = {
+  id: string
+  name: string
+  description?: string
+  steps: Array<ProcessStep>
+  loops: Array<ProcessLoop>
+  parallel?: Array<ProcessParallelGroup>
+  inputs?: Array<ProcessInput>
+  version: number
+  updatedAt: number
+  scope?: 'global' | 'group' | 'project'
+  shadowsGlobal?: boolean
+  shadowsGroup?: boolean
+  seeded?: boolean
+  signOff?: 'person' | 'automatic'
+  unreadWhenDone?: boolean
+  repoEffects?: 'changes' | 'none'
+  defaultSpendUsdCap?: number
+}
+
+export type TemplateDefinitions = {
+  processes: Array<ProcessDefinition>
+  agentTypes: Array<AgentTypeDefinition>
+  agentTypeSlots?: {
+    implementer?: string
+    verifier?: string
+  }
+}
+
+export type TemplateDefinitionsRead =
+  | {
+      ok: true
+      value: TemplateDefinitions
+    }
+  | {
+      ok: false
+      problems: Array<string>
+    }
+
 export type TemplateDifficulty = 'beginner' | 'intermediate' | 'advanced'
 
 export type CatalogTemplate = {
@@ -53082,6 +53310,34 @@ export type RecheckRun = {
   workBranchTip?: string
 }
 
+export type ProcessRecordWriteInput = {
+  step:
+    | {
+        kind: ProcessStepKind
+        inChat?: true
+        writesRecordTypes?: Array<string>
+      }
+    | unknown
+  toolName: string
+  args: {
+    [key: string]: unknown
+  }
+  manifest: DataCapabilityManifest | unknown
+  hostRecordTypes: Array<string>
+}
+
+export type ProcessRecordWriteDecision =
+  | {
+      kind: 'run'
+    }
+  | {
+      kind: 'ask'
+    }
+  | {
+      kind: 'refuse'
+      reason: string
+    }
+
 export type RetryRun = {
   plan: {
     definitionId: string
@@ -54867,35 +55123,6 @@ export type ProcessVariant = {
   values?: {
     [key: string]: ProcessInputValue
   }
-}
-
-export type ProcessParallelGroup = {
-  id: string
-  steps: Array<string>
-}
-
-export type ProcessSignOff = 'person' | 'automatic'
-
-export type ProcessRepoEffects = 'changes' | 'none'
-
-export type ProcessDefinition = {
-  id: string
-  name: string
-  description?: string
-  steps: Array<ProcessStep>
-  loops: Array<ProcessLoop>
-  parallel?: Array<ProcessParallelGroup>
-  inputs?: Array<ProcessInput>
-  version: number
-  updatedAt: number
-  scope?: 'global' | 'group' | 'project'
-  shadowsGlobal?: boolean
-  shadowsGroup?: boolean
-  seeded?: boolean
-  signOff?: 'person' | 'automatic'
-  unreadWhenDone?: boolean
-  repoEffects?: 'changes' | 'none'
-  defaultSpendUsdCap?: number
 }
 
 export type ProcessLaunchContext = {
@@ -105857,6 +106084,407 @@ export type MatchDocumentsResponses = {
 }
 
 export type MatchDocumentsResponse = MatchDocumentsResponses[keyof MatchDocumentsResponses]
+
+export type RemoveProjectAppFileData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query: {
+    folder: string
+    name: string
+  }
+  url: '/api/v1/projects/{projectId}/app-files'
+}
+
+export type RemoveProjectAppFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProjectAppFileError = RemoveProjectAppFileErrors[keyof RemoveProjectAppFileErrors]
+
+export type RemoveProjectAppFileResponses = {
+  /**
+   * Default Response
+   */
+  200: ProjectAppFileRemoveResult
+}
+
+export type RemoveProjectAppFileResponse =
+  RemoveProjectAppFileResponses[keyof RemoveProjectAppFileResponses]
+
+export type ListProjectAppFilesData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: {
+    folder?: string
+  }
+  url: '/api/v1/projects/{projectId}/app-files'
+}
+
+export type ListProjectAppFilesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListProjectAppFilesError = ListProjectAppFilesErrors[keyof ListProjectAppFilesErrors]
+
+export type ListProjectAppFilesResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<ProjectAppKeptFile>
+}
+
+export type ListProjectAppFilesResponse =
+  ListProjectAppFilesResponses[keyof ListProjectAppFilesResponses]
+
+export type PutProjectAppFilesData = {
+  body: ProjectAppFilesPut
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/app-files'
+}
+
+export type PutProjectAppFilesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PutProjectAppFilesError = PutProjectAppFilesErrors[keyof PutProjectAppFilesErrors]
+
+export type PutProjectAppFilesResponses = {
+  /**
+   * Default Response
+   */
+  200: ProjectAppFilesPutResult
+}
+
+export type PutProjectAppFilesResponse =
+  PutProjectAppFilesResponses[keyof PutProjectAppFilesResponses]
+
+export type ReadProjectAppFileData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query: {
+    folder: string
+    name: string
+  }
+  url: '/api/v1/projects/{projectId}/app-files/content'
+}
+
+export type ReadProjectAppFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadProjectAppFileError = ReadProjectAppFileErrors[keyof ReadProjectAppFileErrors]
+
+export type MakeProjectAppDocumentData = {
+  body: {
+    name: string
+    format: ProjectAppDocumentFormat
+    document: unknown
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/app-files/document'
+}
+
+export type MakeProjectAppDocumentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MakeProjectAppDocumentError =
+  MakeProjectAppDocumentErrors[keyof MakeProjectAppDocumentErrors]
+
+export type MakeProjectAppSpreadsheetData = {
+  body: {
+    name: string
+    spreadsheet: unknown
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/app-files/spreadsheet'
+}
+
+export type MakeProjectAppSpreadsheetErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MakeProjectAppSpreadsheetError =
+  MakeProjectAppSpreadsheetErrors[keyof MakeProjectAppSpreadsheetErrors]
 
 export type DeleteProjectDataData = {
   body?: never

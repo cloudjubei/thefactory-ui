@@ -485,6 +485,25 @@ describe('native ProjectAppView talks only to its own app', () => {
     expect(runInPage(script, 'null')).toEqual([])
   })
 
+  it('reads a message once, however large, and answers it', async () => {
+    const answer = vi.fn(async () => ({ saved: true }))
+    render(<ProjectAppView url="https://app.test/view" onBridgeMessage={answer} />)
+    const payload = { name: 'a.bin', mediaType: 'image/png', base64: 'A'.repeat(100_000) }
+    const data = JSON.stringify({ id: 'r1', type: 'overseer:files.save', payload })
+    const parse = vi.spyOn(JSON, 'parse')
+    await act(async () => {
+      native.message!({ nativeEvent: { data } })
+    })
+    expect(parse.mock.calls.filter(([text]) => text === data)).toHaveLength(1)
+    parse.mockRestore()
+    expect(answer).toHaveBeenCalledExactlyOnceWith({
+      id: 'r1',
+      type: 'overseer:files.save',
+      payload,
+    })
+    expect(injectedMessages().at(-1)).toMatchObject({ id: 'r1', ok: true, result: { saved: true } })
+  })
+
   it('ignores whatever a page on another origin sends', async () => {
     const pointing = pagePointing()
     const dispatcher = vi.fn()

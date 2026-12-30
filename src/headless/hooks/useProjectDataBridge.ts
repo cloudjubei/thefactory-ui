@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { dispatchProjectDataBridge } from '../api/projectData'
+import { dispatchFilesBridge } from '../api/filesBridge'
 import { dispatchLiveDataBridge } from '../api/liveDataBridge'
 import { dispatchActivitiesBridge } from '../api/activitiesBridge'
 import { dispatchTrainerToolsBridge } from '../api/trainerToolsBridge'
@@ -15,10 +16,13 @@ import { useStories } from '../contexts/StoriesContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { useLLMConfigs } from '../contexts/LLMConfigsContext'
 import { bridgeMessageName, type BridgeRequest } from '../utils/appBridge'
+import type { SaveAppFile } from '../utils/appFilesTypes'
 
 /**
  * Build the `onBridgeMessage` handler that services an embedded app's
- * `overseer:data.*` (read/write the project's own records), `live-data.*` (read its
+ * `overseer:data.*` (read/write the project's own records), `files.*` (keep, list and remove the
+ * files it hands over; save one to the person's device through the platform's `saveFile`),
+ * `live-data.*` (read its
  * subscribed live data; read, refresh and schedule its own declared sources),
  * `user.current` (who the person is), `run.read` (where a run of the project stands),
  * `analysis.*` (run an analysis job), `activities.*`
@@ -35,12 +39,11 @@ import { bridgeMessageName, type BridgeRequest } from '../utils/appBridge'
  */
 export function useProjectDataBridge(
   projectId: string | undefined,
-  opts?: { activitiesApiOnly?: boolean; cliActivities?: string[] },
+  opts: { saveFile: SaveAppFile; activitiesApiOnly?: boolean; cliActivities?: string[] },
 ): (req: BridgeRequest) => Promise<unknown> {
   const { stories, isLoaded: storiesLoaded, loadError: storiesError } = useStories()
   const { activeProjectId } = useProjects()
-  const activitiesApiOnly = opts?.activitiesApiOnly ?? false
-  const cliActivities = opts?.cliActivities
+  const { saveFile, activitiesApiOnly = false, cliActivities } = opts
   const {
     activeAgentRunConfigId,
     activeActivityConfigId,
@@ -51,6 +54,8 @@ export function useProjectDataBridge(
     async (req: BridgeRequest) => {
       const data = await dispatchProjectDataBridge(projectId, req)
       if (data !== undefined) return data
+      const files = await dispatchFilesBridge(projectId, req, saveFile)
+      if (files !== undefined) return files
       const live = await dispatchLiveDataBridge(projectId, req)
       if (live !== undefined) return live
       const settings = await dispatchAppSettingsBridge(projectId, req)
@@ -98,6 +103,7 @@ export function useProjectDataBridge(
     },
     [
       projectId,
+      saveFile,
       activeProjectId,
       stories,
       storiesLoaded,

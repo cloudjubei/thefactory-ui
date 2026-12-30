@@ -71,7 +71,7 @@ comes from `useProjectAppView`, which mints a short-lived **view token** and poi
 host route `…/projects/<id>/view/<file>?viewToken=…`. The host serves the project's `metadata.appDir`
 (falling back to the checkout root) with `Cache-Control: no-store`. The app talks back to the host only
 through the **`OverseerBridge` postMessage protocol** (`headless/utils/appBridge.ts`; the `data.*` / `settings.*` payloads are read by thefactory-tools' `projectAppDataQueryOf` / `projectAppDataPutOf` / `projectAppDataRefOf` / `projectAppSettings*Of`, the same readers the backend's App capture harness answers with) — `data.*`,
-`activities.*`, `settings.*`, `live-data.*`, `user.current`, `toolCalls.*`, `work.start`, `nav.*`, `run.read`, `run.open`, `chat.discuss`/`chat.requestSidebar`,
+`files.*`, `activities.*`, `settings.*`, `live-data.*`, `user.current`, `toolCalls.*`, `work.start`, `nav.*`, `run.read`, `run.open`, `chat.discuss`/`chat.requestSidebar`,
 `story.create`, etc.; the host holds every credential, the app never does.
 
 ### Unsaved changes (`overseer:app.dirty`)
@@ -182,6 +182,27 @@ a `runId`, the host opens that process run's own chat (`openAppRunChat` → `POS
 created the first time) — beside the app on web / desktop, as the chat sheet on mobile — sends `message`
 into it when given (without waiting for the reply, as `chat.discuss` sends its seed) and answers
 `{ context }`; without one it shows the project's chat as before and a `message` is dropped.
+
+**`overseer:files.put` / `files.list` / `files.remove` / `files.save`** (requests, `dispatchFilesBridge`,
+`headless/api/filesBridge.ts`). Files an app hands over, kept by the backend for the app's own project —
+a project named in the payload is ignored — and saved to the person's device. thefactory-tools' readers
+(`projectAppFilesPutOf` and its peers) check each payload before anything is sent, and a refusal, theirs
+or the backend's, reaches the app as the sentence it is.
+
+| Message | Payload | Answer |
+| --- | --- | --- |
+| `files.put` | `{ folder, files: [{ name, mediaType, base64 }] }` | `{ files }`, each `{ folder, name, mediaType, bytes, keptAt }` as kept |
+| `files.list` | `{ folder? }` | the kept files, never their bytes |
+| `files.remove` | `{ folder, name }` | `{ removed }` |
+| `files.save` | `{ name, mediaType, base64 }`, `{ kept: { folder, name }, name? }`, or `{ document, format, name }` | `{ saved }` |
+
+`files.save` ends in the platform's own save, the required `saveFile` (`SaveAppFile`) of
+`useProjectDataBridge`: web and desktop pass `saveAppFile` (`thefactory-ui/web`), a browser download;
+mobile passes its share sheet. A `document` (`StructuredDocument`) is made into a `pdf` or `word` file by the backend and not kept. A kept file is read with the authenticated client as a `Blob`, so on
+native its bytes stay out of JS until they are written. `{ saved: false }` is the person cancelling,
+which only the iOS share sheet tells: a download, and Android's share sheet, answer `true` once shown.
+Nothing on the host side times out. A message is at most about 28 MB; the native `ProjectAppView` reads
+it from JSON once.
 
 **`overseer:run.read { runId }` or `{ storyId }`** (request, `dispatchRunBridge`). Where a run of the
 app's own project stands, read live: `{ id, storyId?, title, state, step?, ask?, updatedAt }`, or `null`

@@ -1247,6 +1247,9 @@ import type {
   ListProjectAgentTypesData,
   ListProjectAgentTypesErrors,
   ListProjectAgentTypesResponses,
+  ListProjectAppFilesData,
+  ListProjectAppFilesErrors,
+  ListProjectAppFilesResponses,
   ListProjectChecksData,
   ListProjectChecksErrors,
   ListProjectChecksResponses,
@@ -1357,6 +1360,10 @@ import type {
   LiveCliAgentProbeData,
   LiveCliAgentProbeErrors,
   LiveCliAgentProbeResponses,
+  MakeProjectAppDocumentData,
+  MakeProjectAppDocumentErrors,
+  MakeProjectAppSpreadsheetData,
+  MakeProjectAppSpreadsheetErrors,
   MarkChatRemoteBrowserAreaData,
   MarkChatRemoteBrowserAreaErrors,
   MarkChatRemoteBrowserAreaResponses,
@@ -1526,6 +1533,9 @@ import type {
   PutMachineCheckLimitsData,
   PutMachineCheckLimitsErrors,
   PutMachineCheckLimitsResponses,
+  PutProjectAppFilesData,
+  PutProjectAppFilesErrors,
+  PutProjectAppFilesResponses,
   PutProjectDataData,
   PutProjectDataErrors,
   PutProjectDataResponses,
@@ -1580,6 +1590,8 @@ import type {
   ReadPlanningRunWritesData,
   ReadPlanningRunWritesErrors,
   ReadPlanningRunWritesResponses,
+  ReadProjectAppFileData,
+  ReadProjectAppFileErrors,
   ReadProjectLiveDataData,
   ReadProjectLiveDataErrors,
   ReadProjectLiveDataResponses,
@@ -1648,6 +1660,9 @@ import type {
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
+  RemoveProjectAppFileData,
+  RemoveProjectAppFileErrors,
+  RemoveProjectAppFileResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -11835,6 +11850,105 @@ export const matchDocuments = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/documents/match',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Remove one kept file; `removed` says whether there was one.
+ */
+export const removeProjectAppFile = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProjectAppFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProjectAppFileResponses,
+    RemoveProjectAppFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files',
+    ...options,
+  })
+
+/**
+ * The files kept for the project, of one folder or of all, by folder and name.
+ */
+export const listProjectAppFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListProjectAppFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListProjectAppFilesResponses,
+    ListProjectAppFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files',
+    ...options,
+  })
+
+/**
+ * Keep files the person picked in the project’s App: all of them, or none when one cannot be kept. None replaces another: a taken name gets a number, so read the names in the answer.
+ */
+export const putProjectAppFiles = <ThrowOnError extends boolean = false>(
+  options: Options<PutProjectAppFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    PutProjectAppFilesResponses,
+    PutProjectAppFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * One kept file’s bytes, as a download.
+ */
+export const readProjectAppFile = <ThrowOnError extends boolean = false>(
+  options: Options<ReadProjectAppFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<unknown, ReadProjectAppFileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files/content',
+    ...options,
+  })
+
+/**
+ * A document of the project’s App as a PDF or a Word file. It is not kept.
+ */
+export const makeProjectAppDocument = <ThrowOnError extends boolean = false>(
+  options: Options<MakeProjectAppDocumentData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<unknown, MakeProjectAppDocumentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files/document',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * A spreadsheet of the project’s App as an Excel file. It is not kept.
+ */
+export const makeProjectAppSpreadsheet = <ThrowOnError extends boolean = false>(
+  options: Options<MakeProjectAppSpreadsheetData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<unknown, MakeProjectAppSpreadsheetErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/app-files/spreadsheet',
     ...options,
     headers: {
       'Content-Type': 'application/json',
