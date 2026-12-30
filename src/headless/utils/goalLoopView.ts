@@ -158,7 +158,10 @@ function bannerOf(loop: GoalLoopView): GoalLoopBanner | undefined {
       kind: 'fault',
       tone: 'on_hold',
       title: banner.noAgent,
-      body: banner.noAgentBody(goalAgentsAway(loop) || withStop(loop.waits.text)),
+      body: banner.noAgentBody(
+        goalAgentsAway(loop) || withStop(loop.waits.text),
+        loop.agents.length,
+      ),
       actions: goOn,
     }
   }
@@ -370,6 +373,7 @@ export function goalRoundRows(
   const kept = keptOf(ended)
   const listed = (only === 'kept' ? kept : ended).slice().reverse()
   const shown = all ? listed : listed.slice(0, GOAL_LOOP_ROUNDS_SHOWN)
+  const isBeforeFirst = loop.state === 'working' && loop.rounds.length === 0
   const firstSeen = look ? shown.findIndex((round) => endOf(round) <= look.at) : -1
   return {
     meta: COPY.rounds.done(ended.length, kept.length),
@@ -390,7 +394,7 @@ export function goalRoundRows(
       : {}),
     ...(ended.length > 0
       ? {}
-      : { empty: loop.rounds.length > 0 ? COPY.rounds.none : COPY.rounds.noneBefore }),
+      : { empty: isBeforeFirst ? COPY.rounds.noneBefore : COPY.rounds.none }),
     ...(look && firstSeen > 0 ? { lookLine: COPY.look.line(goalAgo(now, look.at)) } : {}),
   }
 }

@@ -1,5 +1,9 @@
 import { formatCostUSD } from './costDetails'
-import { GOAL_LOOP_COPY, GOAL_LOOP_NO_NUMBER } from './goalLoopViewConstants'
+import {
+  GOAL_LOOP_COPY,
+  GOAL_LOOP_NO_NUMBER,
+  GOAL_UNDER_A_MINUTE_MS,
+} from './goalLoopViewConstants'
 
 const MIN_MS = 60_000
 const HOUR_MS = 60 * MIN_MS
@@ -47,10 +51,16 @@ export function goalDuration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
 }
 
-/** `22 to 41m`, `52m to 1h 10m`, or one time where both read the same. Pure. */
+/** How long something took: `31m`, or `under 1m` for what rounds to nothing. Pure. */
+export function goalTook(ms: number): string {
+  return ms < GOAL_UNDER_A_MINUTE_MS ? GOAL_LOOP_COPY.work.under : goalDuration(ms)
+}
+
+/** `22 to 41m`, `52m to 1h 10m`, `up to 3m`, or one time where both read the same. Pure. */
 export function goalDurationRange(leastMs: number, mostMs: number): string {
-  const [least, most] = [goalDuration(leastMs), goalDuration(mostMs)]
+  const [least, most] = [goalTook(leastMs), goalTook(mostMs)]
   if (least === most) return least
+  if (leastMs < GOAL_UNDER_A_MINUTE_MS) return GOAL_LOOP_COPY.work.next.upTo(most)
   return GOAL_LOOP_COPY.range(Math.round(mostMs / MIN_MS) < 60 ? least.slice(0, -1) : least, most)
 }
 

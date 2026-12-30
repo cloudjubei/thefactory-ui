@@ -87,6 +87,21 @@ describe('GoalLoopWorkSteps (native)', () => {
     return screen.findByText('src/knowledge/callDependencies.ts')
   })
 
+  it('holds the agent’s words and its tool to a fixed room, all of them there when held', () => {
+    const says = 'I follow the field from where it is written to where it is read. '
+      .repeat(4)
+      .trim()
+    const on = 'npx vitest run src/graph/callDependencies.test.ts --reporter=verbose'
+    show(row('Build', 'now', { says, doing: { text: `Runs ${on}`, on } }))
+    const words = getComputedStyle(screen.getByText(says))
+    expect(words.getPropertyValue('-webkit-line-clamp')).toBe('3')
+    expect(parseFloat(words.minHeight)).toBe(3 * parseFloat(words.lineHeight))
+    expect(getComputedStyle(screen.getByText(`Runs ${on}`)).whiteSpace).toBe('nowrap')
+    fireEvent.mouseDown(screen.getByRole('button', { name: /^Runs npx/ }), { button: 0 })
+    vi.advanceTimersByTime(1000)
+    return screen.findByText(on)
+  })
+
   it('tells what was taken off, what waits by itself and what waits for the person apart', () => {
     show(
       row('Round 16', 'void'),

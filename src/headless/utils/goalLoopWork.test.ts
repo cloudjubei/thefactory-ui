@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import type { GoalLoopView, GoalWorkStepView, GoalWorkView } from 'thefactory-tools/types'
 import { goalLoopWork } from './goalLoopWork'
 import { goalTime } from './goalLoopFormat'
@@ -116,6 +117,18 @@ describe('before the first round', () => {
     )
   })
 
+  it('names no step while none has begun', () => {
+    expect(fresh([read])).toMatchObject({
+      line: 'Before round 1, getting ready',
+      rows: [{ name: 'Read the starting point', state: 'next' }, { name: 'Round 1' }],
+    })
+    const between = fresh([
+      { name: 'install', state: 'done', startedAt: ago(3), endedAt: ago(1) },
+      read,
+    ])
+    expect(between.line).toBe('Before round 1, getting ready')
+  })
+
   it('is before a later round too, with nothing said of changes there are', () => {
     const later = at({
       at: 'start',
@@ -198,8 +211,29 @@ describe('a round at work', () => {
     [{ name: 'mcp__thefactory__readPaths', on: 'src/a.ts, src/b.ts' }, 'Reads a.ts, b.ts'],
     [{ name: 'Bash', on: 'npm test -- src/a.ts' }, 'Runs npm test -- src/a.ts'],
     [{ name: 'Grep', on: 'callers of x' }, 'Searches callers of x'],
-    [{ name: 'Read' }, 'Uses Read'],
+    [{ name: 'file_change' }, 'Edits files'],
+    [{ name: 'file_change', on: 'src/a.ts, src/b.ts' }, 'Edits a.ts, b.ts'],
+    [{ name: 'writeExactReplaces', on: 'src/a.ts' }, 'Edits a.ts'],
+    [{ name: 'MultiEdit', on: 'src/a.ts' }, 'Edits a.ts'],
+    [{ name: 'deletePaths', on: 'src/a.ts' }, 'Deletes a.ts'],
+    [{ name: 'getFileTree', on: 'src' }, 'Lists src'],
+    [{ name: 'list_dir', on: 'src' }, 'Lists src'],
+    [{ name: 'LS' }, 'Lists files'],
+    [{ name: 'getFileContent', on: 'src/a.ts' }, 'Reads a.ts'],
+    [{ name: 'Read' }, 'Reads files'],
+    [{ name: 'gitGrep', on: 'callers of x' }, 'Searches callers of x'],
+    [{ name: 'askKnowledge', on: 'who calls x' }, 'Searches who calls x'],
+    [{ name: 'Glob' }, 'Searches the files'],
+    [{ name: 'shell' }, 'Runs a command'],
+    [{ name: 'web_search', on: 'class fields' }, 'Looks up class fields'],
+    [{ name: 'WebFetch', on: 'https://example.com' }, 'Looks up https://example.com'],
+    [{ name: 'webSearch' }, 'Looks something up on the web'],
+    [{ name: 'updatePlan', on: 'x' }, 'Plans its steps'],
+    [{ name: 'createTodo', on: 'x' }, 'Plans its steps'],
+    [{ name: 'TodoWrite' }, 'Plans its steps'],
+    [{ name: 'todo_list' }, 'Plans its steps'],
     [{ name: 'askOracle', on: 'why' }, 'Uses askOracle: why'],
+    [{ name: 'readProject' }, 'Uses readProject'],
   ])('says what the agent does with %j', (tool, text) => {
     const { rows } = inRound([build(), ...next], { agent: { name: 'x', tool } })
     expect(rows[0]!.doing!.text).toBe(text)
@@ -225,6 +259,75 @@ describe('a round at work', () => {
       { name: 'Checks', state: 'next', stateLabel: 'Not started' },
     ])
     for (const part of ['cost', 'tried', 'you']) expect(shown).not.toHaveProperty(part)
+  })
+
+  it('says of a round told without its steps what is known: which one, its step, its cost and its process', () => {
+    const { rounds } = goalLoopAtWork()
+    const only = (live: Partial<typeof GOAL_LIVE>, state: 'known' | 'gone' = 'known') =>
+      view(
+        goalLoopAtWork({
+          live: { ...GOAL_LIVE, since: ago(12), ...live },
+          rounds: rounds
+            .map((round) =>
+              round.n === 5
+                ? {
+                    ...round,
+                    steps: ['Build', 'Checks', 'Review', 'Measure', 'Verdict'].map(
+                      (name, i, all) => {
+                        const now = all.indexOf(live.step ?? 'Build')
+                        return { name, state: i < now ? 'done' : i === now ? 'now' : 'off' }
+                      },
+                    ) as typeof round.steps,
+                  }
+                : round,
+            )
+            .filter(({ n }) => state === 'known' || n !== 5),
+        }),
+      )
+    expect(only({})).toEqual({
+      title: 'Round 5',
+      tried: 'Try 5',
+      line: 'Round 5: Build',
+      mood: 'working',
+      rows: [
+        { name: 'Build', state: 'now', stateLabel: 'Running', time: '12m' },
+        { name: 'Checks', state: 'next', stateLabel: 'Not started' },
+        { name: 'Review', state: 'next', stateLabel: 'Not started' },
+        { name: 'Measure', state: 'next', stateLabel: 'Not started' },
+        { name: 'Verdict', state: 'next', stateLabel: 'Not started' },
+      ],
+      cost: '$4.00',
+      runId: 'run-5',
+    })
+    expect(only({ detail: 'starting' })).toMatchObject({
+      line: 'Round 5: Build, starting',
+      rows: [{ pill: 'starting' }, {}, {}, {}, {}],
+    })
+    const measuring = only({ step: 'Measure' as 'Build', detail: 'all tests' })
+    expect(measuring.line).toBe('Round 5: Measure')
+    expect(measuring.rows.map(({ state }) => state)).toEqual([
+      'done',
+      'done',
+      'done',
+      'now',
+      'next',
+    ])
+    expect(measuring.rows[3]).toMatchObject({ time: '12m', detail: 'All tests.' })
+    expect(only({}, 'gone').rows).toEqual([
+      { name: 'Build', state: 'now', stateLabel: 'Running', time: '12m' },
+    ])
+  })
+
+  it('reads a time under a minute as one, before and after', () => {
+    const { rows } = inRound([
+      build({ usual: usual(0.2, 0.15, 3, 4) }),
+      { ...next[0]!, usual: usual(0.2) },
+      { ...next[2]!, usual: usual(0.2) },
+    ])
+    expect(rows.map(({ time }) => time)).toEqual(['12m', 'under 1m', 'under 1m'])
+    expect(rows[0]!.usual).toBe('up to 3m in the last 4 rounds')
+    const short = inRound([build({ usual: usual(0.2, 0.1, 0.3, 4) })])
+    expect(short.rows[0]!.usual).toBe('under 1m in the last 4 rounds')
   })
 
   it('names a start, a later attempt and an estimate', () => {
@@ -316,8 +419,9 @@ describe('a round at work', () => {
       state: 'wait',
       stateLabel: 'Waiting',
       time: '3m',
-      detail: 'Waits its turn on this machine, 2 before it.',
+      detail: 'Waits its turn on this machine. 2 other jobs go first.',
     })
+    expect(waits(2).rows[0]!.detail).toBe('Waits its turn on this machine. 1 other job goes first.')
     expect(waits(1).rows[0]!.detail).toBe('Waits its turn on this machine, next in line.')
     expect(waits().rows[0]!.detail).toBe('Waits its turn on this machine.')
     const before = fresh([{ name: 'read-base', state: 'next' }], { machine: { since: ago(2) } })
@@ -390,6 +494,54 @@ describe('the kept rounds together', () => {
     )
   })
 
+  it('takes no wait for the machine for work that is done', () => {
+    const reading = (
+      startedAt: number,
+      doing: Partial<GoalWorkStepView['doing']>,
+      machine?: GoalWorkView['machine'],
+    ) =>
+      at(
+        {
+          at: 'confirm',
+          ...(machine ? { machine } : {}),
+          steps: [
+            { name: 'read-base', state: 'done' },
+            {
+              name: 'read-change',
+              state: 'now',
+              startedAt,
+              usual: usual(21),
+              doing: { part: 'read-change', startedAt, ...doing },
+            },
+            { name: 'run-checks', state: 'next', usual: usual(4) },
+          ],
+        },
+        { rounds: three },
+      ).you
+    const counted = {
+      run: { tests: 'counted' as const, n: 1, least: 1, most: 4 },
+      usual: usual(0.2),
+    }
+    const all = { run: { tests: 'all' as const, n: 2, least: 3, most: 4 }, usual: usual(20) }
+    const machine = { since: ago(25), position: 3 }
+    expect(reading(ago(25), counted, machine)).toBe('In 25m or more, for the sign-off')
+    expect(reading(ago(25), { ...counted, startedAt: NOW })).toBe('In about 25m, for the sign-off')
+    expect(reading(ago(25), {})).toBe('In about 25m, for the sign-off')
+    expect(reading(ago(35), { ...all, startedAt: ago(10) })).toBe('In about 14m, for the sign-off')
+    expect(reading(ago(35), { ...all, startedAt: ago(10) }, { since: ago(10) })).toBe(
+      'In 24m or more, for the sign-off',
+    )
+    const again = { run: { tests: 'again' as const, n: 3, least: 3, most: 4 }, usual: usual(1) }
+    expect(reading(ago(20), { ...again, startedAt: NOW })).toBe('In about 5m, for the sign-off')
+  })
+
+  it('names no reading while none has begun', () => {
+    const next = steps(true).map(({ name }): GoalWorkStepView => ({ name, state: 'next' }))
+    expect(at({ at: 'confirm', steps: next }, { rounds: three }).line).toBe(
+      '3 kept rounds together, getting ready',
+    )
+  })
+
   it('counts only the open batch, and speaks of one round as one', () => {
     const one = at({ at: 'confirm', steps: steps(true) })
     expect(one.title).toBe('1 kept round again')
@@ -431,6 +583,15 @@ describe('the sign-off', () => {
     const long = signOff({ since: ago(3 * 24 * 60), steps: [{ name: 'read-base', state: 'done' }] })
     expect(long.rows[2]!.detail).toMatch(/^Waiting since 13 Dec, /)
     expect(long.rows[1]).not.toHaveProperty('time')
+  })
+
+  it('names no next round where approving ends the loop', () => {
+    const last = (target: number) =>
+      view(
+        goalLoopAtSignOff({ target, work: { at: 'sign-off', since: ago(290), steps } }),
+      ).rows.map(({ name }) => name)
+    expect(last(15)).toEqual(['1 kept round', 'Measured together', 'Your sign-off'])
+    expect(last(14)).toHaveLength(4)
   })
 
   it('brings in what was approved', () => {
@@ -516,12 +677,41 @@ describe('no agent to work', () => {
     })
   })
 
+  it('goes on in a moment once the time is up, never past the whole wait', () => {
+    const past = waits({
+      since: ago(200),
+      until: ago(120),
+      isTold: true,
+      failure: 'quota-exceeded',
+    })
+    expect(past.line).toBe('Agent’s limit reached, goes on in a moment')
+    expect(past.rows[1]).toEqual({
+      name: 'Agent’s limit reached',
+      state: 'wait',
+      stateLabel: 'Waiting',
+      detail: 'The time is up. The loop goes on by itself in a moment.',
+      bar: 1,
+      usual: '1h 20m of 1h 20m',
+    })
+    const tries = waits({ since: ago(20), until: NOW, failure: 'rate-limited' })
+    expect(tries.line).toBe('Agent’s limit reached, tries again in a moment')
+    expect(tries.rows[1]).toEqual({
+      name: 'Agent’s limit reached',
+      state: 'wait',
+      stateLabel: 'Waiting',
+      time: '20m',
+      detail: 'The loop tries again in a moment.',
+    })
+    const soon = waits({ until: NOW + 0.2 * MIN, isTold: true, failure: 'quota-exceeded' })
+    expect(soon.rows[1]!.time).toBe('under 1m left')
+  })
+
   it('speaks for all of several agents', () => {
     const agents = [GOAL_AGENT, { ...GOAL_AGENT, name: 'Claude Code · opus' }]
     const shown = waits({ until, isTold: true, failure: 'quota-exceeded' }, { agents })
     expect(shown.rows[1]).toMatchObject({
       name: 'No agent can work yet',
-      detail: `The first one can again at ${goalTime(until)}. The loop goes on by itself.`,
+      detail: `The first agent can work again at ${goalTime(until)}. The loop goes on by itself.`,
     })
   })
 
@@ -551,12 +741,29 @@ describe('nothing to show steps of', () => {
         {
           name: 'Stopped by you',
           state: 'wait',
-          stateLabel: 'Waiting',
+          stateLabel: 'Stopped',
           detail: 'Everything kept stays.',
         },
       ],
       you: 'To start it again',
     })
+  })
+
+  it('says shortly that the tests changed, and which ones beneath', () => {
+    const line = GOAL_LOOP_TEXT.ended.goalChanged(['test/a.test.ts', 'test/b.test.ts'])
+    expect(view(goalLoop({ state: 'ended', line }))).toMatchObject({
+      line: 'Stopped: its tests changed',
+      rows: [
+        {
+          name: 'Stopped: its tests changed',
+          stateLabel: 'Stopped',
+          detail:
+            'No longer the tests you approved: test/a.test.ts, test/b.test.ts. Everything kept stays.',
+        },
+      ],
+    })
+    const other = GOAL_LOOP_TEXT.ended.noKeep(3)
+    expect(view(goalLoop({ state: 'ended', line: other })).line).toBe(other)
   })
 
   it.each([

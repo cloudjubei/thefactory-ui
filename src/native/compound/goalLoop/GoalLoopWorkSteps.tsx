@@ -9,11 +9,14 @@ import Tooltip from '../../primitives/Tooltip'
 import DurationChip from '../chips/DurationChip'
 import StatusMarker, { type StatusMarkerProps } from '../process/StatusMarker'
 import GoalLoopMeter from './GoalLoopMeter'
-import GoalLoopText, { type GoalLoopTextProps } from './GoalLoopText'
+import GoalLoopText, { goalLoopLineHeight, type GoalLoopTextProps } from './GoalLoopText'
 
 export interface GoalLoopWorkStepsProps {
   rows: readonly GoalWorkRow[]
 }
+
+/** How many lines the agent's words take, whatever their length. */
+const SAYS_LINES = 3
 
 const pause = (color: string) => <IconPause size={10} color={color} filled />
 
@@ -53,19 +56,38 @@ function Took({ row }: { row: GoalWorkRow }): ReactNode {
   )
 }
 
-/** What the agent does with its last tool; holding it shows all of what that is on, where the line names only a part. */
+/** The agent's last words in the same room whatever their length; holding them shows them all. */
+function Says({ says }: { says: string }) {
+  return (
+    <View style={{ gap: 3, paddingTop: nativeSpace[1] }}>
+      <GoalLoopText size={12} tone="muted">
+        {GOAL_LOOP_COPY.work.agent.says}
+      </GoalLoopText>
+      <Tooltip content={says}>
+        <GoalLoopText
+          numberOfLines={SAYS_LINES}
+          style={{ minHeight: SAYS_LINES * goalLoopLineHeight() }}
+        >
+          {says}
+        </GoalLoopText>
+      </Tooltip>
+    </View>
+  )
+}
+
+/** What the agent does with its last tool, on one line; holding it shows all of what that is on. */
 function Doing({ doing }: { doing: NonNullable<GoalWorkRow['doing']> }) {
   const { status } = useNativeTheme()
   const { text, on } = doing
   const line = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
       <Spinner size={10} color={status.running.bg} />
-      <GoalLoopText size={12} tone="secondary" style={{ flexShrink: 1 }}>
+      <GoalLoopText numberOfLines={1} size={12} tone="secondary" style={{ flex: 1, minWidth: 0 }}>
         {text}
       </GoalLoopText>
     </View>
   )
-  return on && !text.includes(on) ? <Tooltip content={on}>{line}</Tooltip> : line
+  return on ? <Tooltip content={on}>{line}</Tooltip> : line
 }
 
 function Step({ row, isLast }: { row: GoalWorkRow; isLast: boolean }) {
@@ -107,7 +129,11 @@ function Step({ row, isLast }: { row: GoalWorkRow; isLast: boolean }) {
         >
           <GoalLoopText
             {...NAME[state]}
-            style={{ flex: 1, ...(state === 'hold' ? { color: status.on_hold.softFg } : {}) }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              ...(state === 'hold' ? { color: status.on_hold.softFg } : {}),
+            }}
           >
             {name}
           </GoalLoopText>
@@ -139,14 +165,7 @@ function Step({ row, isLast }: { row: GoalWorkRow; isLast: boolean }) {
             </GoalLoopText>
           </View>
         ) : null}
-        {says ? (
-          <View style={{ gap: 3, paddingTop: nativeSpace[1] }}>
-            <GoalLoopText size={12} tone="muted">
-              {GOAL_LOOP_COPY.work.agent.says}
-            </GoalLoopText>
-            <GoalLoopText>{says}</GoalLoopText>
-          </View>
-        ) : null}
+        {says ? <Says says={says} /> : null}
         {doing ? <Doing doing={doing} /> : null}
       </View>
     </View>

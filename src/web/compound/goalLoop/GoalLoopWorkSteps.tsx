@@ -51,7 +51,7 @@ function Step({ row }: { row: GoalWorkRow }) {
       <StatusMarker {...MARK[state]} size="step" title={row.stateLabel} />
       <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
         <div className="flex min-h-5 items-center gap-2">
-          <b className={`min-w-0 flex-1 ${NAME_CLASS[state]}`}>{name}</b>
+          <b className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${NAME_CLASS[state]}`}>{name}</b>
           <Took row={row} />
         </div>
         {pill ? (
@@ -59,7 +59,9 @@ function Step({ row }: { row: GoalWorkRow }) {
             {pill}
           </span>
         ) : null}
-        {detail ? <span className="text-(--text-secondary)">{detail}</span> : null}
+        {detail ? (
+          <span className="[overflow-wrap:anywhere] text-(--text-secondary)">{detail}</span>
+        ) : null}
         {usual ? (
           <div className="flex flex-col gap-1 text-[12px] text-(--text-muted)">
             {bar === undefined ? null : (
@@ -73,16 +75,21 @@ function Step({ row }: { row: GoalWorkRow }) {
             <span className="text-[12px] text-(--text-muted)">
               {GOAL_LOOP_COPY.work.agent.says}
             </span>
-            <q className="[overflow-wrap:anywhere] [quotes:none]">{says}</q>
+            <q
+              className="line-clamp-3 min-h-[3lh] [overflow-wrap:anywhere] [quotes:none]"
+              title={says}
+            >
+              {says}
+            </q>
           </div>
         ) : null}
         {doing ? (
           <span
-            className="flex items-center gap-[7px] text-[12px] [overflow-wrap:anywhere] text-(--text-secondary)"
+            className="flex items-center gap-[7px] text-[12px] text-(--text-secondary)"
             {...(doing.on ? { title: doing.on } : {})}
           >
             <Spinner size={10} color="var(--status-running-bg)" className="shrink-0" />
-            <span className="min-w-0">{doing.text}</span>
+            <span className="min-w-0 truncate">{doing.text}</span>
           </span>
         ) : null}
       </div>
@@ -90,7 +97,11 @@ function Step({ row }: { row: GoalWorkRow }) {
   )
 }
 
-/** What the loop does, step by step, drawn like a process run's steps: the one at work is open. */
+/**
+ * What the loop does, step by step, drawn like a process run's steps: the one at
+ * work is open. What its agent says and does keeps the same room whatever its
+ * length, so the page below stands still; a hover shows all of it.
+ */
 export default function GoalLoopWorkSteps({ rows }: GoalLoopWorkStepsProps) {
   return (
     <ol className="m-0 list-none border-t border-(--border-subtle) p-0 py-1">

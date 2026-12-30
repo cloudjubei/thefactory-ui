@@ -32,7 +32,11 @@ function NowLine({ now: { text, tone } }: { now: NonNullable<GoalLoopHeaderView[
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} />
-      <GoalLoopText size={12} weight="600" style={{ flexShrink: 1, color: status[tone].softFg }}>
+      <GoalLoopText
+        size={12}
+        weight="600"
+        style={{ flex: 1, minWidth: 0, color: status[tone].softFg }}
+      >
         {text}
       </GoalLoopText>
     </View>

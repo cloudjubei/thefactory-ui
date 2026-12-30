@@ -30,7 +30,7 @@ export default function GoalLoopBanner({
         background: `color-mix(in srgb, var(--status-${banner.tone}-soft-bg) 60%, var(--surface-raised))`,
       }}
     >
-      <div className="flex min-w-0 flex-[1_1_260px] flex-col">
+      <div className="flex min-w-0 flex-[1_1_260px] flex-col [overflow-wrap:anywhere]">
         <b className="text-[15px] font-bold">{banner.title}</b>
         <span>{banner.body}</span>
       </div>

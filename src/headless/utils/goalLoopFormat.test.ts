@@ -5,9 +5,11 @@ import {
   goalCost,
   goalDay,
   goalDuration,
+  goalDurationRange,
   goalNumber,
   goalSpent,
   goalStamp,
+  goalTook,
 } from './goalLoopFormat'
 
 const MIN = 60_000
@@ -21,6 +23,15 @@ describe('the goal loop’s numbers and times in words', () => {
     [65 * MIN, '1h 05m'],
     [-5, '0m'],
   ])('reads %i ms as %s', (ms, text) => expect(goalDuration(ms)).toBe(text))
+
+  it('calls what rounds to nothing under a minute, once it is done or in a range', () => {
+    expect(goalTook(0.4 * MIN)).toBe('under 1m')
+    expect(goalTook(0.5 * MIN)).toBe('1m')
+    expect(goalDurationRange(22 * MIN, 41 * MIN)).toBe('22 to 41m')
+    expect(goalDurationRange(52 * MIN, 70 * MIN)).toBe('52m to 1h 10m')
+    expect(goalDurationRange(0.2 * MIN, 3 * MIN)).toBe('up to 3m')
+    expect(goalDurationRange(0.1 * MIN, 0.2 * MIN)).toBe('under 1m')
+  })
 
   it.each([
     [0, '0 min ago'],

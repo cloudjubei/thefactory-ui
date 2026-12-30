@@ -269,9 +269,16 @@ describe('the banner', () => {
       kind: 'fault',
       tone: 'on_hold',
       title: 'No agent can work',
-      body: 'Codex · gpt-5: its sign-in is lost. Put one right, then go on. Nothing kept was lost.',
+      body: 'Codex · gpt-5: its sign-in is lost. Fix it, then press Go on. Nothing kept was lost.',
       actions: [{ kind: 'go-on', label: 'Go on' }],
     })
+    const two = {
+      ...forAgent(),
+      agents: [...agents, { ...agents[0]!, name: 'Claude Code · opus' }],
+    }
+    expect(page(two).banner!.body).toBe(
+      'Codex · gpt-5: its sign-in is lost. Claude Code · opus: its sign-in is lost. Fix one of them, then press Go on. Nothing kept was lost.',
+    )
   })
 
   it('offers two amounts to a spent budget, and a new loop at the target', () => {
@@ -385,6 +392,9 @@ describe('the rounds’ list', () => {
     )
     const first = goalLoop({ rounds: [goalRound(1, { result: undefined })] })
     expect(rows(first).empty).toBe('None yet.')
+    for (const state of ['stopped', 'ended', 'needs', 'budget'] as const) {
+      expect(rows(goalLoop({ state, start: undefined, rounds: [] })).empty).toBe('None yet.')
+    }
     expect(rows(goalLoop())).not.toHaveProperty('empty')
     const [row] = rows(goalLoop({ rounds: [goalRound(1, { estimatedUsd: 2 })] })).rows
     expect(row!.cost).toBe('about $10.00')

@@ -86,7 +86,7 @@ export default function GoalLoopHeader({
           <span className="text-(--text-muted)">{header.since}</span>
           {header.now ? (
             <span
-              className="font-semibold @max-[521px]:basis-full"
+              className="font-semibold [overflow-wrap:anywhere] @max-[521px]:basis-full"
               style={{ color: `var(--status-${header.now.tone}-soft-fg)` }}
             >
               <span

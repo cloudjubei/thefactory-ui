@@ -9,6 +9,11 @@ export interface GoalLoopTextProps extends TextProps {
   weight?: TextStyle['fontWeight']
 }
 
+/** The height of one line of the Loop tab's words, in points. Pure. */
+export function goalLoopLineHeight(size = 13): number {
+  return Math.round(size * nativeLineHeightRatios.normal)
+}
+
 /** The words of the Loop tab: one size, one line height, and the text's own three colours. */
 export default function GoalLoopText({
   size = 13,
@@ -23,7 +28,7 @@ export default function GoalLoopText({
       style={[
         {
           fontSize: size,
-          lineHeight: Math.round(size * nativeLineHeightRatios.normal),
+          lineHeight: goalLoopLineHeight(size),
           fontWeight: weight,
           color: theme.text[tone],
         },

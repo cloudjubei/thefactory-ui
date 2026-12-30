@@ -159,6 +159,9 @@ describe('LoopView', () => {
     expect(build!.text).toContain('The agent says')
     expect(build!.text).toContain('Reads callDependencies.ts')
     expect(build!.bar).toBeUndefined()
+    const says = screen.getByText(/^Callbacks stored in a class field/)
+    expect(says.getAttribute('title')).toBe(says.textContent)
+    expect(screen.getByTitle('src/graph/callDependencies.ts')).toBeTruthy()
   })
 
   it.each([
@@ -166,7 +169,7 @@ describe('LoopView', () => {
     ['limit', /^Agent’s limit reached, goes on at/, ['Void', 'Waiting', 'Not started']],
     ['machine', 'Round 16: Checks, waits its turn', ['Done', 'Waiting', 'Not started']],
     ['needs', 'Your sign-off, 3 kept changes', ['Done', 'Done', 'Needs you', 'Not started']],
-    ['stopped', 'Stopped by you', ['Waiting']],
+    ['stopped', 'Stopped by you', ['Stopped']],
   ] as const)(
     '%s: says the same line in the header, over its steps',
     async (scene, line, marks) => {

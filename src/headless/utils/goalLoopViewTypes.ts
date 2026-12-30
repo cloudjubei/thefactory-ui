@@ -184,6 +184,17 @@ export type GoalLoopBanner = {
   )[]
 }
 
+/** How the tools of one kind are said, whichever agent calls them. */
+export type GoalLiveToolWords = {
+  names: RegExp
+  /** Leads what the tool was called on; without it only `alone` is said. */
+  verb?: string
+  /** The whole of it where nothing says what the tool was called on. */
+  alone: string
+  /** It is called on files, named without their folders. */
+  files?: true
+}
+
 /** A step in “Working now”: done, at work, not begun, taken off, waiting by itself, or waiting for the person. */
 export type GoalWorkRowState = 'done' | 'now' | 'next' | 'void' | 'wait' | 'hold'
 

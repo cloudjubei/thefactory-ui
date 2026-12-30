@@ -1,6 +1,7 @@
 import type { GoalRoundStepName } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
 import type {
+  GoalLiveToolWords,
   GoalLoopTone,
   GoalLoopToneKey,
   GoalRoundResult,
@@ -19,6 +20,9 @@ export const GOAL_LOOP_AWAY_MS = 5 * 60_000
 
 /** How often “37m” and “6 h ago” are counted on: both read in minutes. */
 export const GOAL_LOOP_TICK_MS = 15_000
+
+/** What rounds to no minute at all, and is said as less than one. */
+export const GOAL_UNDER_A_MINUTE_MS = 30_000
 
 /** How many rounds the list shows before “Show all”. */
 export const GOAL_LOOP_ROUNDS_SHOWN = 8
@@ -86,15 +90,50 @@ export const GOAL_WORK_MOOD_TONES: Record<GoalWorkMood, ProcessStatusTone> = {
 }
 
 /** What an agent does with a tool, by the tool's name; the first one that fits. */
-export const GOAL_LIVE_TOOL_VERBS: readonly { names: RegExp; verb: string; files?: true }[] = [
-  { names: /^(read|view|open|cat)/i, verb: 'Reads', files: true },
+export const GOAL_LIVE_TOOL_WORDS: readonly GoalLiveToolWords[] = [
   {
-    names: /^(\w*edit|write|create|apply_?patch|str_?replace|update)/i,
-    verb: 'Edits',
+    names: /^((google_?)?web_?(search|fetch)|search_?web|fetch(_?url)?|read_?url(_?content)?)$/i,
+    verb: 'Looks up',
+    alone: 'Looks something up on the web',
+  },
+  { names: /todo|^update_?plan$/i, alone: 'Plans its steps' },
+  {
+    names: /^(ls|list_?(dir(ectory)?|files?|contents?)|get_?file_?tree)$/i,
+    verb: 'Lists',
+    alone: 'Lists files',
+  },
+  {
+    names:
+      /^((read|view|open|cat)(_?(many_?)?(file(_?ranges?|s)?|paths?|image|notebook))?|get_?file_?content|get_?code|ast_?get_?outline)$/i,
+    verb: 'Reads',
+    alone: 'Reads files',
     files: true,
   },
-  { names: /^(bash|shell|local_shell|exec|command|run)/i, verb: 'Runs' },
-  { names: /^(grep|glob|search|find|codebase_?search|list|ls$)/i, verb: 'Searches' },
+  {
+    names: /^(delete|remove)(_?(files?|paths?))?$/i,
+    verb: 'Deletes',
+    alone: 'Deletes files',
+    files: true,
+  },
+  {
+    names:
+      /^((multi_?|notebook_?|ast_?|file_?)?edit(_?(files?|node))?|(create|update|write)(_?(to_?)?files?)?|write_?(strict_?patch|fuzzy_?patch|exact_?replaces|structured_?diff_?to_?file)|apply_?patch|(str_?|search_?)?replace(_?(file_?content|in_?file|editor))?|str_?replace_?(based_?)?edit_?(tool)?|file_?change|rename_?paths|ast_?rename_?symbol)$/i,
+    verb: 'Edits',
+    alone: 'Edits files',
+    files: true,
+  },
+  {
+    names:
+      /^(bash|(run_?|local_?)?shell(_?command)?|exec(ute)?(_?command)?|command(_?execution)?|run_?(command|terminal(_?cmd)?)|terminal)$/i,
+    verb: 'Runs',
+    alone: 'Runs a command',
+  },
+  {
+    names:
+      /^((git_?)?grep(_?(files?|search))?|glob|find|search(_?files?\w*)?|(codebase|sem(antic)?|file)_?search|search_?knowledge(_?map)?|ask_?knowledge)$/i,
+    verb: 'Searches',
+    alone: 'Searches the files',
+  },
 ]
 
 /** The step a round's own number is read in. */
@@ -218,6 +257,7 @@ export const GOAL_LOOP_COPY = {
       count === 1 ? 'Read it with the change' : `Read it with the ${count} changes`,
     measured: 'Measured together',
     yourSignOff: 'Your sign-off',
+    testsChanged: 'Stopped: its tests changed',
     bringIn: 'Bring in what you approved',
 
     line: {
@@ -235,8 +275,11 @@ export const GOAL_LOOP_COPY = {
       turn: (n: number) => `turn ${n}`,
       starting: 'starting',
       waitsTurn: 'waits its turn',
+      gettingReady: 'getting ready',
       goesOn: (what: string, at: string) => `${what}, goes on at ${at}`,
       nextTry: (what: string, at: string) => `${what}, next try at ${at}`,
+      goesOnNow: (what: string) => `${what}, goes on in a moment`,
+      triesNow: (what: string) => `${what}, tries again in a moment`,
     },
 
     run: (n: number, least: number, most: number) => {
@@ -245,7 +288,7 @@ export const GOAL_LOOP_COPY = {
     },
     turn: (n: number, limit?: number) =>
       limit === undefined ? `turn ${n}` : `turn ${n}, at most ${limit}`,
-    attempt: (words: string) => `${words}.`,
+    sentence: (words: string) => `${words}.`,
 
     tests: {
       counted: 'The counted tests',
@@ -261,6 +304,8 @@ export const GOAL_LOOP_COPY = {
       installFirst: 'Installs the container first.',
       voidRound: 'Void. It counts for no limit but the budget.',
       keptStays: 'Everything kept stays.',
+      testsChanged: (tests: string) =>
+        `No longer the tests you approved: ${tests}. Everything kept stays.`,
       since: (at: string) => `Waiting since ${at}. Nothing runs until you answer.`,
     },
 
@@ -282,7 +327,8 @@ export const GOAL_LOOP_COPY = {
     machine: {
       waits: 'Waits its turn on this machine.',
       next: 'Waits its turn on this machine, next in line.',
-      before: (count: number) => `Waits its turn on this machine, ${count} before it.`,
+      before: (count: number) =>
+        `Waits its turn on this machine. ${counted(count, 'other job')} ${count === 1 ? 'goes' : 'go'} first.`,
     },
 
     agent: {
@@ -292,10 +338,13 @@ export const GOAL_LOOP_COPY = {
       noneYet: 'No agent can work yet',
       none: 'No agent can work',
       opensAt: (at: string) => `It opens again at ${at}. The loop goes on by itself.`,
-      firstAt: (at: string) => `The first one can again at ${at}. The loop goes on by itself.`,
+      firstAt: (at: string) =>
+        `The first agent can work again at ${at}. The loop goes on by itself.`,
       notSaid: (at: string) =>
         `The agent did not say when it opens again. The loop tries again at ${at}.`,
       triesAt: (at: string) => `The loop tries again at ${at}.`,
+      opensNow: 'The time is up. The loop goes on by itself in a moment.',
+      triesNow: 'The loop tries again in a moment.',
       left: (time: string) => `${time} left`,
       share: (waited: string, whole: string) => `${waited} of ${whole}`,
       reason: (name: string, why: string) => `${name}: ${why}.`,
@@ -350,7 +399,8 @@ export const GOAL_LOOP_COPY = {
     faultBody: (why: string) => `${why} The round’s work is safe and nothing was decided.`,
     faultBodyNoWork: (why: string) => `${why} Nothing kept was lost.`,
     noAgent: 'No agent can work',
-    noAgentBody: (whys: string) => `${whys} Put one right, then go on. Nothing kept was lost.`,
+    noAgentBody: (whys: string, agents: number) =>
+      `${whys} Fix ${agents === 1 ? 'it' : 'one of them'}, then press Go on. Nothing kept was lost.`,
     checkoutBehind: 'Your checkout did not follow',
     moved: 'The kept changes no longer hold',
     movedBody: (why: string) =>
