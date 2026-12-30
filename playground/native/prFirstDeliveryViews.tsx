@@ -23,6 +23,8 @@ import {
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
   RUN_SIGN_OFF_BASE_STATES,
+  deliveryAfterCleanUp,
+  deliveryCleanUp,
   deliveryFormDraft,
   deliveryFormView,
   publishBringInBase,
@@ -45,7 +47,8 @@ function Phone({ children }: { children: ReactNode }) {
   )
 }
 
-function DeliveryForm({ state }: { state: DeliveryFormState }) {
+function DeliveryForm({ state: initial }: { state: DeliveryFormState }) {
+  const [state, setState] = useState(initial)
   const [draft, setDraft] = useState<DeliveryFormDraft>(() => deliveryFormDraft(state))
   return (
     <DeliverySettingsPanel
@@ -55,6 +58,11 @@ function DeliveryForm({ state }: { state: DeliveryFormState }) {
       onChange={setDraft}
       onSave={kept}
       onReset={() => setDraft(deliveryFormDraft(state))}
+      {...deliveryCleanUp(state, draft, (press) => {
+        const next = deliveryAfterCleanUp(state, press)
+        setState(next)
+        if (press === 'turn-off') setDraft(deliveryFormDraft(next))
+      })}
     />
   )
 }

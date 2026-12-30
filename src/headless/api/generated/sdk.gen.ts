@@ -247,6 +247,9 @@ import type {
   CompleteProcessGroupRunData,
   CompleteProcessGroupRunErrors,
   CompleteProcessGroupRunResponses,
+  ConfirmBranchCleanUpData,
+  ConfirmBranchCleanUpErrors,
+  ConfirmBranchCleanUpResponses,
   ConfirmDeploymentStepData,
   ConfirmDeploymentStepErrors,
   ConfirmDeploymentStepResponses,
@@ -562,6 +565,9 @@ import type {
   GetAllFileStatsData,
   GetAllFileStatsErrors,
   GetAllFileStatsResponses,
+  GetBranchCleanUpData,
+  GetBranchCleanUpErrors,
+  GetBranchCleanUpResponses,
   GetChatAttachmentDigestData,
   GetChatAttachmentDigestErrors,
   GetChatAttachmentDigestResponses,
@@ -10356,6 +10362,34 @@ export const getGitBundle = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/git/bundle',
     ...options,
+  })
+
+export const getBranchCleanUp = <ThrowOnError extends boolean = false>(
+  options: Options<GetBranchCleanUpData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetBranchCleanUpResponses, GetBranchCleanUpErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/branch-clean-up',
+    ...options,
+  })
+
+export const confirmBranchCleanUp = <ThrowOnError extends boolean = false>(
+  options: Options<ConfirmBranchCleanUpData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConfirmBranchCleanUpResponses,
+    ConfirmBranchCleanUpErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/branch-clean-up',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const listTests = <ThrowOnError extends boolean = false>(

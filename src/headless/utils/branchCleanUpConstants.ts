@@ -1,0 +1,26 @@
+const branches = (count: number): string => (count === 1 ? '1 branch' : `${count} branches`)
+
+export const BRANCH_CLEAN_UP_COPY = {
+  title: 'First clean-up',
+  intro: 'Nothing is deleted until you confirm. After that it happens by itself.',
+  loading: 'Looking for merged branches…',
+  nothing: 'No merged branches to delete.',
+  readFailed: 'The branches could not be read.',
+  confirmFailed: 'The branches could not be deleted.',
+  changed: 'The list changed, so nothing was deleted. Check it again.',
+  turnOffFailed: 'The setting could not be turned off.',
+  hereAndRemote: 'Here and on the remote',
+  remoteOnly: 'On the remote',
+  hereOnly: 'Here',
+  merged: (day: string) => `merged ${day}`,
+  showKept: (count: number) => `Show the ${count} kept, and why`,
+  hideKept: (count: number) => `Hide the ${count} kept`,
+  turnOff: 'Turn off',
+  retry: 'Try again',
+  start: 'Start',
+  confirm: (count: number) => `Delete ${branches(count)}`,
+  done: (count: number) => `${branches(count)} deleted. New ones go once they’re merged.`,
+  noneDeleted: 'No branches deleted. New ones go once they’re merged.',
+  started: 'Branches now go once they’re merged.',
+  kept: 'Kept',
+} as const

@@ -24,6 +24,8 @@ import {
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
   RUN_SIGN_OFF_BASE_STATES,
+  deliveryAfterCleanUp,
+  deliveryCleanUp,
   deliveryFormDraft,
   deliveryFormView,
   publishBringInBase,
@@ -39,7 +41,8 @@ const phone = (node: ReactNode) => <div className="w-[390px] max-w-full p-4">{no
 const noop = () => undefined
 const kept = async () => true
 
-function DeliveryForm({ state }: { state: DeliveryFormState }) {
+function DeliveryForm({ state: initial }: { state: DeliveryFormState }) {
+  const [state, setState] = useState(initial)
   const [draft, setDraft] = useState<DeliveryFormDraft>(() => deliveryFormDraft(state))
   return (
     <DeliverySettingsPanel
@@ -49,6 +52,11 @@ function DeliveryForm({ state }: { state: DeliveryFormState }) {
       onChange={setDraft}
       onSave={kept}
       onReset={() => setDraft(deliveryFormDraft(state))}
+      {...deliveryCleanUp(state, draft, (press) => {
+        const next = deliveryAfterCleanUp(state, press)
+        setState(next)
+        if (press === 'turn-off') setDraft(deliveryFormDraft(next))
+      })}
     />
   )
 }
@@ -104,13 +112,78 @@ const DELIVERY_STATE_TEXT: Record<string, { title: string; description: string }
     title: 'A save failed',
     description: 'Shown saved at once; when refused it comes back unsaved, with why.',
   },
+  'group-deletes-merged': {
+    title: 'A main group that deletes merged branches',
+    description: 'On or Off only. The first clean-up is each project’s own, so none is shown here.',
+  },
+  'clean-up': {
+    title: 'First clean-up',
+    description:
+      'Opens under the switch once it is saved as on. Nothing is deleted until the press; Turn off sets the project’s own value to off.',
+  },
+  'clean-up-kept-shown': {
+    title: 'First clean-up, what is kept',
+    description: 'Each branch that stays, with why.',
+  },
+  'clean-up-from-group': {
+    title: 'First clean-up, turned on by the group',
+    description: 'The project takes its group’s On, and its own first list still waits here.',
+  },
+  'clean-up-loading': {
+    title: 'First clean-up, looking for branches',
+    description: 'Shown at once after saving, while the remote is read.',
+  },
+  'clean-up-one': {
+    title: 'First clean-up, one branch',
+    description: 'One branch to delete and one kept.',
+  },
+  'clean-up-nothing': {
+    title: 'First clean-up, nothing to delete',
+    description: 'Still confirmed once: Start lets it happen by itself from now on.',
+  },
+  'clean-up-problem': {
+    title: 'First clean-up, branches not read',
+    description: 'Why, with Try again. There is nothing to confirm.',
+  },
+  'clean-up-paused': {
+    title: 'Clean-up confirmed before, now paused',
+    description: 'Something stops it: why, with Try again. No list and nothing to delete.',
+  },
+  'clean-up-running': {
+    title: 'Clean-up confirmed before, running',
+    description: 'Nothing stops it, so nothing is shown under the switch.',
+  },
+  'clean-up-refused': {
+    title: 'First clean-up, the press failed',
+    description: 'Said done at once; when refused the list comes back, with why.',
+  },
+  'clean-up-changed': {
+    title: 'First clean-up, the list changed',
+    description:
+      'It changed between being drawn and the press: nothing is sent, and the fresh list is shown.',
+  },
+  'clean-up-done': {
+    title: 'First clean-up, done',
+    description: 'One line in place of the card.',
+  },
+  'clean-up-started': {
+    title: 'First clean-up, started with nothing to delete',
+    description: 'One line in place of the card.',
+  },
+  'clean-up-one-kept': {
+    title: 'First clean-up, one branch stayed',
+    description: 'It changed between the list and the press, so it was kept, with why.',
+  },
 }
 
 const deliveryStates: SceneState[] = Object.entries(DELIVERY_FORM_STATES).flatMap(([id, state]) => {
   const text = DELIVERY_STATE_TEXT[id]!
   return [
     { id, ...text, render: () => page(<DeliveryForm state={state} />) },
-    ...(id === 'group-pr-first' || id === 'project-inherits' || id === 'title-template'
+    ...(id === 'group-pr-first' ||
+    id === 'project-inherits' ||
+    id === 'title-template' ||
+    id === 'clean-up'
       ? [
           {
             id: `${id}-phone`,
@@ -421,7 +494,7 @@ export const PR_FIRST_DELIVERY_SCENES: Scene[] = [
     component: 'DeliverySettingsPanel',
     group: 'Settings',
     description:
-      'A group’s or a project’s delivery, under its sign-off outputs in Settings on all three apps: the branch name template with a live preview, the base branch, pull request first and the merge method. A project’s empty fields take its group’s.',
+      'A group’s or a project’s delivery, under its sign-off outputs in Settings on all three apps: the branch name template with a live preview, the base branch, pull request first, the merge method, and deleting merged branches with its first clean-up. A project’s empty fields take its group’s.',
     states: deliveryStates,
   },
   {
