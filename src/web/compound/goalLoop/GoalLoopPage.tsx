@@ -100,6 +100,7 @@ export default function GoalLoopPage({
         onConfirmStop={() => void loop.confirmStop()}
         onCancelStop={loop.cancelStop}
         onStartAgain={() => void loop.startAgain()}
+        onNewLoop={loop.chooseNew}
         error={loop.error}
         onDismissError={loop.dismissError}
       />

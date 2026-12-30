@@ -57,7 +57,7 @@ export type UseGoalLoop = {
   readAgain: () => void
   /** The loop's page; absent while the start card stands there. */
   dashboard: GoalLoopDashboard | undefined
-  /** The start card: no loop yet, or a new one after a reached target. */
+  /** The start card: no loop yet, or a new one after one that is over. */
   start: GoalLoopStartView & {
     choose: (goalId: string) => void
     /** The budget as typed; Start is off for anything that is no amount of money. */
@@ -67,7 +67,7 @@ export type UseGoalLoop = {
     modelChip: LaunchModelChipSlot
     canStart: boolean
     go: () => Promise<boolean>
-    /** Back to the loop that reached its target; absent when the start stands there for want of a loop. */
+    /** Back to the loop that is over; absent when the start stands there for want of a loop. */
     back?: () => void
   }
   chooseNew: () => void

@@ -84,7 +84,7 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
 /**
  * The page of a project without a loop: what a loop is, and its start — one of
  * the approved goals, the agent, and the budget, without which it does not start.
- * Opened by “New loop”, it leads back to the loop that reached its target.
+ * Opened by “New loop”, it leads back to the loop before it.
  */
 export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {
   return (

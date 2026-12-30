@@ -93,7 +93,7 @@ export class GoalLoopStore {
     this._state = {
       ...this._state,
       stopAsked: stopAsked && same !== undefined && goalLoopCanStop(same),
-      choosing: choosing && same?.state === 'reached',
+      choosing: choosing && same !== undefined && !goalLoopCanStop(same),
     }
     for (const listener of this._listeners) listener()
   }
@@ -229,11 +229,23 @@ export class GoalLoopStore {
     }
   }
 
-  /** Start a loop, once at a time; a start without a goal or a budget is not sent. */
+  /**
+   * Start a loop, once at a time; a start without a goal or a budget is not sent.
+   * One pressed while the loop before it is being stopped waits for that, and is
+   * not sent when that loop goes on.
+   */
   start = async ({ goalId, spendCapUsd, agent }: GoalLoopStart): Promise<boolean> => {
     if (this._state.starting || !goalId || !(spendCapUsd > 0)) return false
     this._setError(null)
     this._set({ starting: true })
+    if (this._state.pending.some(goalLoopActionWaits)) {
+      await this._settled
+      const loop = this.shownLoop()
+      if (loop && goalLoopCanStop(loop)) {
+        this._set({ starting: false })
+        return false
+      }
+    }
     const answers = this._answers
     try {
       await this._settle(
@@ -255,9 +267,10 @@ export class GoalLoopStore {
     }
   }
 
-  /** “New loop” under one that reached its target: its page gives way to the start. */
+  /** “New loop” under one that is over: its page gives way to the start. */
   chooseNew = (): void => {
-    if (this.shownLoop()?.state === 'reached') this._set({ choosing: true })
+    const loop = this.shownLoop()
+    if (loop && !goalLoopCanStop(loop)) this._set({ choosing: true })
   }
 
   /** “Back” from that start: the loop's page again, unless a start is on its way. */

@@ -289,13 +289,15 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       {
         id: 'stopped',
         title: 'Stopped',
-        description: 'Stopped by the person: Start again stands where Stop was.',
+        description:
+          'Stopped by the person: Start again stands where Stop was, with New loop beside it.',
         render: () => <Loop answer={at('stopped')} />,
       },
       {
         id: 'ended',
         title: 'Ended without a keep',
-        description: 'The loop stopped by its own limit, which “Working now” names.',
+        description:
+          'The loop stopped by its own limit, which “Working now” names. Start again or a new loop.',
         render: () => <Loop answer={at('ended')} />,
       },
       {

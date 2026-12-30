@@ -20,6 +20,8 @@ export interface GoalLoopHeaderProps {
   onConfirmStop: () => void
   onCancelStop: () => void
   onStartAgain: () => void
+  /** Leads to the start of another loop; this one stays as it is. */
+  onNewLoop: () => void
   /** Why an action was taken back: here it is seen wherever the page is scrolled to. */
   error?: string | null
   onDismissError?: () => void
@@ -46,8 +48,8 @@ function NowLine({ now: { text, tone } }: { now: NonNullable<GoalLoopHeaderView[
 /**
  * Native peer of web's `GoalLoopHeader`: the loop's name and state, since when it
  * runs, what it does now in one line, its agent, and Stop — which asks under the
- * header before anything ends — or, once it was stopped, Start again. It stands
- * above what scrolls.
+ * header before anything ends — or, once it is over without its target, Start
+ * again and New loop. It stands above what scrolls.
  */
 export default function GoalLoopHeader({
   header,
@@ -56,11 +58,12 @@ export default function GoalLoopHeader({
   onConfirmStop,
   onCancelStop,
   onStartAgain,
+  onNewLoop,
   error = null,
   onDismissError,
 }: GoalLoopHeaderProps) {
   const { theme, status } = useNativeTheme()
-  const { ask, stop } = GOAL_LOOP_COPY
+  const { ask, stop, banner } = GOAL_LOOP_COPY
   return (
     <View
       style={{
@@ -126,6 +129,11 @@ export default function GoalLoopHeader({
           <GoalLoopIconButton label={stop.again} onPress={onStartAgain}>
             <IconPlay size={16} />
           </GoalLoopIconButton>
+        ) : null}
+        {header.canStartAgain ? (
+          <Button variant="secondary" size="sm" onPress={onNewLoop}>
+            {banner.newLoop}
+          </Button>
         ) : null}
       </View>
       {header.stopAsk ? (

@@ -99,6 +99,8 @@ const ACTS: readonly [FakeGoalLoopSceneId, readonly string[], string][] = [
   ['needs', ['Review', 'Reject', 'Wrong direction'], '/{loopId}/sign-off'],
   ['none', ['$250', 'Start loop'], ''],
   ['reached', ['New loop', '$250', 'Start loop'], ''],
+  ['stopped', ['New loop', '$250', 'Start loop'], ''],
+  ['ended', ['New loop', '$250', 'Start loop'], ''],
 ]
 
 async function carryOut(steps: readonly string[]) {
@@ -134,6 +136,26 @@ describe('LoopView', () => {
     await open('none')
     expect(screen.getByRole('heading', { name: 'No loop yet' })).toBeTruthy()
   })
+
+  it.each(['stopped', 'ended'] as const)(
+    '%s: Back from a new loop leads to the loop as it was, sending nothing',
+    async (scene) => {
+      await open(scene)
+      await press('New loop')
+      expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
+      await press('Back')
+      expect(screen.getByRole('button', { name: 'Start again' })).toBeTruthy()
+      expect(sent()).toEqual([])
+    },
+  )
+
+  it.each(['working', 'needs', 'budget', 'host-fault'] as const)(
+    '%s: offers no new loop beside one that is not over',
+    async (scene) => {
+      await open(scene)
+      expect(screen.queryByRole('button', { name: 'New loop' })).toBeNull()
+    },
+  )
 
   it('draws the steps of a round with the one at work open, and leads to its process', async () => {
     const onOpenRun = vi.fn()

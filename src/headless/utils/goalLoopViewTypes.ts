@@ -104,7 +104,7 @@ export type GoalLoopState = {
   look: GoalLoopLook | undefined
   /** Stop asks first. */
   stopAsked: boolean
-  /** The person chose “New loop” under one that reached its target. */
+  /** The person chose “New loop” under one that is over. */
   choosing: boolean
   /** By `goalLoopDiffKey`. */
   diffs: Readonly<Record<string, GoalLoopDiffState>>

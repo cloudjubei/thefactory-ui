@@ -130,6 +130,18 @@ describe('GoalLoopPage (native)', () => {
     expect(loop.startAgain).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['stopped', 'ended'] as const)(
+    'offers a new loop beside Start again once one is over: %s',
+    (scene) => {
+      const loop = useLoop(loopOf(scene))
+      show(loop)
+      expect(screen.getByLabelText('Start again')).toBeTruthy()
+      press('New loop')
+      expect(loop.chooseNew).toHaveBeenCalledTimes(1)
+      expect(loop.startAgain).not.toHaveBeenCalled()
+    },
+  )
+
   it.each([
     ['host-fault', 'Go on', 'goOn', []],
     ['not-confirmed', 'Go on', 'goOn', []],

@@ -27,6 +27,7 @@ const VIA = { decidedVia: 'web' }
 const AT_WORK = goalAnswer(goalLoopAtWork())
 const AT_SIGN_OFF = goalAnswer(goalLoopAtSignOff())
 const STOPPED = goalAnswer(goalLoop({ state: 'stopped', line: 'Stopped by you' }))
+const OVER = ['reached', 'stopped', 'ended'] as const
 const EMPTY_DIFF = { baseRef: '', headRef: '', files: [], insertions: 0, deletions: 0 }
 
 function deferred<T>() {
@@ -444,11 +445,17 @@ describe('the budget, going on and a start', () => {
     expect(stateOf(store)).toBe('working')
   })
 
-  it('gives way to the start card after a reached target only, until a loop started', async () => {
-    const working = await storeOf(AT_WORK)
-    working.chooseNew()
-    expect(working.getState().choosing).toBe(false)
-    const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
+  it.each(['working', 'needs', 'budget'] as const)(
+    'keeps the page of a loop that is not over: %s',
+    async (state) => {
+      const store = await storeOf(goalAnswer(goalLoop({ state })))
+      store.chooseNew()
+      expect(store.getState().choosing).toBe(false)
+    },
+  )
+
+  it.each(OVER)('gives way to the start card once %s, until a loop started', async (state) => {
+    const store = await storeOf(goalAnswer(goalLoop({ state })))
     store.chooseNew()
     expect(store.getState().choosing).toBe(true)
     api.startGoalLoop.mockResolvedValue(AT_WORK)
@@ -469,13 +476,53 @@ describe('the budget, going on and a start', () => {
     expect(store.getState().choosing).toBe(false)
   })
 
-  it('goes back from the start card to the loop that reached its target, sending nothing', async () => {
-    const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
+  it.each(OVER)(
+    'goes back from the start card to the loop that is %s, sending nothing',
+    async (state) => {
+      const store = await storeOf(goalAnswer(goalLoop({ state })))
+      store.chooseNew()
+      store.leaveNew()
+      expect(store.getState().choosing).toBe(false)
+      expect(stateOf(store)).toBe(state)
+      expect(api.startGoalLoop).not.toHaveBeenCalled()
+    },
+  )
+
+  it('sends a start pressed while the stop is on its way once that has settled', async () => {
+    const store = await storeOf(AT_WORK)
+    const answer = deferred<GoalLoopAnswer>()
+    api.stopGoalLoop.mockReturnValue(answer.promise)
+    store.requestStop()
+    const stopping = store.confirmStop()
     store.chooseNew()
-    store.leaveNew()
-    expect(store.getState().choosing).toBe(false)
-    expect(stateOf(store)).toBe('reached')
+    api.startGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork({ id: 'loop-2' })))
+    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    await Promise.resolve()
+    expect(store.getState().starting).toBe(true)
     expect(api.startGoalLoop).not.toHaveBeenCalled()
+    answer.resolve(goalAnswer(goalLoop({ state: 'stopped' })))
+    expect(await stopping).toBe(true)
+    expect(await starting).toBe(true)
+    expect(store.shownLoop()?.id).toBe('loop-2')
+  })
+
+  it('sends no start when the stop before it was refused, and says why that was', async () => {
+    const store = await storeOf(AT_WORK)
+    const answer = deferred<GoalLoopAnswer>()
+    api.stopGoalLoop.mockReturnValue(answer.promise)
+    store.requestStop()
+    void store.confirmStop()
+    store.chooseNew()
+    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    answer.reject(new Error('It cannot stop now.'))
+    expect(await starting).toBe(false)
+    expect(api.startGoalLoop).not.toHaveBeenCalled()
+    expect(store.getState()).toMatchObject({
+      starting: false,
+      choosing: false,
+      error: 'It cannot stop now.',
+    })
+    expect(stateOf(store)).toBe('working')
   })
 
   it('does not go back while a start is on its way', async () => {
