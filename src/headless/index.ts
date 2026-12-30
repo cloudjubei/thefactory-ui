@@ -3439,6 +3439,20 @@ export type {
   SignOffTemplateChoice,
 } from './utils/signOffOutputSettingsTypes'
 
+export { useBranchCleanUp } from './hooks/useBranchCleanUp'
+export { BranchCleanUpStore } from './hooks/branchCleanUpStore'
+export { confirmBranchCleanUp, readBranchCleanUp } from './api/branchCleanUpApi'
+export { branchCleanUpKeptLabel, branchCleanUpView } from './utils/branchCleanUpUtils'
+export { BRANCH_CLEAN_UP_COPY } from './utils/branchCleanUpConstants'
+export type {
+  BranchCleanUpCardProps,
+  BranchCleanUpDoneView,
+  BranchCleanUpListView,
+  BranchCleanUpPausedView,
+  BranchCleanUpRow,
+  BranchCleanUpState,
+  BranchCleanUpView,
+} from './utils/branchCleanUpTypes'
 export { useDeliverySettings, type UseDeliverySettings } from './hooks/useDeliverySettings'
 export { saveGroupDelivery } from './api/deliverySettingsApi'
 export {
@@ -3460,6 +3474,7 @@ export {
 export type {
   DeliveryBranchPreview,
   DeliveryChoiceOption,
+  DeliveryDeletesMerged,
   DeliveryDraftProblems,
   DeliveryFormDraft,
   DeliveryMainGroup,
@@ -3468,6 +3483,7 @@ export type {
   DeliveryPrFirstChoice,
   DeliverySettingsInput,
   DeliverySettingsView,
+  DeliverySwitchChoice,
 } from './utils/deliverySettingsTypes'
 export {
   useSignOffEvidenceSettings,

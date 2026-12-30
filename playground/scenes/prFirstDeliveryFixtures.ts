@@ -1,4 +1,5 @@
 import type {
+  BranchCleanUp,
   DeliverySettings,
   ProcessCleanupList,
   ProcessParkChoice,
@@ -6,6 +7,8 @@ import type {
 } from 'thefactory-tools/types'
 import { PROCESS_CLEANUP_HOST_REASONS } from 'thefactory-tools/constants'
 import {
+  BRANCH_CLEAN_UP_COPY,
+  branchCleanUpView,
   deliveryDraftOf,
   deliverySettingsView,
   processMergeRows,
@@ -14,6 +17,8 @@ import {
   processPublishEdits,
   processPublishView,
   processSignOffBaseRows,
+  type BranchCleanUpCardProps,
+  type BranchCleanUpState,
   type DeliveryFormDraft,
   type DeliveryMainGroup,
   type DeliveryOwner,
@@ -27,6 +32,11 @@ import {
   type SignOffBringInBase,
   type UseProcessCleanup,
 } from 'thefactory-ui/headless'
+import {
+  FAKE_CLEAN_UP_KEEP,
+  FAKE_CLEAN_UP_REMOVE,
+  FAKE_CLEAN_UP_TEXT,
+} from '../../src/fakeBackend/fixtures/branchCleanUp'
 
 export const DELIVERY_GROUP: DeliveryOwner = { kind: 'group', groupId: 'shop' }
 export const DELIVERY_PROJECT: DeliveryOwner = { kind: 'project', projectId: 'shop-web' }
@@ -51,6 +61,33 @@ export type DeliveryFormState = {
   draft?: DeliveryFormDraft
   scope?: boolean
   error?: string
+  /** The group turns deleting merged branches on. */
+  groupDeletes?: boolean
+  /** Where the project's first clean-up stands. */
+  cleanUp?: BranchCleanUpState
+  keptOpen?: boolean
+}
+
+const CLEAN_UP_NOW = Date.parse('2026-12-29T12:00:00.000Z')
+
+export const CLEAN_UP_LIST: BranchCleanUp = {
+  enabled: true,
+  confirmed: false,
+  baseBranch: 'dev',
+  remove: FAKE_CLEAN_UP_REMOVE,
+  keep: FAKE_CLEAN_UP_KEEP,
+}
+
+const cleanUp = (over: Partial<BranchCleanUpState> = {}): BranchCleanUpState => ({
+  active: true,
+  waiting: true,
+  list: CLEAN_UP_LIST,
+  ...over,
+})
+
+const DELETES: Pick<DeliveryFormState, 'owner' | 'saved'> = {
+  owner: DELIVERY_PROJECT,
+  saved: { deleteMergedBranches: true },
 }
 
 export const DELIVERY_FORM_STATES: Record<string, DeliveryFormState> = {
@@ -97,6 +134,78 @@ export const DELIVERY_FORM_STATES: Record<string, DeliveryFormState> = {
     saved: DELIVERY_FULL,
     error: 'The backend is temporarily unavailable. Try again in a moment.',
   },
+  'group-deletes-merged': {
+    owner: DELIVERY_GROUP,
+    saved: { ...DELIVERY_FULL, deleteMergedBranches: true },
+  },
+  'clean-up': { ...DELETES, cleanUp: cleanUp() },
+  'clean-up-kept-shown': { ...DELETES, cleanUp: cleanUp(), keptOpen: true },
+  'clean-up-from-group': { owner: DELIVERY_PROJECT, groupDeletes: true, cleanUp: cleanUp() },
+  'clean-up-loading': { ...DELETES, cleanUp: cleanUp({ list: undefined }) },
+  'clean-up-one': {
+    ...DELETES,
+    cleanUp: cleanUp({
+      list: {
+        ...CLEAN_UP_LIST,
+        remove: CLEAN_UP_LIST.remove.slice(0, 1),
+        keep: CLEAN_UP_LIST.keep.slice(0, 1),
+      },
+    }),
+  },
+  'clean-up-nothing': {
+    ...DELETES,
+    cleanUp: cleanUp({ list: { ...CLEAN_UP_LIST, remove: [], keep: [] } }),
+  },
+  'clean-up-problem': {
+    ...DELETES,
+    cleanUp: cleanUp({
+      list: {
+        ...CLEAN_UP_LIST,
+        remove: [],
+        keep: [],
+        problem: 'origin could not be read: the project’s Git account was refused.',
+      },
+    }),
+  },
+  'clean-up-paused': {
+    ...DELETES,
+    cleanUp: cleanUp({
+      list: {
+        ...CLEAN_UP_LIST,
+        confirmed: true,
+        remove: [],
+        keep: [],
+        problem:
+          'Clean-up is paused: Sample Shop Europe can’t be read, and it may use the same repository.',
+      },
+    }),
+  },
+  'clean-up-running': {
+    ...DELETES,
+    cleanUp: cleanUp({ list: { ...CLEAN_UP_LIST, confirmed: true, remove: [] } }),
+  },
+  'clean-up-refused': {
+    ...DELETES,
+    cleanUp: cleanUp({ error: 'The backend is temporarily unavailable. Try again in a moment.' }),
+  },
+  'clean-up-changed': {
+    ...DELETES,
+    cleanUp: cleanUp({ error: BRANCH_CLEAN_UP_COPY.changed }),
+  },
+  'clean-up-done': { ...DELETES, cleanUp: cleanUp({ confirmed: { asked: 2 } }) },
+  'clean-up-started': { ...DELETES, cleanUp: cleanUp({ confirmed: { asked: 0 } }) },
+  'clean-up-one-kept': {
+    ...DELETES,
+    cleanUp: cleanUp({
+      confirmed: {
+        asked: 2,
+        result: {
+          removed: ['feature/101-wish-list'],
+          kept: [{ branch: 'feature/102-price-filter', reason: FAKE_CLEAN_UP_TEXT.moved }],
+        },
+      },
+    }),
+  },
 }
 
 /** The form's view for one state. */
@@ -106,7 +215,14 @@ export function deliveryFormView(state: DeliveryFormState, draft: DeliveryFormDr
     owner: state.owner,
     title: project ? 'Shop web' : state.scope ? 'Checkout team' : 'Shop',
     ...(project
-      ? { mainGroup: DELIVERY_MAIN_GROUP }
+      ? {
+          mainGroup: state.groupDeletes
+            ? {
+                ...DELIVERY_MAIN_GROUP,
+                delivery: { ...DELIVERY_FULL, deleteMergedBranches: true },
+              }
+            : DELIVERY_MAIN_GROUP,
+        }
       : { groupType: state.scope ? 'SCOPE' : 'MAIN' }),
     saved: state.saved,
     draft,
@@ -115,6 +231,45 @@ export function deliveryFormView(state: DeliveryFormState, draft: DeliveryFormDr
 
 export const deliveryFormDraft = (state: DeliveryFormState): DeliveryFormDraft =>
   state.draft ?? deliveryDraftOf(state.saved, state.owner.kind)
+
+/** The state after a press on its clean-up card, as the backend would answer it. */
+export function deliveryAfterCleanUp(
+  state: DeliveryFormState,
+  press: 'confirm' | 'turn-off' | 'retry',
+): DeliveryFormState {
+  if (press === 'turn-off') {
+    return { owner: state.owner, saved: { ...state.saved, deleteMergedBranches: false } }
+  }
+  if (press === 'retry') {
+    const confirmed = state.cleanUp?.list?.confirmed === true
+    return { ...state, cleanUp: cleanUp({ list: { ...CLEAN_UP_LIST, confirmed } }) }
+  }
+  const { error: _cleared, ...before } = state.cleanUp ?? cleanUp()
+  return {
+    ...state,
+    cleanUp: { ...before, confirmed: { asked: before.list?.remove.length ?? 0 } },
+  }
+}
+
+/** The clean-up card of one state, or nothing while the form says otherwise. */
+export function deliveryCleanUp(
+  state: DeliveryFormState,
+  draft: DeliveryFormDraft,
+  onPress: (press: 'confirm' | 'turn-off' | 'retry') => void,
+): { cleanUp?: BranchCleanUpCardProps } {
+  const view = state.cleanUp ? branchCleanUpView(state.cleanUp, CLEAN_UP_NOW) : undefined
+  if (!view || !deliveryFormView(state, draft).deletesMerged?.inForm) return {}
+  return {
+    cleanUp: {
+      view,
+      saving: false,
+      onConfirm: () => onPress('confirm'),
+      onTurnOff: () => onPress('turn-off'),
+      onRetry: () => onPress('retry'),
+      ...(state.keptOpen ? { initialKeptOpen: true } : {}),
+    },
+  }
+}
 
 const RUN_WEB = '9e36e753-36eb-4fcc-81b6-381974fae2b2'
 const RUN_API = '4c1d2e3f-0a9b-4c8d-9e7f-6a5b4c3d2e1f'

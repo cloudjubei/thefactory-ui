@@ -4,8 +4,11 @@ import type { SignOffOutputOwner } from './signOffOutputSettingsTypes'
 /** The project or the group whose delivery settings these are. */
 export type DeliveryOwner = SignOffOutputOwner
 
-/** Whether pull requests come first: as the group says (a project only), on, or off. */
-export type DeliveryPrFirstChoice = 'inherit' | 'on' | 'off'
+/** A switch's answer: as the group says (a project only), on, or off. */
+export type DeliverySwitchChoice = 'inherit' | 'on' | 'off'
+
+/** Whether pull requests come first. */
+export type DeliveryPrFirstChoice = DeliverySwitchChoice
 
 /** How Accept merges: as the group or the repo decides, or one method pinned. */
 export type DeliveryMergeChoice = DeliveryMergeMethod | 'inherit'
@@ -16,6 +19,8 @@ export interface DeliveryFormDraft {
   baseBranch: string
   prFirst: DeliveryPrFirstChoice
   mergeMethod: DeliveryMergeChoice
+  /** Whether the person's own merged branches are deleted. */
+  deleteMergedBranches: DeliverySwitchChoice
   prTitleTemplate: string
 }
 
@@ -52,6 +57,18 @@ export interface DeliverySettingsInput {
   draft: DeliveryFormDraft
   /** The project's main group, when the owner is a project. */
   mainGroup?: DeliveryMainGroup
+  /** The project has a main group that is not read yet. */
+  mainGroupPending?: boolean
+}
+
+/** Whether a project's merged branches are deleted, its group's answer counted. */
+export interface DeliveryDeletesMerged {
+  /** As saved; nothing until the project's main group is read. */
+  saved?: boolean
+  /** As the form stands. */
+  inForm: boolean
+  /** The base branch saved. */
+  baseBranch?: string
 }
 
 /** The delivery form as Settings shows it. */
@@ -70,6 +87,9 @@ export interface DeliverySettingsView {
   problems: DeliveryDraftProblems
   prFirstOptions: DeliveryChoiceOption<DeliveryPrFirstChoice>[]
   mergeOptions: DeliveryChoiceOption<DeliveryMergeChoice>[]
+  deleteMergedOptions: DeliveryChoiceOption<DeliverySwitchChoice>[]
+  /** Absent for a group, which has no branches of its own. */
+  deletesMerged?: DeliveryDeletesMerged
   /** The form differs from what is saved. */
   dirty: boolean
   canSave: boolean

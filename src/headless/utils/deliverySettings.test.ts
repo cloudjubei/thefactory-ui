@@ -21,6 +21,7 @@ const FULL = {
   baseBranch: 'dev',
   prFirst: true,
   mergeMethod: 'squash' as const,
+  deleteMergedBranches: true,
   prTitleTemplate: '{ticket} {ticketTitle}',
 }
 
@@ -65,6 +66,7 @@ describe('deliveryDraftOf', () => {
       baseBranch: 'dev',
       prFirst: 'on',
       mergeMethod: 'squash',
+      deleteMergedBranches: 'on',
       prTitleTemplate: '{ticket} {ticketTitle}',
     })
     expect(deliveryDraftOf({ prFirst: false }, 'project').prFirst).toBe('off')
@@ -74,8 +76,12 @@ describe('deliveryDraftOf', () => {
     expect(deliveryDraftOf(undefined, 'project')).toEqual(DELIVERY_EMPTY_DRAFT)
   })
 
-  it('reads a group’s unstated PR-first as off', () => {
-    expect(deliveryDraftOf(undefined, 'group')).toEqual({ ...DELIVERY_EMPTY_DRAFT, prFirst: 'off' })
+  it('reads a group’s unstated switches as off', () => {
+    expect(deliveryDraftOf(undefined, 'group')).toEqual({
+      ...DELIVERY_EMPTY_DRAFT,
+      prFirst: 'off',
+      deleteMergedBranches: 'off',
+    })
   })
 })
 
@@ -88,6 +94,7 @@ describe('deliverySettingsOfDraft', () => {
           baseBranch: ' dev ',
           prFirst: 'on',
           mergeMethod: 'squash',
+          deleteMergedBranches: 'on',
           prTitleTemplate: ' {ticket} {ticketTitle}  ',
         }),
         'group',
@@ -106,6 +113,9 @@ describe('deliverySettingsOfDraft', () => {
       prFirst: false,
     })
     expect(deliverySettingsOfDraft(draft({ prFirst: 'off' }), 'group')).toEqual({})
+    const keeps = draft({ deleteMergedBranches: 'off' })
+    expect(deliverySettingsOfDraft(keeps, 'project')).toEqual({ deleteMergedBranches: false })
+    expect(deliverySettingsOfDraft(keeps, 'group')).toEqual({})
   })
 
   it('reads back to the same form', () => {
@@ -113,6 +123,7 @@ describe('deliverySettingsOfDraft', () => {
       branchTemplate: 'pr/{runid8}',
       prFirst: 'off',
       mergeMethod: 'rebase',
+      deleteMergedBranches: 'off',
       prTitleTemplate: '[{ticket}] {ticketTitle}',
     })
     expect(deliveryDraftOf(deliverySettingsOfDraft(form, 'project'), 'project')).toEqual(form)
@@ -124,6 +135,7 @@ describe('sameDeliverySettings', () => {
     expect(sameDeliverySettings(FULL, { ...FULL })).toBe(true)
     expect(sameDeliverySettings(FULL, { ...FULL, baseBranch: 'main' })).toBe(false)
     expect(sameDeliverySettings({}, { prFirst: false })).toBe(false)
+    expect(sameDeliverySettings({}, { deleteMergedBranches: false })).toBe(false)
     expect(sameDeliverySettings(FULL, { ...FULL, prTitleTemplate: '{ticket}' })).toBe(false)
   })
 })
@@ -316,5 +328,45 @@ describe('deliverySettingsView', () => {
     expect(view.titlePlaceholder).toBe(DELIVERY_SETTINGS_COPY.titleNone)
     expect(view.prFirstOptions[0]!.label).toBe(DELIVERY_SETTINGS_COPY.fromGroup('Off'))
     expect(view.mergeOptions[0]!.label).toBe(DELIVERY_SETTINGS_COPY.repoChoice)
+  })
+  it('offers a project its group’s answer on deleting merged branches, a group only on and off', () => {
+    expect(deliverySettingsView(projectInput()).deleteMergedOptions).toEqual([
+      { value: 'inherit', label: DELIVERY_SETTINGS_COPY.fromGroup('On') },
+      { value: 'on', label: 'On' },
+      { value: 'off', label: 'Off' },
+    ])
+    expect(
+      deliverySettingsView(groupInput()).deleteMergedOptions.map((option) => option.value),
+    ).toEqual(['on', 'off'])
+  })
+
+  it('says whether a project’s merged branches are deleted, as saved and as the form stands', () => {
+    expect(deliverySettingsView(projectInput()).deletesMerged).toEqual({
+      saved: true,
+      inForm: true,
+      baseBranch: 'dev',
+    })
+    expect(
+      deliverySettingsView(projectInput({ draft: draft({ deleteMergedBranches: 'off' }) }))
+        .deletesMerged,
+    ).toMatchObject({ saved: true, inForm: false })
+    expect(
+      deliverySettingsView(
+        projectInput({
+          saved: { deleteMergedBranches: false, baseBranch: 'main' },
+          draft: draft({ deleteMergedBranches: 'on' }),
+        }),
+      ).deletesMerged,
+    ).toEqual({ saved: false, inForm: true, baseBranch: 'main' })
+    expect(deliverySettingsView(groupInput({ saved: FULL })).deletesMerged).toBeUndefined()
+  })
+
+  it('does not say what is saved until the group it may come from is read', () => {
+    const waiting = { mainGroup: undefined, mainGroupPending: true }
+    expect(deliverySettingsView(projectInput(waiting)).deletesMerged).toEqual({ inForm: false })
+    expect(
+      deliverySettingsView(projectInput({ ...waiting, saved: { deleteMergedBranches: true } }))
+        .deletesMerged,
+    ).toMatchObject({ saved: true })
   })
 })

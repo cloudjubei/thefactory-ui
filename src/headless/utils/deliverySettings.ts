@@ -23,9 +23,10 @@ import type {
   DeliveryDraftProblems,
   DeliveryFormDraft,
   DeliveryMergeChoice,
-  DeliveryPrFirstChoice,
+  DeliveryDeletesMerged,
   DeliverySettingsInput,
   DeliverySettingsView,
+  DeliverySwitchChoice,
 } from './deliverySettingsTypes'
 
 /** A delivery setting read from an untyped record's `delivery`, or `undefined` when it holds none it could keep. */
@@ -48,19 +49,19 @@ export function withDeliverySettings(
   return Object.keys(setting).length > 0 ? { ...rest, delivery: setting } : rest
 }
 
-/** The form for a saved setting. A group has nothing to inherit, so an unstated PR-first reads as off. */
+/** The form for a saved setting. A group has nothing to inherit, so an unstated switch reads as off. */
 export function deliveryDraftOf(
   setting: DeliverySettings | undefined,
   ownerKind: DeliverySettingsInput['owner']['kind'],
 ): DeliveryFormDraft {
-  const unstated: DeliveryPrFirstChoice = ownerKind === 'group' ? 'off' : 'inherit'
-  const prFirst: DeliveryPrFirstChoice =
-    setting?.prFirst === undefined ? unstated : setting.prFirst ? 'on' : 'off'
+  const choiceOf = (value: boolean | undefined): DeliverySwitchChoice =>
+    value === undefined ? (ownerKind === 'group' ? 'off' : 'inherit') : value ? 'on' : 'off'
   return {
     branchTemplate: setting?.branchTemplate ?? '',
     baseBranch: setting?.baseBranch ?? '',
-    prFirst,
+    prFirst: choiceOf(setting?.prFirst),
     mergeMethod: setting?.mergeMethod ?? 'inherit',
+    deleteMergedBranches: choiceOf(setting?.deleteMergedBranches),
     prTitleTemplate: setting?.prTitleTemplate ?? '',
   }
 }
@@ -76,17 +77,16 @@ export function deliverySettingsOfDraft(
   const branchTemplate = draft.branchTemplate.trim()
   const baseBranch = draft.baseBranch.trim()
   const prTitleTemplate = draft.prTitleTemplate.trim()
-  const prFirst =
-    draft.prFirst === 'on'
-      ? true
-      : draft.prFirst === 'off' && ownerKind === 'project'
-        ? false
-        : undefined
+  const settingOf = (choice: DeliverySwitchChoice): boolean | undefined =>
+    choice === 'on' ? true : choice === 'off' && ownerKind === 'project' ? false : undefined
+  const prFirst = settingOf(draft.prFirst)
+  const deleteMergedBranches = settingOf(draft.deleteMergedBranches)
   return {
     ...(branchTemplate ? { branchTemplate } : {}),
     ...(baseBranch ? { baseBranch } : {}),
     ...(prFirst !== undefined ? { prFirst } : {}),
     ...(draft.mergeMethod !== 'inherit' ? { mergeMethod: draft.mergeMethod } : {}),
+    ...(deleteMergedBranches !== undefined ? { deleteMergedBranches } : {}),
     ...(prTitleTemplate ? { prTitleTemplate } : {}),
   }
 }
@@ -128,11 +128,11 @@ function deliveryTitlePreview(template: string | undefined): string {
 
 const onOff = (on: boolean) => (on ? DELIVERY_SETTINGS_COPY.on : DELIVERY_SETTINGS_COPY.off)
 
-function prFirstOptions(
+function switchOptions(
   input: DeliverySettingsInput,
-  inherited: DeliverySettings,
-): DeliveryChoiceOption<DeliveryPrFirstChoice>[] {
-  const own: DeliveryChoiceOption<DeliveryPrFirstChoice>[] = [
+  inherited: boolean | undefined,
+): DeliveryChoiceOption<DeliverySwitchChoice>[] {
+  const own: DeliveryChoiceOption<DeliverySwitchChoice>[] = [
     { value: 'on', label: DELIVERY_SETTINGS_COPY.on },
     { value: 'off', label: DELIVERY_SETTINGS_COPY.off },
   ]
@@ -140,7 +140,7 @@ function prFirstOptions(
   return [
     {
       value: 'inherit',
-      label: DELIVERY_SETTINGS_COPY.fromGroup(onOff(inherited.prFirst === true)),
+      label: DELIVERY_SETTINGS_COPY.fromGroup(onOff(inherited === true)),
     },
     ...own,
   ]
@@ -172,6 +172,21 @@ function intro(input: DeliverySettingsInput): string {
     : DELIVERY_SETTINGS_COPY.groupIntro(input.title)
 }
 
+function deletesMerged(
+  input: DeliverySettingsInput,
+  inherited: DeliverySettings,
+  inForm: boolean,
+): DeliveryDeletesMerged | undefined {
+  if (input.owner.kind === 'group') return undefined
+  const known = input.saved?.deleteMergedBranches !== undefined || !input.mainGroupPending
+  const saved = resolveDeliverySettings(input.saved, { type: 'MAIN', delivery: inherited })
+  return {
+    ...(known ? { saved: saved.deleteMergedBranches } : {}),
+    inForm,
+    ...(saved.baseBranch ? { baseBranch: saved.baseBranch } : {}),
+  }
+}
+
 /** Whether two settings say the same, field by field. */
 export function sameDeliverySettings(a: DeliverySettings, b: DeliverySettings): boolean {
   return (
@@ -179,6 +194,7 @@ export function sameDeliverySettings(a: DeliverySettings, b: DeliverySettings): 
     a.baseBranch === b.baseBranch &&
     a.prFirst === b.prFirst &&
     a.mergeMethod === b.mergeMethod &&
+    a.deleteMergedBranches === b.deleteMergedBranches &&
     a.prTitleTemplate === b.prTitleTemplate
   )
 }
@@ -204,6 +220,7 @@ export function deliverySettingsView(input: DeliverySettingsInput): DeliverySett
     deliverySettingsOfDraft(input.draft, kind),
     deliverySettingsOfDraft(deliveryDraftOf(input.saved, kind), kind),
   )
+  const deletes = deletesMerged(input, inherited, effective.deleteMergedBranches)
   const editable = input.owner.kind === 'project' || input.groupType !== 'SCOPE'
   return {
     intro: intro(input),
@@ -214,8 +231,10 @@ export function deliverySettingsView(input: DeliverySettingsInput): DeliverySett
     titlePlaceholder: inherited.prTitleTemplate ?? DELIVERY_SETTINGS_COPY.titleNone,
     titlePreview: deliveryTitlePreview(effective.prTitleTemplate),
     problems,
-    prFirstOptions: prFirstOptions(input, inherited),
+    prFirstOptions: switchOptions(input, inherited.prFirst),
     mergeOptions: mergeOptions(input, inherited),
+    deleteMergedOptions: switchOptions(input, inherited.deleteMergedBranches),
+    ...(deletes ? { deletesMerged: deletes } : {}),
     dirty,
     canSave: editable && dirty && Object.keys(problems).length === 0,
   }

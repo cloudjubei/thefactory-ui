@@ -17,6 +17,7 @@ import type {
   DeliveryFormDraft,
   DeliveryOwner,
   DeliverySettingsView,
+  DeliverySwitchChoice,
 } from '../utils/deliverySettingsTypes'
 
 export type UseDeliverySettings = {
@@ -29,6 +30,10 @@ export type UseDeliverySettings = {
   /** Save the form: shown saved at once, put back with why when refused. Resolves `true` when kept. */
   save: () => Promise<boolean>
   error: string | null
+  /** A save is on its way. */
+  saving: boolean
+  /** Save the project's own "Delete merged branches" as off, whatever else is typed; rejects when refused. */
+  turnOffDeleteMerged: () => Promise<void>
 }
 
 /** A project's or a group's delivery settings, read and saved through the backend. */
@@ -47,7 +52,7 @@ export function useDeliverySettings(owner: DeliveryOwner): UseDeliverySettings {
   const [draft, setDraft] = useState<DeliveryFormDraft>(() => deliveryDraftOf(saved, kind))
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const saving = useRef<Promise<boolean> | undefined>(undefined)
+  const write = useRef<Promise<boolean> | undefined>(undefined)
   const savedKey = JSON.stringify(saved ?? null)
 
   useEffect(() => {
@@ -64,6 +69,7 @@ export function useDeliverySettings(owner: DeliveryOwner): UseDeliverySettings {
             ...(group ? { groupType: group.type } : {}),
             saved,
             draft,
+            ...(project?.mainGroupId && !mainGroup ? { mainGroupPending: true } : {}),
             ...(mainGroup
               ? {
                   mainGroup: {
@@ -91,27 +97,33 @@ export function useDeliverySettings(owner: DeliveryOwner): UseDeliverySettings {
     setDraft(deliveryDraftOf(saved, kind))
   }, [savedKey, kind])
 
+  const persist = useCallback(
+    (next: DeliverySettings): Promise<void> => {
+      const send = async () => {
+        if (owner.kind === 'group') {
+          await saveGroupDelivery(owner.groupId, Object.keys(next).length > 0 ? next : null)
+          await refreshGroups()
+        } else {
+          await updateProject({
+            path: { id: owner.projectId },
+            body: { metadata: withDeliverySettings(metadata, next) },
+            throwOnError: true,
+          })
+          await refreshProjects()
+        }
+      }
+      setPending(next)
+      return send().finally(() => setPending(undefined))
+    },
+    [owner, metadata, refreshGroups, refreshProjects],
+  )
+
   const save = useCallback((): Promise<boolean> => {
-    if (saving.current) return saving.current
+    if (write.current) return write.current
     if (!view?.canSave) return Promise.resolve(false)
-    const next = deliverySettingsOfDraft(draft, kind)
-    setPending(next)
     setTouched(false)
     setError(null)
-    const write = async () => {
-      if (owner.kind === 'group') {
-        await saveGroupDelivery(owner.groupId, Object.keys(next).length > 0 ? next : null)
-        await refreshGroups()
-      } else {
-        await updateProject({
-          path: { id: owner.projectId },
-          body: { metadata: withDeliverySettings(metadata, next) },
-          throwOnError: true,
-        })
-        await refreshProjects()
-      }
-    }
-    saving.current = write()
+    write.current = persist(deliverySettingsOfDraft(draft, kind))
       .then(() => true)
       .catch((err: unknown) => {
         setTouched(true)
@@ -119,11 +131,35 @@ export function useDeliverySettings(owner: DeliveryOwner): UseDeliverySettings {
         return false
       })
       .finally(() => {
-        setPending(undefined)
-        saving.current = undefined
+        write.current = undefined
       })
-    return saving.current
-  }, [view, draft, kind, owner, metadata, refreshGroups, refreshProjects])
+    return write.current
+  }, [view, draft, kind, persist])
 
-  return { view, draft, change, reset, save, error }
+  const turnOffDeleteMerged = useCallback(async (): Promise<void> => {
+    if (write.current) throw new Error(DELIVERY_SETTINGS_COPY.saveFailed)
+    const was = draft.deleteMergedBranches
+    const put = (from: DeliverySwitchChoice, to: DeliverySwitchChoice) =>
+      setDraft((now) =>
+        now.deleteMergedBranches === from ? { ...now, deleteMergedBranches: to } : now,
+      )
+    put(was, 'off')
+    const sent = persist({ ...saved, deleteMergedBranches: false })
+    write.current = sent.then(
+      () => true,
+      () => false,
+    )
+    try {
+      await sent
+    } catch (err) {
+      put('off', was)
+      throw err
+    } finally {
+      write.current = undefined
+    }
+  }, [draft.deleteMergedBranches, persist, savedKey])
+
+  const saving = pending !== undefined
+  const shown = useMemo(() => (view && saving ? { ...view, canSave: false } : view), [view, saving])
+  return { view: shown, draft, change, reset, save, error, saving, turnOffDeleteMerged }
 }

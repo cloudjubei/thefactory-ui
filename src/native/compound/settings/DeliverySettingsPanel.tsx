@@ -1,10 +1,12 @@
 import { Text, View } from 'react-native'
 import {
   DELIVERY_SETTINGS_COPY,
+  type BranchCleanUpCardProps,
   type DeliveryFormDraft,
   type DeliveryMergeChoice,
   type DeliveryPrFirstChoice,
   type DeliverySettingsView,
+  type DeliverySwitchChoice,
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -13,6 +15,7 @@ import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
 import SegmentedControl from '../../primitives/SegmentedControl'
+import BranchCleanUpCard from './BranchCleanUpCard'
 
 export interface DeliverySettingsPanelProps {
   /** What the form shows; nothing until the owner is read. */
@@ -24,12 +27,15 @@ export interface DeliverySettingsPanelProps {
   /** Save the form; resolves `true` when kept. */
   onSave: () => Promise<boolean>
   onReset: () => void
+  /** A project's first branch clean-up, while it has something to say. */
+  cleanUp?: BranchCleanUpCardProps
 }
 
 /**
  * Native peer of web's `DeliverySettingsPanel`: a group's or a project's
  * delivery in its Settings — the branch name template with the name it makes,
- * the base branch, pull request first, and the merge method.
+ * the base branch, pull request first, the merge method, and deleting
+ * merged branches with its first clean-up.
  */
 export default function DeliverySettingsPanel({
   view,
@@ -38,6 +44,7 @@ export default function DeliverySettingsPanel({
   onChange,
   onSave,
   onReset,
+  cleanUp,
 }: DeliverySettingsPanelProps) {
   const { theme } = useNativeTheme()
   return (
@@ -161,6 +168,25 @@ export default function DeliverySettingsPanel({
               }
             />
           </Field>
+          <Field
+            label={DELIVERY_SETTINGS_COPY.deleteMergedField}
+            hint={DELIVERY_SETTINGS_COPY.deleteMergedHint}
+          >
+            <SegmentedControl
+              ariaLabel={DELIVERY_SETTINGS_COPY.deleteMergedField}
+              size="sm"
+              value={draft.deleteMergedBranches}
+              options={view.deleteMergedOptions}
+              onChange={(deleteMergedBranches) =>
+                view.editable &&
+                onChange({
+                  ...draft,
+                  deleteMergedBranches: deleteMergedBranches as DeliverySwitchChoice,
+                })
+              }
+            />
+          </Field>
+          {cleanUp ? <BranchCleanUpCard {...cleanUp} /> : null}
           {view.editable ? (
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
               {view.dirty ? (

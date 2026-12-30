@@ -9,6 +9,12 @@ import type {
 import type {
   GetGitBranchDiffSummaryData,
   GetGitBranchDiffSummaryResponse,
+  ConfirmBranchCleanUpData,
+  ConfirmBranchCleanUpResponse,
+  GetBranchCleanUpData,
+  GetBranchCleanUpResponse,
+  UpdateProjectData,
+  UpdateProjectResponse,
   GetGoalLoopData,
   GetGoalLoopResponse,
   GoOnGoalLoopData,
@@ -485,6 +491,8 @@ import { FAKE_AT } from './fixtures/stamps'
 import { FAKE_STORIES_BY_PROJECT } from './fixtures/stories'
 import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
+import { FakeBranchCleanUps } from './FakeBranchCleanUps'
+import { FakeProjects } from './FakeProjects'
 import { FakeChatAttachments } from './FakeChatAttachments'
 import { FakeDeployments } from './FakeDeployments'
 import { FakeGoalLoops } from './FakeGoalLoops'
@@ -653,7 +661,6 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/overseer/auth-providers',
     () => ({ providers: ['github'], githubFlows: ['device'] }),
   ),
-  read<ListProjectsData, ListProjectsResponse>('/api/v1/projects', () => FAKE_PROJECTS),
   read<ListProjectsGroupsData, ListProjectsGroupsResponse>(
     '/api/v1/projects-groups',
     () => FAKE_GROUPS,
@@ -1948,6 +1955,34 @@ function scopeMemoryRoutes(memories: FakeScopeMemories): FakeRoute[] {
   ]
 }
 
+function projectRoutes(projects: FakeProjects, cleanUps: FakeBranchCleanUps): FakeRoute[] {
+  return [
+    read<ListProjectsData, ListProjectsResponse>('/api/v1/projects', () => projects.list()),
+    patch<UpdateProjectData, UpdateProjectResponse>(
+      '/api/v1/projects/{id}',
+      ({ params, body, missing }) => {
+        const id = params.id ?? ''
+        const saved = projects.update(id, body as UpdateProjectData['body'], missing)
+        cleanUps.settingSaved(id)
+        return saved
+      },
+    ),
+    read<GetBranchCleanUpData, GetBranchCleanUpResponse>(
+      '/api/v1/projects/{projectId}/branch-clean-up',
+      ({ params, missing }) => cleanUps.read(params.projectId ?? '', missing),
+    ),
+    write<ConfirmBranchCleanUpData, ConfirmBranchCleanUpResponse>(
+      '/api/v1/projects/{projectId}/branch-clean-up',
+      (request) =>
+        cleanUps.confirm(
+          request.params.projectId ?? '',
+          request.body as ConfirmBranchCleanUpData['body'],
+          request,
+        ),
+    ),
+  ]
+}
+
 function providerBillingRoutes(keys: FakeProviderBillingKeys): FakeRoute[] {
   return [
     read<GetUsageViewData, GetUsageViewResponse>('/api/v1/usage', ({ query }) =>
@@ -2055,8 +2090,10 @@ export function fakeBackendRoutes(
     emit: (event, data) => socket.emit(event, data),
   })
   const browsers = new FakeRemoteBrowsers(socket, attachments)
+  const projects = new FakeProjects()
   return [
     ...READS,
+    ...projectRoutes(projects, new FakeBranchCleanUps(projects)),
     ...goalLoopRoutes(goalLoops),
     ...cliImageRoutes(images),
     ...runThroughReviewRoutes(new FakeRunThroughReview(), goalLoops),

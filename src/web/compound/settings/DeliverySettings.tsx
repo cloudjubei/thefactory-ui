@@ -1,4 +1,4 @@
-import { useDeliverySettings, type DeliveryOwner } from '../../../headless'
+import { useBranchCleanUp, useDeliverySettings, type DeliveryOwner } from '../../../headless'
 import DeliverySettingsPanel from './DeliverySettingsPanel'
 
 export interface DeliverySettingsProps {
@@ -13,6 +13,7 @@ export interface DeliverySettingsProps {
  */
 export default function DeliverySettings({ owner }: DeliverySettingsProps) {
   const delivery = useDeliverySettings(owner)
+  const cleanUp = useBranchCleanUp(owner, delivery)
   return (
     <DeliverySettingsPanel
       view={delivery.view}
@@ -21,6 +22,7 @@ export default function DeliverySettings({ owner }: DeliverySettingsProps) {
       onChange={delivery.change}
       onSave={delivery.save}
       onReset={delivery.reset}
+      {...(cleanUp ? { cleanUp } : {})}
     />
   )
 }

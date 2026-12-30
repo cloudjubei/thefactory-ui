@@ -5999,6 +5999,7 @@ export type DeliverySettings = {
   baseBranch?: string
   prFirst?: boolean
   mergeMethod?: 'squash' | 'merge' | 'rebase'
+  deleteMergedBranches?: boolean
   prTitleTemplate?: string
 }
 
@@ -6072,6 +6073,7 @@ export type ProjectsGroup = {
     baseBranch?: string
     prFirst?: boolean
     mergeMethod?: 'squash' | 'merge' | 'rebase'
+    deleteMergedBranches?: boolean
     prTitleTemplate?: string
   }
   signOffEvidence?: {
@@ -6386,6 +6388,7 @@ export type ProjectRegistryMetadata = {
     baseBranch?: string
     prFirst?: boolean
     mergeMethod?: 'squash' | 'merge' | 'rebase'
+    deleteMergedBranches?: boolean
     prTitleTemplate?: string
   }
   signOffEvidence?: {
@@ -6475,6 +6478,7 @@ export type ProjectRegistryEntry = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -6602,6 +6606,7 @@ export type ChatContextArguments = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -6785,6 +6790,7 @@ export type ChatContextArgumentsGroup = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -6842,6 +6848,7 @@ export type ChatContextArgumentsGroupTopic = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -6899,6 +6906,7 @@ export type ChatContextArgumentsGroupStory = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -13770,6 +13778,7 @@ export type ResolvedDeliverySettings = {
   baseBranch?: string
   prFirst: boolean
   mergeMethod?: 'squash' | 'merge' | 'rebase'
+  deleteMergedBranches: boolean
   prTitleTemplate?: string
 }
 
@@ -16616,7 +16625,9 @@ export type ResolveRelativeWithinRootResult =
       reason: 'absolute' | 'escapes-root'
     }
 
-export type CapturedFileContent =
+export type CapturedFileContent = {
+  sha256?: string
+} & (
   | {
       kind: 'text'
       text: string
@@ -16629,6 +16640,7 @@ export type CapturedFileContent =
       kind: 'omitted'
       reason: DirSnapshotOmittedReason
     }
+)
 
 export type CreateOwnedTempWorkDirOptions = {
   prefix: string
@@ -16735,6 +16747,87 @@ export type MemberFileEditPreview = {
     diff: string
   }>
 }
+
+export type FolderMoveWay = {
+  root: string
+  through: Array<string>
+}
+
+export type FolderChange = {
+  list: {
+    args: Array<unknown>
+    value: Array<[unknown, unknown]>
+  }
+  readlink: {
+    args: [unknown]
+    value: string
+  }
+  mkdirs: {
+    args: [unknown]
+    value: unknown
+  }
+  rmdir: {
+    args: [unknown]
+    value: unknown
+  }
+  link: {
+    args: [unknown, unknown]
+    value: unknown
+  }
+  symlink: {
+    args: [unknown, unknown]
+    value: unknown
+  }
+  rename: {
+    args: [unknown, unknown]
+    value: unknown
+  }
+  move: {
+    args: [unknown, unknown, unknown, unknown, unknown]
+    value: unknown
+  }
+  unlink: {
+    args: [unknown, unknown]
+    value: unknown
+  }
+  remove: {
+    args: [unknown]
+    value: unknown
+  }
+  removeAll: {
+    args: [unknown]
+    value: unknown
+  }
+  putBack: {
+    args: [unknown, unknown]
+    value: unknown
+  }
+}
+
+export type PinnedEntry = {
+  name: string
+  kind: 'dir' | 'file' | 'link' | 'other'
+}
+
+export type PlainTreeEntry = {
+  rel: string
+  from: string
+}
+
+export type PlainTreeCopyOptions = {
+  update?: boolean
+  emptyFolders?: boolean
+}
+
+export type PlainTreeFate = 'keep' | 'remove' | 'into'
+
+export type ProjectPlace = {
+  root: string
+  rel: string
+  real: string
+}
+
+export type NodeFs = unknown
 
 export type FileWriteDeclaration =
   | {
@@ -16868,6 +16961,8 @@ export type GitBranchRecoveryRecord = {
   reason: string
   kept?: boolean
   worktree?: string
+  remote?: string
+  done?: boolean
 }
 
 export type GitBranchRemoval =
@@ -16928,6 +17023,182 @@ export type RemoveRecordedBranchInput = {
   reason: string
 }
 
+export type BranchCleanUpRemoval = {
+  branch: string
+  tip: string
+  local: boolean
+  remote?: string
+  mergedAt?: string
+}
+
+export type BranchCleanUpKept = {
+  branch: string
+  reason: string
+}
+
+export type BranchCleanUp = {
+  enabled: boolean
+  confirmed: boolean
+  baseBranch?: string
+  remove: Array<BranchCleanUpRemoval>
+  keep: Array<BranchCleanUpKept>
+  problem?: string
+}
+
+export type BranchCleanUpInput = {
+  branches: Array<{
+    branch: string
+    tip: string
+  }>
+}
+
+export type BranchCleanUpResult = {
+  removed: Array<string>
+  kept: Array<BranchCleanUpKept>
+}
+
+export type GitPushedBranch = {
+  branch: string
+  remoteTip?: string
+  localTip?: string
+  lastActiveAt: number
+  otherRemotes: Array<string>
+  copies: Array<GitBranchTip>
+}
+
+export type GitMonitorRemoteAuth = {
+  repoUrl: string
+  credentials: {
+    username: string
+    token: string
+  }
+}
+
+export type ReadGitPushedBranchesInput = {
+  auth?: {
+    repoUrl: string
+    credentials: {
+      username: string
+      token: string
+    }
+  }
+  baseBranch?: string
+  protect?: Array<string>
+}
+
+export type GitPushedBranches = {
+  remote: string
+  baseBranch: string
+  baseTip: string
+  protectedBranches: Array<string>
+  email: string
+  branches: Array<GitPushedBranch>
+}
+
+export type ReadGitPushedBranchesResult =
+  | {
+      ok: true
+      pushed: GitPushedBranches
+    }
+  | {
+      ok: false
+      problem: string
+      detail?: string
+    }
+
+export type GitBranchHold = {
+  reason: string
+  detail?: string
+}
+
+export type GitHostMergedPullRequest = {
+  number: number
+  tip: string
+  base: string
+  commit: string
+}
+
+export type GitBranchHostFacts = {
+  openPullRequest?: string
+  isProtected: boolean
+  merged: Array<GitHostMergedPullRequest>
+}
+
+export type GitMergeProof = 'pull-request' | 'merge-commit'
+
+export type GitMergedBranch = {
+  kind: 'merged'
+  branch: string
+  remoteTip?: string
+  localTip?: string
+  base: string
+  by: GitContainedBy
+  proof: GitMergeProof
+}
+
+export type GitKeptPushedBranch = {
+  reason: string
+  detail?: string
+  kind: 'kept'
+  branch: string
+  tip: string
+  own: boolean
+}
+
+export type GitPushedBranchVerdict = GitMergedBranch | GitKeptPushedBranch
+
+export type GitBaseCommit = {
+  sha: string
+  subject: string
+  parents: Array<string>
+}
+
+export type GitChangedLines = {
+  before: Array<string>
+  after: Array<string>
+  added: Array<string>
+}
+
+export type GitAuthoredCommit = {
+  sha: string
+  author: string
+  committer: string
+  coAuthors: Array<string>
+  message: string
+}
+
+export type GitBranchWork = {
+  commits: Array<GitAuthoredCommit>
+  from: string
+  into?: {
+    sha: string
+    subject: string
+    parents: Array<string>
+  }
+}
+
+export type GitMergedBranchRemoval =
+  | ({
+      branch: string
+      remoteTip?: string
+      localTip?: string
+      base: string
+      by: GitContainedBy
+      proof: GitMergeProof
+    } & {
+      kind: 'removed'
+    })
+  | ({
+      branch: string
+      remoteTip?: string
+      localTip?: string
+      base: string
+      by: GitContainedBy
+      proof: GitMergeProof
+    } & GitBranchHold & {
+        kind: 'kept' | 'kept-local'
+      })
+
 export type CheckoutPatchStatus = 'applied' | 'refused' | 'failed'
 
 export type CheckoutPatchOutcome = {
@@ -16960,6 +17231,14 @@ export type GitContainment =
       reason: string
     }
 
+export type GitContainmentRead = {
+  env?: {
+    [key: string]: string
+  }
+  diffArgs: Array<string>
+  applyArgs: Array<string>
+}
+
 export type GitSupersession =
   | {
       kind: 'superseded'
@@ -16975,6 +17254,86 @@ export type GitSupersession =
       kind: 'unreadable'
       reason: string
     }
+
+export type Env = {
+  [key: string]: string | unknown
+}
+
+export type GitConfigEntry = [unknown, unknown]
+
+export type GitCopyStateFile =
+  | 'HEAD'
+  | 'ORIG_HEAD'
+  | 'FETCH_HEAD'
+  | 'MERGE_HEAD'
+  | 'MERGE_MODE'
+  | 'MERGE_MSG'
+  | 'AUTO_MERGE'
+  | 'SQUASH_MSG'
+  | 'CHERRY_PICK_HEAD'
+  | 'REVERT_HEAD'
+  | 'shallow'
+  | 'info/exclude'
+  | 'info/sparse-checkout'
+  | 'logs/HEAD'
+  | 'logs/refs/stash'
+
+export type GitCopy = {
+  root: string
+  hostDir: string
+  gitDir: string
+  commonDir: string
+  worktreeOf?: string
+  execPath: string
+  agentGitDir?: string
+  shared?: {
+    gitDir: string
+    commonDir: string
+  }
+  knownLinks: {
+    [key: string]: string
+  }
+  alternates: Array<string>
+  configFiles: Array<string>
+  programsDir?: string
+  personFilters: Array<GitConfigEntry>
+}
+
+export type GitCopyNote = {
+  root: string
+  rootKey: string
+  hostDir: string
+  worktreeOf?: string
+}
+
+export type GitHostTree = {
+  root: string
+  rootKey: string
+  personDir: string
+  repoKey?: string
+  gitFile?: string
+}
+
+export type GitCommandPlace = {
+  dir: string
+  gitDir?: string
+  workTree?: string
+  options: Array<string>
+  subcommand?: string
+  operands: Array<string>
+}
+
+export type GitRunResult = {
+  code: number
+  stdout: string
+  stderr?: string
+}
+
+export type GitCopyAccess = {
+  reads?: Array<string>
+  writes: Array<string>
+  keeps: Array<string>
+}
 
 export type GitCheckoutLayout = {
   top: string
@@ -17015,6 +17374,7 @@ export type GitExecResult = {
   stderrTruncated?: boolean
   timedOut?: boolean
   signal?: string
+  refused?: true
 }
 
 export type GitOpResult =
@@ -17035,8 +17395,14 @@ export type GitOpRefusal = {
     stderrTruncated?: boolean
     timedOut?: boolean
     signal?: string
+    refused?: true
   }
   hookOutput?: string
+}
+
+export type GitPathReading = {
+  ref?: string
+  unknown: 'both' | 'project'
 }
 
 export type GitTreeEntry = {
@@ -18053,14 +18419,6 @@ export type GitMonitorStateChange = {
   movedTips: Array<GitMonitorTipMove>
 }
 
-export type GitMonitorRemoteAuth = {
-  repoUrl: string
-  credentials: {
-    username: string
-    token: string
-  }
-}
-
 export type GitMonitorRegistryOptions = {
   hotPollIntervalMs?: number
   coldPollIntervalMs?: number
@@ -18707,6 +19065,7 @@ export type GoalMachineWait = {
 
 export type GoalFirstRun = {
   turnedGreen: Array<string>
+  broken: Array<string>
   stillFailing: Array<string>
 }
 
@@ -26115,6 +26474,7 @@ export type ProcessLedgerEntry = {
     | 'unknown'
   goalFirstRun?: {
     turnedGreen: Array<string>
+    broken: Array<string>
     stillFailing: Array<string>
   }
   failureReason?: string
@@ -33747,6 +34107,7 @@ export type ProjectSpecCreateInput = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -33878,6 +34239,7 @@ export type ProjectSpecEditInput = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -40101,7 +40463,7 @@ export type AddProductLinkResult = {
   key: string
   childKey?: string
   link: AccessoryLink
-  links: Array<AccessoryLink>
+  linkCount: number
   added: boolean
 }
 
@@ -45968,6 +46330,7 @@ export type SandboxPathRefusal =
   | 'parent-segment'
   | 'outside-mounts'
   | 'symlink-escape'
+  | 'withheld'
   | 'not-found'
 
 export type SandboxPathResolution =
@@ -45987,6 +46350,7 @@ export type SandboxPathResolution =
 export type SandboxFileSource = {
   hostPath: string
   name?: string
+  within?: string
 }
 
 export type ChatAttachmentStore = {
@@ -46287,6 +46651,7 @@ export type ScriptStepInputs = {
 }
 
 export type ScriptFiles = {
+  checkoutDir: string
   dir: string
   specFile: string
   configFile: string
@@ -58384,6 +58749,7 @@ export type ProcessStepResult = {
     | 'unknown'
   goalFirstRun?: {
     turnedGreen: Array<string>
+    broken: Array<string>
     stillFailing: Array<string>
   }
   unmetRequest?: string
@@ -59093,6 +59459,7 @@ export type ProcessStepState = {
       | 'unknown'
     goalFirstRun?: {
       turnedGreen: Array<string>
+      broken: Array<string>
       stillFailing: Array<string>
     }
     failureReason?: string
@@ -63934,6 +64301,7 @@ export type ListProjectsGroupsResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64008,6 +64376,7 @@ export type CreateProjectsGroupResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64219,6 +64588,7 @@ export type DeleteProjectsGroupResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64295,6 +64665,7 @@ export type GetProjectsGroupResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64380,6 +64751,7 @@ export type UpdateProjectsGroupResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64457,6 +64829,7 @@ export type ReorderProjectInGroupResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -64532,6 +64905,7 @@ export type ReorderProjectsGroupsResponses = {
       baseBranch?: string
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
+      deleteMergedBranches?: boolean
       prTitleTemplate?: string
     }
     signOffEvidence?: {
@@ -99521,6 +99895,148 @@ export type GetGitBundleResponses = {
 }
 
 export type GetGitBundleResponse = GetGitBundleResponses[keyof GetGitBundleResponses]
+
+export type GetBranchCleanUpData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/branch-clean-up'
+}
+
+export type GetBranchCleanUpErrors = {
+  /**
+   * Default Response
+   */
+  401: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetBranchCleanUpError = GetBranchCleanUpErrors[keyof GetBranchCleanUpErrors]
+
+export type GetBranchCleanUpResponses = {
+  /**
+   * Default Response
+   */
+  200: BranchCleanUp
+}
+
+export type GetBranchCleanUpResponse = GetBranchCleanUpResponses[keyof GetBranchCleanUpResponses]
+
+export type ConfirmBranchCleanUpData = {
+  body: {
+    /**
+     * The branches to delete, as listed. An empty list only confirms.
+     */
+    branches: Array<{
+      branch: string
+      /**
+       * The commit the branch was listed at.
+       */
+      tip: string
+    }>
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/branch-clean-up'
+}
+
+export type ConfirmBranchCleanUpErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
+  }
+  /**
+   * Default Response
+   */
+  401: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ConfirmBranchCleanUpError = ConfirmBranchCleanUpErrors[keyof ConfirmBranchCleanUpErrors]
+
+export type ConfirmBranchCleanUpResponses = {
+  /**
+   * Default Response
+   */
+  200: BranchCleanUpResult
+}
+
+export type ConfirmBranchCleanUpResponse =
+  ConfirmBranchCleanUpResponses[keyof ConfirmBranchCleanUpResponses]
 
 export type ListTestsData = {
   body?: never

@@ -150,6 +150,7 @@ const SENTENCES: readonly string[] = [
     noListPrice: REFUSED.noListPrice('opus'),
     agentTwice: REFUSED.agentTwice('Codex · gpt-5'),
     agentCap: REFUSED.agentCap('Codex · gpt-5', 40),
+    agentShareMissing: REFUSED.agentShareMissing('Codex · gpt-5', 'Codex · gpt-5-mini'),
     shortModelName: REFUSED.shortModelName('opus', []),
     modelRoutesItself: REFUSED.modelRoutesItself('auto', []),
   }),

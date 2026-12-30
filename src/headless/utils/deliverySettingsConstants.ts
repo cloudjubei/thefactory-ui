@@ -14,6 +14,7 @@ export const DELIVERY_EMPTY_DRAFT: DeliveryFormDraft = {
   baseBranch: '',
   prFirst: 'inherit',
   mergeMethod: 'inherit',
+  deleteMergedBranches: 'inherit',
   prTitleTemplate: '',
 }
 
@@ -45,6 +46,9 @@ export const DELIVERY_SETTINGS_COPY = {
   titleNone: 'The PR Text’s title, else the story’s',
   mergeField: 'Merge method',
   mergeHint: 'How Accept merges the pull request.',
+  deleteMergedField: 'Delete merged branches',
+  deleteMergedHint:
+    'Deletes your own branches, here and on the remote, once their work is in the base branch.',
   repoChoice: 'Repo’s choice',
   fromGroup: (value: string) => `Group: ${value}`,
   on: 'On',

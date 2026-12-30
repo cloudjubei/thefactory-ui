@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
 import {
   DELIVERY_SETTINGS_COPY,
+  type BranchCleanUpCardProps,
   type DeliveryFormDraft,
   type DeliveryMergeChoice,
   type DeliveryPrFirstChoice,
   type DeliverySettingsView,
+  type DeliverySwitchChoice,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
 import SegmentedControl from '../../primitives/SegmentedControl'
+import BranchCleanUpCard from './BranchCleanUpCard'
 
 function ChoiceField({
   label,
@@ -40,12 +43,15 @@ export interface DeliverySettingsPanelProps {
   /** Save the form; resolves `true` when kept. */
   onSave: () => Promise<boolean>
   onReset: () => void
+  /** A project's first branch clean-up, while it has something to say. */
+  cleanUp?: BranchCleanUpCardProps
 }
 
 /**
  * A group's or a project's delivery in its Settings: the branch name template
  * with the name it makes, the base branch, the pull request title template
- * with the title it makes, pull request first, and the merge method. Native peer: `native/compound/settings/DeliverySettingsPanel`.
+ * with the title it makes, pull request first, the merge method, and deleting
+ * merged branches with its first clean-up. Native peer: `native/compound/settings/DeliverySettingsPanel`.
  */
 export default function DeliverySettingsPanel({
   view,
@@ -54,6 +60,7 @@ export default function DeliverySettingsPanel({
   onChange,
   onSave,
   onReset,
+  cleanUp,
 }: DeliverySettingsPanelProps) {
   return (
     <section className="flex max-w-2xl flex-col gap-3">
@@ -157,6 +164,26 @@ export default function DeliverySettingsPanel({
               }
             />
           </ChoiceField>
+          <ChoiceField
+            label={DELIVERY_SETTINGS_COPY.deleteMergedField}
+            hint={DELIVERY_SETTINGS_COPY.deleteMergedHint}
+          >
+            <SegmentedControl
+              ariaLabel={DELIVERY_SETTINGS_COPY.deleteMergedField}
+              size="sm"
+              className="self-start"
+              value={draft.deleteMergedBranches}
+              options={view.deleteMergedOptions}
+              onChange={(deleteMergedBranches) =>
+                view.editable &&
+                onChange({
+                  ...draft,
+                  deleteMergedBranches: deleteMergedBranches as DeliverySwitchChoice,
+                })
+              }
+            />
+          </ChoiceField>
+          {cleanUp ? <BranchCleanUpCard {...cleanUp} /> : null}
           {view.editable ? (
             <div className="flex items-center justify-end gap-2">
               {view.dirty ? (

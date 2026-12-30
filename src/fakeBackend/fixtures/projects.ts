@@ -50,7 +50,12 @@ export const FAKE_PROJECTS: ProjectSpec[] = [
   ...MEMBERS.map(({ id, title }) =>
     project(id, title, {
       mainGroupId: FAKE_GROUP_ID,
-      ...(id === FAKE_PROJECT_ID ? { updatedAt: '2026-10-26T10:00:00.000Z' } : {}),
+      ...(id === FAKE_PROJECT_ID
+        ? {
+            updatedAt: '2026-10-26T10:00:00.000Z',
+            metadata: { delivery: { deleteMergedBranches: true } },
+          }
+        : {}),
       ...(id === 'thefactory-backend' ? { metadata: { isUiApp: false } } : {}),
     }),
   ),

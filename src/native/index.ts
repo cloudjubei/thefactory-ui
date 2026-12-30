@@ -1153,6 +1153,7 @@ export {
   default as RunSignoffEvidence,
   type RunSignoffEvidenceProps,
 } from './compound/process/RunSignoffEvidence'
+export { default as BranchCleanUpCard } from './compound/settings/BranchCleanUpCard'
 export {
   default as DeliverySettings,
   type DeliverySettingsProps,
