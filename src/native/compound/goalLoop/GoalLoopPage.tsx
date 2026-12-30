@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { GOAL_LOOP_COPY, type LaunchModelChipSlot, type UseGoalLoop } from '../../../headless'
-import { nativeSpace } from '../../../tokens/native'
+import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import Alert, { useAlertTextStyle } from '../../primitives/Alert'
 import Spinner from '../../primitives/Spinner'
@@ -42,12 +42,37 @@ function Unread({ error, onReadAgain }: { error: string; onReadAgain: () => void
   )
 }
 
+/** What stands in place of a chart with no number to draw yet. */
+function NoChart({ children }: { children: string }) {
+  const { theme } = useNativeTheme()
+  return (
+    <View
+      style={{
+        height: 150,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginHorizontal: nativeSpace[8],
+        marginBottom: nativeSpace[8],
+        borderRadius: nativeRadii[3],
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: theme.border.default,
+        paddingHorizontal: nativeSpace[4],
+      }}
+    >
+      <GoalLoopText tone="muted" style={{ textAlign: 'center' }}>
+        {children}
+      </GoalLoopText>
+    </View>
+  )
+}
+
 /**
- * Native peer of web's `GoalLoopPage`, in one column: what changed since the
- * person last looked, the loop's figures, what needs the person, its number over
- * time, what works now, every round, and the goal it is held to. A loop that waits
- * or reached its target leads with a banner; a round and a sign-off open over the
- * page. Without a loop it is the start of one.
+ * Native peer of web's `GoalLoopPage`, in one column and its narrow order: what
+ * needs the person, what works now, what changed since they last looked, the
+ * loop's figures, its number over time, every round, and the goal it is held to. A
+ * loop that waits for the person or reached its target leads with a banner; a round
+ * and a sign-off open over the page. Without a loop it is the start of one.
  */
 export default function GoalLoopPage({
   loop,
@@ -105,21 +130,25 @@ export default function GoalLoopPage({
             onNewLoop={loop.chooseNew}
           />
         ) : null}
+        {dashboard.needs ? (
+          <GoalLoopNeedsYou needs={dashboard.needs} onReview={loop.openSignOff} />
+        ) : null}
+        <GoalLoopWorkingNow
+          work={dashboard.work}
+          quiet={dashboard.quiet}
+          {...(onOpenRun ? { onOpenRun } : {})}
+        />
         {dashboard.since ? (
           <GoalLoopSince since={dashboard.since} onOpenRound={loop.openRound} />
         ) : null}
         <GoalLoopFigures tiles={dashboard.tiles} />
-        {dashboard.needs ? (
-          <GoalLoopNeedsYou needs={dashboard.needs} onReview={loop.openSignOff} />
-        ) : null}
         <GoalLoopCard title={dashboard.chart.title} meta={dashboard.chart.meta}>
-          <GoalLoopChartView chart={dashboard.chart.data} onOpenRound={loop.openRound} />
+          {dashboard.chart.empty ? (
+            <NoChart>{dashboard.chart.empty}</NoChart>
+          ) : (
+            <GoalLoopChartView chart={dashboard.chart.data} onOpenRound={loop.openRound} />
+          )}
         </GoalLoopCard>
-        <GoalLoopWorkingNow
-          live={dashboard.live}
-          quiet={dashboard.quiet}
-          {...(onOpenRun ? { onOpenRun } : {})}
-        />
         <GoalLoopRounds rounds={loop.rounds} onOpenRound={loop.openRound} />
         <GoalLoopGoal goal={dashboard.goal} />
       </ScrollView>

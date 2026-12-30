@@ -137,6 +137,27 @@ describe('showcase registry', () => {
     expect(markup).toMatch(/What runs here keep in mind\. Yours always stay\./)
   })
 
+  it('shows “Working now” in every moment “Steps in the card” decided', () => {
+    const scene = SCENES.find((s) => s.id === 'goal-loop')
+    const states = scene?.states.map((s) => s.id) ?? []
+    expect(states.slice(0, states.indexOf('stop-asked'))).toEqual([
+      'installing',
+      'installing-again',
+      'reading',
+      'reading-again',
+      'building',
+      'working',
+      'machine',
+      'agent-away',
+      'limit',
+      'next-try',
+      'no-agent',
+      'confirm',
+      'bring-in',
+    ])
+    expect(states).toEqual(expect.arrayContaining(['between', 'needs', 'stopped']))
+  })
+
   it('shows the Deployment page in every state design B decided, on a project and a group', () => {
     const scene = (id: string) => SCENES.find((s) => s.id === id)
     const markup = (id: string, state: string) =>

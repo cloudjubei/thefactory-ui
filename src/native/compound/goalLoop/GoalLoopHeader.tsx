@@ -25,10 +25,25 @@ export interface GoalLoopHeaderProps {
   onDismissError?: () => void
 }
 
+/** What the loop does now, on a line of its own, led by a dot in its tone. */
+function NowLine({ now: { text, tone } }: { now: NonNullable<GoalLoopHeaderView['now']> }) {
+  const { theme, status } = useNativeTheme()
+  const dot = tone === 'queued' ? theme.border.strong : status[tone].bg
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} />
+      <GoalLoopText size={12} weight="600" style={{ flexShrink: 1, color: status[tone].softFg }}>
+        {text}
+      </GoalLoopText>
+    </View>
+  )
+}
+
 /**
  * Native peer of web's `GoalLoopHeader`: the loop's name and state, since when it
- * runs and on which agent, and Stop — which asks under the header before anything
- * ends — or, once it was stopped, Start again. It stands above what scrolls.
+ * runs, what it does now in one line, its agent, and Stop — which asks under the
+ * header before anything ends — or, once it was stopped, Start again. It stands
+ * above what scrolls.
  */
 export default function GoalLoopHeader({
   header,
@@ -78,6 +93,7 @@ export default function GoalLoopHeader({
               {header.since}
             </GoalLoopText>
           </View>
+          {header.now ? <NowLine now={header.now} /> : null}
         </View>
       </View>
       <View

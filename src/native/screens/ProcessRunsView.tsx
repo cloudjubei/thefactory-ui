@@ -31,6 +31,7 @@ import {
   type ProcessRunAttentionSection,
   type ProcessRunChatNews,
   useProcessRunNeedLookup,
+  useGoalRoundLine,
 } from '../../headless'
 import DotBadge from '../primitives/DotBadge'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
@@ -305,16 +306,7 @@ export function RunSection({
   )
 }
 
-export function RunRow({
-  run,
-  now,
-  stopNow,
-  chatNews,
-  selected,
-  home,
-  onPress,
-  onOpenChat,
-}: {
+type RunRowProps = {
   run: ProcessRun
   /** The list's live clock — a running row's elapsed ticks against it. */
   now: number
@@ -326,10 +318,36 @@ export function RunRow({
   onPress: () => void
   /** Open a chat by its context: the line of a stop waiting on a request to be accepted opens it. */
   onOpenChat?: (context: ChatContext) => void
+}
+
+/** A run's row in a list: a round's says what its loop does, every other run speaks for itself. */
+export function RunRow(props: RunRowProps) {
+  return props.run.goalRound ? <GoalRoundRow {...props} /> : <Row {...props} />
+}
+
+function GoalRoundRow(props: RunRowProps) {
+  const loopLine = useGoalRoundLine(props.run)
+  return <Row {...props} {...(loopLine ? { loopLine } : {})} />
+}
+
+function Row({
+  run,
+  now,
+  stopNow,
+  chatNews,
+  selected,
+  home,
+  onPress,
+  onOpenChat,
+  loopLine,
+}: RunRowProps & {
+  /** What the loop of a round at work says it does, in place of the run's own line. */
+  loopLine?: string
 }) {
   const { theme, status } = useNativeTheme()
   const lookup = useProcessRunNeedLookup(run)
-  const row = processRunListRow(run, stopNow, chatNews, lookup)
+  const shown = processRunListRow(run, stopNow, chatNews, lookup)
+  const row = loopLine && shown.section === 'running' ? { ...shown, line: loopLine } : shown
   const accept = row.accept
   const variant = status[row.tone]
   const spend = processRunSpend(run)

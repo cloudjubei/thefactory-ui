@@ -66,6 +66,18 @@ export default function GoalLoopRounds({ rounds, onOpenRound }: GoalLoopRoundsPr
         />
       }
     >
+      {rounds.empty ? (
+        <GoalLoopText
+          tone="secondary"
+          style={{
+            paddingHorizontal: nativeSpace[8],
+            paddingTop: nativeSpace[1],
+            paddingBottom: nativeSpace[8],
+          }}
+        >
+          {rounds.empty}
+        </GoalLoopText>
+      ) : null}
       {rounds.rows.map((row) => (
         <Fragment key={row.n}>
           {row.lookAbove && rounds.lookLine ? (

@@ -19,7 +19,9 @@ import {
   goalSignOffPanel,
   type UseGoalLoop,
 } from '../../../headless'
+import { nativeLightStatus } from '../../../tokens/native'
 import { OverlayProvider } from '../../primitives/Overlay'
+import { colourOnPage } from './goalLoopTestMocks'
 import GoalLoopPage, { type GoalLoopPageProps } from './GoalLoopPage'
 
 afterEach(cleanup)
@@ -153,14 +155,53 @@ describe('GoalLoopPage (native)', () => {
     expect(screen.queryByText('Back')).toBeNull()
   })
 
-  it('puts what needs the person above the chart, and opens the sign-off', () => {
+  it.each([
+    ['needs', ['Sign off 3 kept changes', 'Working now', 'Since your last look', 'Target']],
+    ['no-agent', ['Go on', 'Working now', 'Since your last look', 'Target']],
+  ] as const)(
+    '%s: leads with what needs the person, then what works now, above the figures and the chart',
+    (scene, order) => {
+      show(useLoop(loopOf(scene)))
+      const parts = [...order, 'lower is better', 'Goal and limits'].map(
+        (words) => screen.getAllByText(words)[0]!,
+      )
+      for (const [at, part] of parts.slice(1).entries()) {
+        expect(parts[at]!.compareDocumentPosition(part)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      }
+    },
+  )
+
+  it('opens the sign-off', () => {
     const loop = useLoop(loopOf('needs'))
     show(loop)
-    const needs = screen.getByText('Sign off 3 kept changes')
-    const chart = screen.getByText('lower is better')
-    expect(needs.compareDocumentPosition(chart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     press('Review')
     expect(loop.openSignOff).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the same line in the header as over the steps, in the colour of how the loop stands', () => {
+    const colourOf = (scene: FakeGoalLoopSceneId) => {
+      const loop = useLoop(loopOf(scene))
+      show(loop)
+      const { text } = loop.dashboard!.header.now!
+      const { color } = getComputedStyle(screen.getAllByText(text)[0]!)
+      cleanup()
+      return color
+    }
+    expect(colourOf('working')).toBe(colourOnPage(nativeLightStatus.running.softFg))
+    expect(colourOf('needs')).toBe(colourOnPage(nativeLightStatus.on_hold.softFg))
+    expect(colourOf('limit')).toBe(colourOnPage(nativeLightStatus.queued.softFg))
+  })
+
+  it('says why the chart and the rounds are empty before the first reading', () => {
+    show(useLoop(loopOf('reading')))
+    expect(screen.getByText('The line begins with the starting point.')).toBeTruthy()
+    expect(screen.getByText(/^None yet\. Round 1 starts by itself/)).toBeTruthy()
+  })
+
+  it('has one sentence where the loop has no steps to show', () => {
+    show(useLoop(loopOf('between')))
+    expect(screen.getByText('Nothing yet. It goes on by itself.')).toBeTruthy()
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('opens a round from the last look and from the list, and turns the list', () => {

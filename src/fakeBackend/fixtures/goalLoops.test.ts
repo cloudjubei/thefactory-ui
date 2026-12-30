@@ -207,7 +207,7 @@ describe('the sample goal loop', () => {
   it('shows each state it is named after', () => {
     expect(page('working')).toMatchObject({
       header: { tone: { label: 'Working' } },
-      live: { title: 'Round 16', step: 'Measure · all tests', duration: '46m', cost: '$16.40' },
+      work: { title: 'Round 16', line: 'Round 16: Measure, run 2', cost: '$16.40' },
     })
     expect(page('needs').needs).toEqual({
       title: 'Sign off 3 kept changes',

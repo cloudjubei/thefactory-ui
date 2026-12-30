@@ -132,7 +132,7 @@ describe('useGoalLoop', () => {
     api.signOffGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
     await act(async () => void (await result.current.approve()))
     expect(result.current.panel).toBeUndefined()
-    expect(result.current.dashboard?.live?.title).toBe('Round 5')
+    expect(result.current.dashboard?.header.tone.label).toBe('Working')
   })
 
   it('opens a round, and closes the panel when the round is gone', async () => {

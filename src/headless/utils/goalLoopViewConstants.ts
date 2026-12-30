@@ -196,7 +196,6 @@ export const GOAL_LOOP_COPY = {
     notRunning: 'Nothing. The loop is not running.',
     before: 'Nothing yet. The first round is being prepared.',
     between: 'Nothing yet. It goes on by itself.',
-    at: (step: string, detail: string) => (detail ? `${step} · ${detail}` : step),
   },
 
   work: {

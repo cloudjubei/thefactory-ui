@@ -75,7 +75,19 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
   Record<string, Readonly<Record<string, GoalLoopNativeState>>>
 > = {
   'goal-loop': {
+    installing: { answer: at('installing') },
+    'installing-again': { answer: at('installing-again') },
+    reading: { answer: at('reading') },
+    'reading-again': { answer: at('reading-again') },
+    building: { answer: at('building') },
     working: { answer: at('working') },
+    machine: { answer: at('machine') },
+    'agent-away': { answer: at('agent-away') },
+    limit: { answer: at('limit') },
+    'next-try': { answer: at('next-try') },
+    'no-agent': { answer: at('no-agent') },
+    confirm: { answer: at('confirm') },
+    'bring-in': { answer: at('bring-in') },
     'stop-asked': { answer: at('working'), steps: [{ press: 'Stop the loop' }] },
     between: { answer: at('between') },
     needs: { answer: at('needs') },
@@ -184,6 +196,7 @@ function Loop({ answer, steps = [], routes = {} }: GoalLoopNativeState) {
 }
 
 const RUN_ROUTES: FixtureRoutes = {
+  [LOOP_ROUTE]: at('building'),
   '/api/v1/process-runs': (_, query) => [GOAL_ROUND_RUN, ...fakeProcessRunsMatching(query)],
   [`/api/v1/process-runs/${GOAL_ROUND_RUN.id}`]: () => GOAL_ROUND_RUN,
 }

@@ -228,17 +228,6 @@ export type GoalLoopWork = {
   runId?: string
 }
 
-export type GoalLoopLiveView = {
-  title: string
-  tried: string
-  /** “Measure · all tests”. */
-  step: string
-  duration: string
-  costUsd: number
-  cost: string
-  runId: string
-}
-
 export type GoalLoopHeaderView = {
   name: string
   tone: GoalLoopTone
@@ -408,8 +397,7 @@ export type GoalLoopDashboard = {
   needs?: { title: string; line: string; notice?: string }
   /** What “Working now” shows step by step; absent where it has only `quiet` to say. */
   work?: GoalLoopWork
-  live?: GoalLoopLiveView
-  /** What stands in “Working now” without a round at work. */
+  /** What stands in “Working now” without any steps to show. */
   quiet?: string
   goal: GoalLoopGoalView
 }

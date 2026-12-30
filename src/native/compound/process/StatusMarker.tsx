@@ -9,13 +9,17 @@ export interface StatusMarkerProps {
   tone: ProcessStatusTone
   /** The ring turns: only for work that is going on. */
   spin?: boolean
-  /** `md` — a list row's 22pt mark; `sm` — an 18pt one beside a line of text. */
-  size?: 'sm' | 'md'
+  /** A dashed outline in its tone's own colour: a step that was taken off, not one still to come. */
+  tinted?: boolean
+  /** `md` — a list row's 22pt mark; `step` — a 20pt one in a column of steps; `sm` — an 18pt one beside a line of text. */
+  size?: 'sm' | 'step' | 'md'
   /** What the mark says, for a screen reader. */
   label?: string
   /** Its glyph, in the colour that reads on the mark; a dashed one has none. */
   renderGlyph?: ((color: string) => ReactNode) | undefined
 }
+
+const BOX: Record<NonNullable<StatusMarkerProps['size']>, number> = { sm: 18, step: 20, md: 22 }
 
 /**
  * Native peer of web's `StatusMarker`: filled for a verdict, a dashed outline
@@ -26,13 +30,14 @@ export default function StatusMarker({
   shape,
   tone,
   spin = false,
+  tinted = false,
   size = 'md',
   label,
   renderGlyph,
 }: StatusMarkerProps) {
   const { status, theme } = useNativeTheme()
   const variant = status[tone]
-  const box = size === 'md' ? 22 : 18
+  const box = BOX[size]
   const rotation = useRef(new Animated.Value(0)).current
   useEffect(() => {
     if (!spin) return
@@ -70,7 +75,9 @@ export default function StatusMarker({
         borderWidth: 1.5,
         borderColor:
           shape === 'dashed'
-            ? theme.border.strong
+            ? tinted
+              ? variant.bg
+              : theme.border.strong
             : shape === 'ring'
               ? variant.softBorder
               : variant.bg,

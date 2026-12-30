@@ -2,39 +2,11 @@ import { View } from 'react-native'
 import type { GoalLoopTile } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import GoalLoopMeter from './GoalLoopMeter'
 import GoalLoopText from './GoalLoopText'
 
 export interface GoalLoopFiguresProps {
   tiles: readonly GoalLoopTile[]
-}
-
-function Meter({ label, percent, spent }: { label: string; percent: number; spent: boolean }) {
-  const { theme, status } = useNativeTheme()
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max: 100, now: percent }}
-      style={{
-        height: 6,
-        marginTop: 2,
-        marginBottom: 3,
-        overflow: 'hidden',
-        borderRadius: nativeRadii.round,
-        backgroundColor: theme.surface.muted,
-      }}
-    >
-      <View
-        style={{
-          width: `${percent}%`,
-          height: '100%',
-          borderRadius: nativeRadii.round,
-          backgroundColor: spent ? status.working.bg : theme.accent.primary,
-        }}
-      />
-    </View>
-  )
 }
 
 function Figure({ tile }: { tile: GoalLoopTile }) {
@@ -62,13 +34,14 @@ function Figure({ tile }: { tile: GoalLoopTile }) {
       >
         {tile.value}
       </GoalLoopText>
-      {tile.bar !== undefined ? (
-        <Meter
+      {tile.bar === undefined ? null : (
+        <GoalLoopMeter
           label={tile.label}
-          percent={Math.round(tile.bar * 100)}
-          spent={tile.spent === true}
+          share={tile.bar}
+          tone={tile.spent ? 'working' : 'accent'}
+          style={{ marginTop: 2, marginBottom: 3 }}
         />
-      ) : null}
+      )}
       <GoalLoopText size={12} tone="secondary">
         {tile.sub}
       </GoalLoopText>

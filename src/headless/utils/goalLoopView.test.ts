@@ -263,7 +263,7 @@ describe('the banner', () => {
     const back = page(forAgent(GOAL_NOW + 1))
     expect(back).not.toHaveProperty('banner')
     expect(back.header.tone).toEqual({ label: 'Waiting', tone: 'queued' })
-    expect(back.quiet).toBe(back.work!.line)
+    expect(back).not.toHaveProperty('quiet')
     expect(page(forAgent()).header.tone.label).toBe('Needs you')
     expect(page(forAgent()).banner).toEqual({
       kind: 'fault',
@@ -305,19 +305,6 @@ describe('needs you and working now', () => {
     expect(page({ ...loop, waits: { ...loop.waits!, text } }).needs?.notice).toBe(text)
   })
 
-  it('shows the round at work with the time since it began, not since its present step', () => {
-    expect(page(goalLoopAtWork()).live).toEqual({
-      title: 'Round 5',
-      tried: 'Try 5',
-      step: 'Build · attempt 1',
-      duration: '1h 00m',
-      costUsd: 4,
-      cost: '$4.00',
-      runId: 'run-5',
-    })
-    expect(page(goalLoopAtWork())).not.toHaveProperty('quiet')
-  })
-
   it('shows its steps, and says the same line in the header', () => {
     const steps = [{ name: 'Build', state: 'now' }] satisfies NonNullable<
       GoalLoopView['work']
@@ -327,6 +314,7 @@ describe('needs you and working now', () => {
     })
     expect(page(loop).work).toMatchObject({ title: 'Round 5', line: 'Round 5: Build, turn 3' })
     expect(page(loop).header.now).toEqual({ text: 'Round 5: Build, turn 3', tone: 'running' })
+    expect(page(loop)).not.toHaveProperty('quiet')
     expect(page(goalLoop())).not.toHaveProperty('work')
     expect(page(goalLoop()).header).not.toHaveProperty('now')
   })
@@ -338,8 +326,6 @@ describe('needs you and working now', () => {
     expect(page(goalLoop({ state: 'budget' })).quiet).toBe(now.notRunning)
     expect(page(goalLoop()).quiet).toBe('Nothing yet. It goes on by itself.')
     expect(page(goalLoop({ rounds: [] })).quiet).toBe(now.before)
-    const ended = goalLoop({ state: 'ended', line: 'Stopped: 3 rounds without a keep' })
-    expect(page(ended).quiet).toBe('Stopped: 3 rounds without a keep')
   })
 })
 

@@ -46,7 +46,6 @@ import type {
   GoalLoopStartView,
   GoalLoopTile,
   GoalLoopToneKey,
-  GoalLoopWork,
   GoalLookLine,
   GoalRoundEvidence,
   GoalRoundPanel,
@@ -277,13 +276,13 @@ function tilesOf(loop: GoalLoopView): GoalLoopTile[] {
   ]
 }
 
-function quietOf(loop: GoalLoopView, work: GoalLoopWork | undefined): string {
+/** What stands in “Working now” of a loop without any steps to show. */
+function quietOf(loop: GoalLoopView): string {
   if (loop.state === 'working') {
     return goalEndedRounds(loop).length === 0 ? COPY.now.before : COPY.now.between
   }
-  if (loop.state === 'needs' && loop.waits?.kind === 'sign-off') return COPY.now.afterSignOff
-  if (goalLoopWaitsForAgent(loop) && work) return work.line
-  return loop.state === 'ended' && loop.line ? loop.line : COPY.now.notRunning
+  const isSignOff = loop.state === 'needs' && loop.waits?.kind === 'sign-off'
+  return isSignOff ? COPY.now.afterSignOff : COPY.now.notRunning
 }
 
 /** What the host says of a sign-off beyond that it waits: nothing was brought in, and why. */
@@ -293,10 +292,6 @@ function noticeOf({ waits }: GoalLoopView): string | undefined {
   }
   return waits.text || undefined
 }
-
-/** When the round at work began: its present step may have begun long after it. */
-const beganAt = (loop: GoalLoopView, live: NonNullable<GoalLoopView['live']>): number =>
-  loop.rounds.find((round) => round.n === live.round)?.startedAt ?? live.since
 
 /** The page of a loop: everything but its rounds' list and the panels. Pure. */
 export function goalLoopDashboard(
@@ -311,7 +306,6 @@ export function goalLoopDashboard(
   const since = sinceOf(loop, look, now)
   const { signOff } = loop.waits ?? {}
   const canStop = goalLoopCanStop(loop)
-  const { live } = loop
   const work = goalLoopWork(loop, now)
   const isEmpty = loop.start === undefined && loop.rounds.length === 0
   const notice = noticeOf(loop)
@@ -326,7 +320,9 @@ export function goalLoopDashboard(
       agent: processRunModelChip(loop.agent),
       canStop,
       canStartAgain: isOver(loop),
-      ...(stopAsked && canStop ? { stopAsk: live ? COPY.stop.askWithRound : COPY.stop.ask } : {}),
+      ...(stopAsked && canStop
+        ? { stopAsk: loop.live ? COPY.stop.askWithRound : COPY.stop.ask }
+        : {}),
     },
     ...(banner ? { banner } : {}),
     ...(since ? { since } : {}),
@@ -346,20 +342,7 @@ export function goalLoopDashboard(
           },
         }
       : {}),
-    ...(work ? { work } : {}),
-    ...(live
-      ? {
-          live: {
-            title: COPY.roundName(live.round),
-            tried: live.tried ?? '',
-            step: COPY.now.at(live.step, live.detail),
-            duration: goalDuration(now - beganAt(loop, live)),
-            costUsd: live.costUsd,
-            cost: goalCost(live.costUsd, live.estimatedUsd),
-            runId: live.runId,
-          },
-        }
-      : { quiet: quietOf(loop, work) }),
+    ...(work ? { work } : { quiet: quietOf(loop) }),
     goal: {
       about: loop.about,
       rows: [
