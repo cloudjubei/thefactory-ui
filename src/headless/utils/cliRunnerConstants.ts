@@ -47,3 +47,6 @@ export const TOOL_ALREADY_HANDLED_LABEL = 'Already handled'
 
 /** The line Claude Code adds to a tool result after each picture it carries. */
 export const CLAUDE_IMAGE_CAPTION = /^\[Image: source: [^\]\n]*\]$/
+
+/** The tool with which Antigravity calls every tool of an MCP server, naming the real one in its parameters. */
+export const ANTIGRAVITY_MCP_TOOL = 'call_mcp_tool'

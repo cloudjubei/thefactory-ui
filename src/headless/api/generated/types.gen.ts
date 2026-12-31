@@ -7978,6 +7978,7 @@ export type CliAgentPlanWindow = {
   windowMinutes?: number
   resetsAt: number
   status?: string
+  models?: Array<string>
 }
 
 export type CliAgentSubscriptionStatus = {
@@ -8295,6 +8296,7 @@ export type CliRun = {
       windowMinutes?: number
       resetsAt: number
       status?: string
+      models?: Array<string>
     }>
     windowsNotReported?: true
     [key: string]: unknown
@@ -8635,6 +8637,7 @@ export type CliRunSummary = {
       windowMinutes?: number
       resetsAt: number
       status?: string
+      models?: Array<string>
     }>
     windowsNotReported?: true
     [key: string]: unknown
@@ -9087,12 +9090,60 @@ export type CodexRateLimits = {
     windowMinutes?: number
     resetsAt: number
     status?: string
+    models?: Array<string>
   }
   secondary?: {
     usedPercent?: number
     windowMinutes?: number
     resetsAt: number
     status?: string
+    models?: Array<string>
+  }
+}
+
+export type CodexThreadCounts = {
+  threadId: string
+  counted: number
+  first?: {
+    total: CliRunUsage
+    last?: {
+      tokensIn: number
+      tokensOut: number
+      cacheReadTokens?: number
+      cacheCreationTokens?: number
+      cacheCreation1hTokens?: number
+      outputTokensNotReported?: true
+      incompleteReasons?: Array<UsageCompletenessReason>
+    }
+  }
+  latest?: {
+    total: CliRunUsage
+    last?: {
+      tokensIn: number
+      tokensOut: number
+      cacheReadTokens?: number
+      cacheCreationTokens?: number
+      cacheCreation1hTokens?: number
+      outputTokensNotReported?: true
+      incompleteReasons?: Array<UsageCompletenessReason>
+    }
+  }
+  limits?: {
+    planType?: string
+    primary?: {
+      usedPercent?: number
+      windowMinutes?: number
+      resetsAt: number
+      status?: string
+      models?: Array<string>
+    }
+    secondary?: {
+      usedPercent?: number
+      windowMinutes?: number
+      resetsAt: number
+      status?: string
+      models?: Array<string>
+    }
   }
 }
 
@@ -9559,6 +9610,7 @@ export type CliRunApproveResult = {
         windowMinutes?: number
         resetsAt: number
         status?: string
+        models?: Array<string>
       }>
       windowsNotReported?: true
       [key: string]: unknown
@@ -9771,6 +9823,38 @@ export type CliHomeFile = {
   size: number
 }
 
+export type AntigravityStep = {
+  step_index?: number
+  state?: 'ACTIVE' | 'DONE' | 'ERROR'
+  step_type?: string
+  text_delta?: string
+  usage?: unknown
+  tool_name?: string
+  tool_info?: {
+    name?: string
+    parameters?: {
+      [key: string]: unknown
+    }
+    output?: unknown
+    error?: {
+      type?: string
+      message?: string
+    }
+  }
+  subagent_info?: {
+    subagents?: Array<unknown>
+  }
+}
+
+export type AntigravityToolStep = {
+  id?: string
+  name?: string
+  input?: unknown
+  isInputPartial: boolean
+  output?: unknown
+  failed: boolean
+}
+
 export type IdleWatchdogResult =
   | {
       kind: 'exited'
@@ -9820,6 +9904,7 @@ export type ResidentTurnSpend = {
       windowMinutes?: number
       resetsAt: number
       status?: string
+      models?: Array<string>
     }>
     windowsNotReported?: true
     [key: string]: unknown
@@ -9848,6 +9933,7 @@ export type ResidentTurnResult = {
         windowMinutes?: number
         resetsAt: number
         status?: string
+        models?: Array<string>
       }>
       windowsNotReported?: true
       [key: string]: unknown
@@ -18743,6 +18829,7 @@ export type GoalAgentFailure =
   | 'account-disabled'
   | 'model-unavailable'
   | 'provider-error'
+  | 'unknown'
 
 export type GoalAgentAway = {
   failure: GoalAgentFailure
@@ -18779,6 +18866,7 @@ export type GoalLoopWait = {
     | 'account-disabled'
     | 'model-unavailable'
     | 'provider-error'
+    | 'unknown'
 }
 
 export type GoalLoopPhase =
@@ -18953,6 +19041,7 @@ export type GoalRoundEnd = {
     | 'account-disabled'
     | 'model-unavailable'
     | 'provider-error'
+    | 'unknown'
   why: string
 }
 
@@ -19032,6 +19121,7 @@ export type GoalRound = {
       | 'account-disabled'
       | 'model-unavailable'
       | 'provider-error'
+      | 'unknown'
     why: string
   }
   spentUsd: number
@@ -19142,6 +19232,7 @@ export type GoalLoop = {
       | 'account-disabled'
       | 'model-unavailable'
       | 'provider-error'
+      | 'unknown'
   }
   endedAs?: 'target' | 'no-keep' | 'stopped' | 'goal-changed'
   endedText?: string
@@ -19201,6 +19292,7 @@ export type GoalRoundNotStarted = {
     | 'account-disabled'
     | 'model-unavailable'
     | 'provider-error'
+    | 'unknown'
 }
 
 export type GoalTestOutcome = 'passed' | 'failed' | 'skipped'
@@ -19285,7 +19377,9 @@ export type GoalRoundHalt = {
     | 'account-disabled'
     | 'model-unavailable'
     | 'provider-error'
+    | 'unknown'
   givesUp?: true
+  isUnnamed?: true
   why: string
 }
 
@@ -19467,6 +19561,7 @@ export type GoalAgentView = {
       | 'account-disabled'
       | 'model-unavailable'
       | 'provider-error'
+      | 'unknown'
   }
 }
 
@@ -20174,6 +20269,35 @@ export type GroupStoryNewProjectLeg = {
     title: string
     features: Array<GroupStoryNewProjectFeature>
   }
+}
+
+export type HeldProcess = {
+  tree: string
+  guarded?: Array<string>
+  reads?: Array<string>
+  writes?: Array<string>
+  hosts?: Array<string>
+}
+
+export type HeldAccess = {
+  closed: Array<string>
+  reads: Array<string>
+  writes: Array<string>
+  temp: Array<string>
+  guarded: Array<string>
+}
+
+export type HoldRefused = {
+  refused: string
+}
+
+export type ProjectHoldInput = {
+  tree: string
+  checkout: string
+  sources?: Array<string>
+  hosts?: Array<string>
+  files?: Array<string>
+  isInstall?: boolean
 }
 
 export type HostFileSample = {
@@ -23709,6 +23833,7 @@ export type UiServedStackPart = {
   warnings?: Array<string>
   reusedBuild?: true
   checkoutDir?: string
+  projectRoot?: string
 }
 
 export type UiStackStartResult = {
@@ -35965,6 +36090,7 @@ export type ProjectCheckSiblingSnapshot = {
 }
 
 export type ProjectCheckSnapshotLayout = {
+  dependency: string
   clone: string
   within: string
   root: string
@@ -36710,6 +36836,7 @@ export type ProjectCommandDeclaration = {
   agentTurns?: {
     [key: string]: ProjectCommandAgentTurn
   }
+  fileFolders?: Array<string>
   label?: string
   description?: string
 }
@@ -36740,6 +36867,27 @@ export type ProjectCommandAgentTurnRequest = {
   brief: string
 }
 
+export type ProjectCommandFile = {
+  folder: string
+  name: string
+  mediaType: string
+  record?: {
+    type: string
+    key: string
+    content: {
+      [key: string]: unknown
+    }
+  }
+}
+
+export type ProjectCommandHandedOverFile =
+  | {
+      bytes: unknown
+    }
+  | {
+      problem: string
+    }
+
 export type ProjectCommandLogLevel = 'info' | 'warn' | 'error'
 
 export type ProjectCommandMessage =
@@ -36757,6 +36905,9 @@ export type ProjectCommandMessage =
   | ({
       kind: 'agent-turn'
     } & ProjectCommandAgentTurnRequest)
+  | ({
+      kind: 'file'
+    } & ProjectCommandFile)
   | {
       kind: 'text'
       text: string
@@ -46996,6 +47147,7 @@ export type ScriptRun = {
   env: {
     [key: string]: string
   }
+  projectRoot?: string
   signal: unknown
 }
 
@@ -50458,6 +50610,8 @@ export type UiStackTarget = {
   patch?: string
   root: string
   buildTimeoutMs?: number
+  allowedHosts?: Array<string>
+  isReviewed?: boolean
 }
 
 export type UiServeLogs = {

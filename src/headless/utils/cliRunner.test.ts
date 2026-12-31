@@ -185,7 +185,10 @@ describe('cliAssistantTextFromEntry', () => {
       cliAssistantTextFromEntry(
         entry({
           kind: 'assistant',
-          payload: { event: 'step_update', step_type: 'agent_response', text_delta: 'hello' },
+          payload: {
+            event: 'step_update',
+            step_update: { step_type: 'agent_response', text_delta: 'hello' },
+          },
         }),
       ),
     ).toBe('hello')
@@ -638,109 +641,76 @@ describe('normalizeCliTranscript', () => {
     expect(tool.resultType).toBe('errored')
   })
 
-  it('Antigravity: joins runner-stored agent_response deltas and pairs a view_file call with its DONE result', () => {
-    const steps = normalizeCliTranscript([
+  describe('Antigravity, as its lines nest everything under the step', () => {
+    const step = (kind: CliRunTranscriptEntry['kind'], step_update: object) =>
       entry({
         at: 1,
-        kind: 'system',
-        payload: {
-          event: 'init',
-          conversation_id: 'conv-1',
-          init: { model: 'gemini-4-hydrogen-medium' },
-        },
-      }),
-      entry({
-        at: 2,
-        kind: 'assistant',
-        payload: { event: 'step_update', step_type: 'agent_response', text_delta: 'I will ' },
-      }),
-      entry({
-        at: 3,
-        kind: 'assistant',
-        payload: { event: 'step_update', step_type: 'agent_response', text_delta: 'read it.' },
-      }),
-      entry({
-        at: 4,
-        kind: 'tool-call',
-        payload: {
-          event: 'step_update',
-          step_type: 'tool',
-          status: 'ACTIVE',
-          step_index: 1,
-          tool_name: 'view_file',
-          tool_info: { name: 'view_file', parameters: { path: 'README.md' } },
-        },
-      }),
-      entry({
-        at: 5,
-        kind: 'tool-result',
-        payload: {
-          event: 'step_update',
-          step_type: 'tool',
-          status: 'DONE',
-          step_index: 1,
-          tool_name: 'view_file',
-          tool_info: {
-            name: 'view_file',
-            parameters: { path: 'README.md' },
-            output: { text: '# Hello' },
-          },
-        },
-      }),
-      entry({
-        at: 6,
-        kind: 'result',
-        payload: { event: 'result', result: { status: 'SUCCESS', response: 'I will read it.' } },
-      }),
-    ])
-    expect(steps.map((s) => s.kind)).toEqual(['system', 'assistant', 'tool', 'result'])
-    expect(steps[1]).toMatchObject({ kind: 'assistant', text: 'I will read it.' })
-    const tool = steps[2]
-    if (tool.kind !== 'tool') throw new Error('expected tool step')
-    expect(tool.toolName).toBe('view_file')
-    expect(tool.toolCallId).toBe('1')
-    expect(tool.input).toEqual({ path: 'README.md' })
-    expect(tool.result).toEqual({ text: '# Hello' })
-    expect(tool.resultType).toBe('success')
-  })
+        kind,
+        payload: { event: 'step_update', step_update },
+        ...(kind === 'assistant' ? { streaming: true } : {}),
+      })
+    const says = (step_index: number, text_delta?: string) =>
+      step('assistant', { step_index, state: 'DONE', step_type: 'agent_response', text_delta })
+    const call = (step_index: number, tool_info: object) =>
+      step('tool-call', { step_index, state: 'ACTIVE', step_type: 'tool', tool_info })
+    const ended = (step_index: number, state: 'DONE' | 'ERROR', tool_info: object) =>
+      step('tool-result', { step_index, state, step_type: 'tool', tool_info })
 
-  it('Antigravity: a tool step stored as a call with status ERROR pairs as an errored step', () => {
-    const steps = normalizeCliTranscript([
-      entry({
-        at: 1,
-        kind: 'tool-call',
-        payload: {
-          event: 'step_update',
-          step_type: 'tool',
-          status: 'ACTIVE',
-          step_index: 1,
-          tool_name: 'view_file',
-          tool_info: { name: 'view_file', parameters: { path: 'README.md' } },
+    it('joins the pieces of an answer and pairs a call with its end', () => {
+      const run = { name: 'run_command', parameters: { CommandLine: 'ls' } }
+      const steps = normalizeCliTranscript([
+        entry({ at: 1, kind: 'system', payload: { event: 'init', init: { model: 'm' } } }),
+        says(1, 'I will '),
+        says(1, 'look.\n'),
+        call(2, run),
+        ended(2, 'DONE', { ...run, output: 'Command exited with code 0.' }),
+        says(3),
+        call(4, run),
+        ended(4, 'ERROR', { ...run, error: { type: 'TOOL_ERROR', message: 'refused' } }),
+        entry({ at: 6, kind: 'result', payload: { event: 'result', result: {} } }),
+      ])
+      expect(steps.map((s) => s.kind)).toEqual(['system', 'assistant', 'tool', 'tool', 'result'])
+      expect(steps[1]).toMatchObject({ text: 'I will look.\n' })
+      expect(steps[2]).toMatchObject({
+        toolName: 'run_command',
+        origin: 'native',
+        toolCallId: '2',
+        input: { CommandLine: 'ls' },
+        result: 'Command exited with code 0.',
+        resultType: 'success',
+      })
+      expect(steps[3]).toMatchObject({ result: 'refused', resultType: 'errored' })
+    })
+
+    it('shows a tool of the app under its own name, with its own input and answer', () => {
+      const info = {
+        name: 'call_mcp_tool',
+        parameters: { ServerName: 'thefactory', ToolName: 'readFile', Arguments: { path: 'a.ts' } },
+      }
+      const lines = [call(2, info), ended(2, 'DONE', { ...info, output: '{"content":"x"}' })]
+      expect(cliToolNameFromEntry(lines[0]!)).toBe('readFile')
+      expect(normalizeCliTranscript(lines)).toMatchObject([
+        {
+          toolName: 'readFile',
+          origin: 'internal',
+          input: { path: 'a.ts' },
+          result: { content: 'x' },
+          resultType: 'success',
         },
-      }),
-      entry({
-        at: 2,
-        kind: 'tool-call',
-        payload: {
-          event: 'step_update',
-          step_type: 'tool',
-          status: 'ERROR',
-          step_index: 1,
-          tool_name: 'view_file',
-          tool_info: {
-            name: 'view_file',
-            parameters: { path: 'README.md' },
-            error: 'file not found',
-          },
-        },
-      }),
-    ])
-    expect(steps).toHaveLength(1)
-    const tool = steps[0]
-    if (tool.kind !== 'tool') throw new Error('expected tool step')
-    expect(tool.toolName).toBe('view_file')
-    expect(tool.result).toBe('file not found')
-    expect(tool.resultType).toBe('errored')
+      ])
+    })
+
+    it('shows an agent it started as a step', () => {
+      const started = { subagents: [{ role: 'helper' }] }
+      const of = { step_index: 2, step_type: 'subagent', tool_name: 'invoke_subagent' }
+      const steps = normalizeCliTranscript([
+        step('tool-call', { ...of, state: 'ACTIVE', subagent_info: started }),
+        step('tool-result', { ...of, state: 'DONE', subagent_info: started }),
+      ])
+      expect(steps).toMatchObject([
+        { toolName: 'invoke_subagent', input: started, resultType: 'success' },
+      ])
+    })
   })
 
   it('Antigravity: a payload that is not an object yields no throw and no raw JSON message', () => {
