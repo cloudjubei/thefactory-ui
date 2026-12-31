@@ -92,8 +92,8 @@ export function renameProjectInChatsSeen(map: ChatsSeenMap, rename: ProjectRenam
 
 /**
  * Moves this device's stored state of a renamed project to its new id: project settings,
- * merge preferences, the app tab's last-opened time, and the chats' drafts, last-read and
- * seen times.
+ * merge preferences, the app tab's last-opened time, the view picked for it, and the chats'
+ * drafts, last-read and seen times.
  */
 export function moveProjectRenameStorage(storage: SyncKVStorage, rename: ProjectRename): void {
   for (const move of projectRenameKeyMoves(listKeys(storage), rename)) {

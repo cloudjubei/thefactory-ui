@@ -9,7 +9,7 @@ import {
   designDiscussDraft,
   designSelection,
   isFileDrag,
-  projectShowsShellTab,
+  projectHasShellTab,
   useChats,
   useDesign,
   useDesignPlayground,
@@ -268,7 +268,7 @@ export default function DesignView({ projectId, onOpenResource }: DesignViewProp
 
   if (!projectId) return null
   const metadata = projects.find((p) => p.id === projectId)?.metadata as ShellTabProjectFlags
-  if (!projectShowsShellTab('design', metadata)) {
+  if (!projectHasShellTab('design', metadata)) {
     return (
       <div className="flex h-full flex-col items-start gap-2 p-6">
         <h2 className="text-base font-semibold">{DESIGN_TEXT.notUiTitle}</h2>

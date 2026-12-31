@@ -1,3 +1,4 @@
+import { PROJECT_TAB_KEYS } from 'thefactory-tools/constants'
 import { describe, expect, it } from 'vitest'
 import {
   ASSISTANT_NAV_DEF,
@@ -8,6 +9,7 @@ import {
   groupTabToProjectTab,
   isGroupTabKey,
   isShellTabKey,
+  projectHasShellTab,
   projectShowsShellTab,
   projectTabBase,
   projectTabToGroupTab,
@@ -65,7 +67,7 @@ describe('SHELL_TAB_DEFS', () => {
     const at = SHELL_TAB_DEFS.findIndex((t) => t.key === 'stories')
     expect(SHELL_TAB_DEFS[at + 1]).toEqual({ key: 'loop', label: 'Loop', icon: 'loop' })
     expect(isShellTabKey('loop')).toBe(true)
-    expect(projectShowsShellTab('loop', { isUiApp: false, hasApp: false })).toBe(true)
+    expect(projectShowsShellTab('loop', { isUiApp: false, hasApp: false }, 'dev')).toBe(true)
     expect(isGroupTabKey('loop')).toBe(false)
     expect(projectTabToGroupTab('loop')).toBe('home')
   })
@@ -77,7 +79,7 @@ describe('SHELL_TAB_DEFS', () => {
       icon: 'search',
     })
     expect(isShellTabKey('search')).toBe(true)
-    expect(projectShowsShellTab('search', { isUiApp: false, hasApp: false })).toBe(true)
+    expect(projectShowsShellTab('search', { isUiApp: false, hasApp: false }, 'dev')).toBe(true)
   })
 
   it('puts Knowledge right after Notes, with its own icon, on every project', () => {
@@ -87,7 +89,7 @@ describe('SHELL_TAB_DEFS', () => {
       icon: 'knowledge',
     })
     expect(isShellTabKey('knowledge')).toBe(true)
-    expect(projectShowsShellTab('knowledge', { isUiApp: false, hasApp: false })).toBe(true)
+    expect(projectShowsShellTab('knowledge', { isUiApp: false, hasApp: false }, 'dev')).toBe(true)
   })
 
   it('gives each tab an icon key', () => {
@@ -247,23 +249,59 @@ describe('splitGroupsAndProjects', () => {
   })
 })
 
-describe('projectShowsShellTab', () => {
+describe('projectHasShellTab', () => {
   it('shows the App tab only for a project that declares an app', () => {
-    expect(projectShowsShellTab('app', { hasApp: true })).toBe(true)
-    expect(projectShowsShellTab('app', { hasApp: false })).toBe(false)
-    expect(projectShowsShellTab('app', {})).toBe(false)
-    expect(projectShowsShellTab('app', undefined)).toBe(false)
+    expect(projectHasShellTab('app', { hasApp: true })).toBe(true)
+    expect(projectHasShellTab('app', { hasApp: false })).toBe(false)
+    expect(projectHasShellTab('app', {})).toBe(false)
+    expect(projectHasShellTab('app', undefined)).toBe(false)
   })
 
   it('shows the Design tab unless the project says it is not a UI app', () => {
-    expect(projectShowsShellTab('design', undefined)).toBe(true)
-    expect(projectShowsShellTab('design', {})).toBe(true)
-    expect(projectShowsShellTab('design', { isUiApp: true })).toBe(true)
-    expect(projectShowsShellTab('design', { isUiApp: false })).toBe(false)
+    expect(projectHasShellTab('design', undefined)).toBe(true)
+    expect(projectHasShellTab('design', {})).toBe(true)
+    expect(projectHasShellTab('design', { isUiApp: true })).toBe(true)
+    expect(projectHasShellTab('design', { isUiApp: false })).toBe(false)
   })
 
   it('shows every other tab whatever the metadata says', () => {
-    expect(projectShowsShellTab('files', { hasApp: false, isUiApp: false })).toBe(true)
+    expect(projectHasShellTab('files', { hasApp: false, isUiApp: false })).toBe(true)
+  })
+})
+
+describe('projectShowsShellTab', () => {
+  const recipeBox = { hasApp: true, isTemplate: true, templateTabs: ['files', 'design'] }
+
+  it('shows in Dev every tab the project has', () => {
+    for (const { key } of SHELL_TAB_DEFS) {
+      expect(projectShowsShellTab(key, recipeBox, 'dev')).toBe(true)
+      expect(projectShowsShellTab(key, { isUiApp: false }, 'dev')).toBe(
+        key !== 'app' && key !== 'design',
+      )
+    }
+  })
+
+  it('shows in Template the picked tabs, with App and Settings', () => {
+    const shown = SHELL_TAB_DEFS.map(({ key }) => key).filter((key) =>
+      projectShowsShellTab(key, recipeBox, 'template'),
+    )
+    expect(shown).toEqual(['app', 'files', 'design', 'settings'])
+  })
+
+  it('shows App, Chat and Settings in Template while none was picked', () => {
+    const shown = SHELL_TAB_DEFS.map(({ key }) => key).filter((key) =>
+      projectShowsShellTab(key, { hasApp: true }, 'template'),
+    )
+    expect(shown).toEqual(['app', 'chat', 'settings'])
+  })
+
+  it('never shows a picked tab the project does not have', () => {
+    const noScreens = { ...recipeBox, isUiApp: false }
+    expect(projectShowsShellTab('design', noScreens, 'template')).toBe(false)
+  })
+
+  it('knows the same tabs a template’s developer picks from', () => {
+    expect(SHELL_TAB_DEFS.map(({ key }) => key)).toEqual(PROJECT_TAB_KEYS)
   })
 })
 
@@ -294,11 +332,17 @@ describe('groupTabForGroup', () => {
 })
 
 describe('shellTabForProject', () => {
-  it('keeps a tab the project shows and lands on Home for one it does not', () => {
-    expect(shellTabForProject('design', { isUiApp: true })).toBe('design')
-    expect(shellTabForProject('design', { isUiApp: false })).toBe('stories')
-    expect(shellTabForProject('app', {})).toBe('stories')
-    expect(shellTabForProject('git', { isUiApp: false })).toBe('git')
+  it('keeps a tab the project shows and opens Home for one it does not', () => {
+    expect(shellTabForProject('design', { isUiApp: true }, 'dev')).toBe('design')
+    expect(shellTabForProject('design', { isUiApp: false }, 'dev')).toBe('stories')
+    expect(shellTabForProject('app', {}, 'dev')).toBe('stories')
+    expect(shellTabForProject('git', { isUiApp: false }, 'dev')).toBe('git')
+  })
+
+  it('opens App for a tab the Template view does not show', () => {
+    expect(shellTabForProject('git', { hasApp: true }, 'template')).toBe('app')
+    expect(shellTabForProject('chat', { hasApp: true }, 'template')).toBe('chat')
+    expect(shellTabForProject('git', { hasApp: false }, 'template')).toBe('chat')
   })
 })
 

@@ -12,6 +12,7 @@ import { SHORTCUTS_SETTINGS_SCENES } from '../scenes/shortcutsSettings'
 import { BEFORE_AFTER_VIDEO_SCENES } from '../scenes/beforeAfterVideo'
 import { APP_BRIDGE_ASK_SCENES } from '../scenes/appBridgeAsks'
 import { APP_FEATURE_REQUEST_SCENES } from '../scenes/appFeatureRequest'
+import { APP_RUN_STRIP_SCENES } from '../scenes/appRunStrip'
 import { APP_NOTE_SCENES } from '../scenes/appNotes'
 import { APP_NOTE_SEND_SCENES } from '../scenes/appNoteSend'
 import { POINTING_SCENES } from '../scenes/pointing'
@@ -22,6 +23,7 @@ import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
 import { REMOTE_BROWSER_SCENES } from '../scenes/remoteBrowser'
 import { BROWSER_RECORDING_SCENES } from '../scenes/browserRecording'
 import { APP_UNREAD_SCENES } from '../scenes/appUnread'
+import { TEMPLATE_VIEW_SCENES } from '../scenes/templateView'
 import { CHAT_SCENES } from '../scenes/chat'
 import { CHAT_HIDDEN_TAIL_SCENES } from '../scenes/chatHiddenTail'
 import { CHAT_LAST_ROW_SCENES } from '../scenes/chatLastRow'
@@ -463,7 +465,9 @@ export const SCENES: readonly Scene[] = [
   ...LEAVE_GUARD_SCENES,
   ...APP_BRIDGE_ASK_SCENES,
   ...APP_FEATURE_REQUEST_SCENES,
+  ...APP_RUN_STRIP_SCENES,
   ...APP_UNREAD_SCENES,
+  ...TEMPLATE_VIEW_SCENES,
   ...APP_NOTE_SCENES,
   ...APP_NOTE_SEND_SCENES,
   ...POINTING_SCENES,

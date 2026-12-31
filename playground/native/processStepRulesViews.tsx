@@ -8,6 +8,7 @@ import {
   FAKE_CAPPED_PROCESS,
   FAKE_CHECKS_PICK_PROCESSES,
   FAKE_CHECKS_PICKS_PROCESS,
+  FAKE_ONE_SHOT_PROCESS,
   FAKE_REPEAT_FIXED_PROCESS,
   FAKE_REPEAT_PROCESS,
   FAKE_SMALL_LOOP_PROCESS,
@@ -112,6 +113,12 @@ const SPEND_CAP_STATES: Record<string, LibraryState | LaunchState> = {
   },
 }
 
+const ONE_SHOT_STATES: Record<string, LibraryState> = {
+  view: { selected: FAKE_ONE_SHOT_PROCESS.id },
+  'edit-on': { selected: FAKE_ONE_SHOT_PROCESS.id, edit: true },
+  'edit-off': { selected: FAKE_SMALL_LOOP_PROCESS.id, edit: true },
+}
+
 function Shown({
   states,
   state,
@@ -146,5 +153,10 @@ export const PROCESS_STEP_RULES_VIEWS: NativeView[] = [
     id: 'process-spend-cap',
     title: 'Processes: spend cap and loop limits',
     render: (address) => <Shown states={SPEND_CAP_STATES} state={address.get('state') ?? 'view'} />,
+  },
+  {
+    id: 'process-one-shot',
+    title: 'Processes: one-shot',
+    render: (address) => <Shown states={ONE_SHOT_STATES} state={address.get('state') ?? 'view'} />,
   },
 ]

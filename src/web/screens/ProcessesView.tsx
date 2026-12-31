@@ -62,6 +62,8 @@ import StepToolsAndExit from '../compound/process/StepToolsAndExit'
 import { Switch } from '../primitives/Switch'
 import { Textarea } from '../primitives/Textarea'
 import { IconSave } from '../icons'
+import { withProcessOneShot } from '../../headless/utils/oneShotStart'
+import { ONE_SHOT_SETTING_COPY } from '../../headless/utils/oneShotStartConstants'
 import ProcessInputsEditor from '../compound/process/ProcessInputsEditor'
 import ProcessChecksPick from '../compound/process/ProcessChecksPick'
 import ProcessStepSourcePick from '../compound/process/ProcessStepSourcePick'
@@ -506,6 +508,13 @@ function ProcessEditor({
               setSpendCapTyped(e.target.value)
               onChange(withProcessSpendCap(definition, e.target.value))
             }}
+          />
+        </Field>
+        <Field label={ONE_SHOT_SETTING_COPY.label} hint={ONE_SHOT_SETTING_COPY.hint}>
+          <Switch
+            checked={definition.oneShot === true}
+            onCheckedChange={(on) => onChange(withProcessOneShot(definition, on))}
+            ariaLabel={ONE_SHOT_SETTING_COPY.label}
           />
         </Field>
       </div>

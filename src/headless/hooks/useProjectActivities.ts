@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { listActivities } from '../api/generated'
 import { useApi } from '../api/ApiContext'
 import { useProjects } from '../contexts/ProjectsContext'
-import { projectShowsShellTab } from '../utils/shellNav'
+import { projectHasShellTab } from '../utils/shellNav'
 import {
   activitiesSnapshot,
   liveRunningForScope,
@@ -70,7 +70,7 @@ export function useProjectActivities(projectId: string | undefined): ProjectActi
         snapshot,
         scope,
         sinceIso,
-        projectShowsShellTab('app', projects.find((p) => p.id === scope)?.metadata),
+        projectHasShellTab('app', projects.find((p) => p.id === scope)?.metadata),
       ),
     [snapshot, projects],
   )

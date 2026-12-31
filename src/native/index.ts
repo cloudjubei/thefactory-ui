@@ -847,6 +847,10 @@ export {
   type NavDrawerProps,
 } from './compound/shell/NavDrawer'
 export { default as NavIndicator, type NavIndicatorProps } from './compound/shell/NavIndicator'
+export {
+  default as ProjectViewSwitch,
+  type ProjectViewSwitchProps,
+} from './compound/shell/ProjectViewSwitch'
 export { default as InkBadge, type InkBadgeProps } from './compound/shell/InkBadge'
 export { default as ScreenShell, type ScreenShellProps } from './compound/shell/ScreenShell'
 export { default as LeaveGuard } from './compound/shell/LeaveGuard'
@@ -1076,6 +1080,20 @@ export {
   default as ProjectTicketSettings,
   type ProjectTicketSettingsProps,
 } from './compound/projects/ProjectTicketSettings'
+export {
+  default as ProjectFullViewSetting,
+  ProjectFullViewSettingPanel,
+  type ProjectFullViewSettingPanelProps,
+  type ProjectFullViewSettingProps,
+} from './compound/projects/ProjectFullViewSetting'
+export {
+  default as ProjectTemplateSetting,
+  type ProjectTemplateSettingProps,
+} from './compound/projects/ProjectTemplateSetting'
+export {
+  default as ProjectTemplateField,
+  type ProjectTemplateFieldProps,
+} from './compound/projects/ProjectTemplateField'
 export {
   default as ProjectDeviceSettings,
   ProjectDeviceSettingsPanel,
@@ -1402,10 +1420,15 @@ export type {
 
 // Template picker — native peer of the matching web compound. Same prop API.
 //
+export { default as AppRunStrip, type AppRunStripProps } from './compound/AppRunStrip'
 export {
   default as AppWorkStartSheet,
   type AppWorkStartSheetProps,
 } from './compound/AppWorkStartSheet'
+export {
+  default as OneShotStartCard,
+  type OneShotStartCardProps,
+} from './compound/chat/OneShotStartCard'
 export { default as WorkFilesList, type WorkFilesListProps } from './compound/WorkFilesList'
 export {
   default as AppFeatureRequestSheet,

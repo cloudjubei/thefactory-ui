@@ -65,6 +65,8 @@ export interface NavDrawerGroup {
 export interface NavDrawerProps {
   open: boolean
   onClose: () => void
+  /** At the very top, above the brand — the Dev / Template switch of an open template. */
+  topSlot?: ReactNode
   /** Brand / title shown at the top of the drawer. */
   title?: string
   /** Optional brand mark rendered left of the title (the app icon). */
@@ -108,6 +110,7 @@ const WIDTH_FRACTION = 0.86
 export default function NavDrawer({
   open,
   onClose,
+  topSlot,
   title,
   logo,
   leadItem,
@@ -210,9 +213,16 @@ export default function NavDrawer({
           ],
         }}
       >
+        {topSlot ? (
+          <View
+            style={{ paddingTop: topInset + nativeSpace[3], paddingHorizontal: nativeSpace[4] }}
+          >
+            {topSlot}
+          </View>
+        ) : null}
         <View
           style={{
-            paddingTop: topInset + nativeSpace[3],
+            paddingTop: (topSlot ? 0 : topInset) + nativeSpace[3],
             paddingBottom: nativeSpace[3],
             paddingHorizontal: nativeSpace[4],
             borderBottomWidth: 1,

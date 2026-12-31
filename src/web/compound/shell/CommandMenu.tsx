@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { SHORTCUT_LABELS, useAppSettings, useActiveProject } from '../../../headless'
+import {
+  projectShowsShellTab,
+  SHORTCUT_LABELS,
+  useAppSettings,
+  useActiveProject,
+  useProjectViews,
+  type ProjectViewFlags,
+  type ShellTabKey,
+} from '../../../headless'
 import { useShortcuts } from '../shortcuts/ShortcutsContext'
 import { CommandPalette, type CommandPaletteItem } from '../CommandPalette'
 
@@ -14,10 +22,22 @@ export type CommandMenuProps = {
   onReportIssue?: () => void
 }
 
+const GO_TO_TABS: readonly ShellTabKey[] = [
+  'stories',
+  'chat',
+  'files',
+  'git',
+  'tests',
+  'tools',
+  'timeline',
+  'settings',
+]
+
 export default function CommandMenu({ onReportIssue }: CommandMenuProps = {}) {
   const { register, prettyCombo } = useShortcuts()
   const { settings } = useAppSettings()
-  const { projectId } = useActiveProject()
+  const { projectId, project } = useActiveProject()
+  const { viewOf } = useProjectViews()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -41,27 +61,26 @@ export default function CommandMenu({ onReportIssue }: CommandMenuProps = {}) {
     }
     const projectPrefix = projectId ? `/projects/${projectId}` : null
     const list: CommandPaletteItem[] = []
+    const view = viewOf(project)
+    const shows = (tab: ShellTabKey) =>
+      view === 'dev' || projectShowsShellTab(tab, project?.metadata as ProjectViewFlags, view)
     if (projectPrefix) {
-      list.push(
-        { id: 'go-stories', label: 'Go to stories', run: goto(`${projectPrefix}/stories`) },
-        { id: 'go-chat', label: 'Go to chat', run: goto(`${projectPrefix}/chat`) },
-        { id: 'go-files', label: 'Go to files', run: goto(`${projectPrefix}/files`) },
-        { id: 'go-git', label: 'Go to git', run: goto(`${projectPrefix}/git`) },
-        { id: 'go-tests', label: 'Go to tests', run: goto(`${projectPrefix}/tests`) },
-        { id: 'go-tools', label: 'Go to tools', run: goto(`${projectPrefix}/tools`) },
-        { id: 'go-timeline', label: 'Go to timeline', run: goto(`${projectPrefix}/timeline`) },
-        { id: 'go-settings', label: 'Go to settings', run: goto(`${projectPrefix}/settings`) },
-      )
+      for (const tab of GO_TO_TABS) {
+        if (!shows(tab)) continue
+        list.push({ id: `go-${tab}`, label: `Go to ${tab}`, run: goto(`${projectPrefix}/${tab}`) })
+      }
     }
-    list.push({
-      id: 'new-story',
-      label: 'New story',
-      shortcut: combos.newStory,
-      run: () => {
-        close()
-        if (projectPrefix) navigate(`${projectPrefix}/stories?new=1`)
-      },
-    })
+    if (shows('stories')) {
+      list.push({
+        id: 'new-story',
+        label: 'New story',
+        shortcut: combos.newStory,
+        run: () => {
+          close()
+          if (projectPrefix) navigate(`${projectPrefix}/stories?new=1`)
+        },
+      })
+    }
     if (onReportIssue) {
       list.push({
         id: 'report-issue',
@@ -74,7 +93,7 @@ export default function CommandMenu({ onReportIssue }: CommandMenuProps = {}) {
       })
     }
     return list
-  }, [navigate, projectId, combos.newStory, combos.reportIssue, onReportIssue])
+  }, [navigate, projectId, project, viewOf, combos.newStory, combos.reportIssue, onReportIssue])
 
   return (
     <CommandPalette

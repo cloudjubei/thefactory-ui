@@ -1,4 +1,6 @@
-import { projectIsUiApp } from 'thefactory-tools/utils'
+import { projectIsUiApp, templateTabsOf } from 'thefactory-tools/utils'
+
+import type { ProjectView, ProjectViewFlags } from './projectViewTypes'
 
 /**
  * Shell navigation model — the structural source of truth shared between the
@@ -94,15 +96,44 @@ export type ShellTabProjectFlags = { hasApp?: unknown; isUiApp?: unknown } | und
  * Design unless it says it has no user interface (`isUiApp: false`), every
  * other tab always.
  */
-export function projectShowsShellTab(tab: ShellTabKey, metadata: ShellTabProjectFlags): boolean {
+export function projectHasShellTab(
+  tab: ShellTabKey,
+  metadata: ShellTabProjectFlags | null,
+): boolean {
   if (tab === 'app') return metadata?.hasApp === true
-  if (tab === 'design') return projectIsUiApp(metadata)
+  if (tab === 'design') return projectIsUiApp(metadata ?? undefined)
   return true
 }
 
-/** The tab to land on in a project: the one asked for if the project has it, else Home. */
-export function shellTabForProject(tab: ShellTabKey, metadata: ShellTabProjectFlags): ShellTabKey {
-  return projectShowsShellTab(tab, metadata) ? tab : 'stories'
+/**
+ * Whether a project's tab is shown in this view: Dev shows every tab the
+ * project has, Template only those among the ones its template's developer
+ * picked.
+ */
+export function projectShowsShellTab(
+  tab: ShellTabKey,
+  metadata: ProjectViewFlags,
+  view: ProjectView,
+): boolean {
+  if (!projectHasShellTab(tab, metadata)) return false
+  return view === 'dev' || (templateTabsOf(metadata) as string[]).includes(tab)
+}
+
+/**
+ * The tab to open in a project: the one asked for if this view shows it, else
+ * Home — in the Template view App, or the first tab shown while the project
+ * has no app.
+ */
+export function shellTabForProject(
+  tab: ShellTabKey,
+  metadata: ProjectViewFlags,
+  view: ProjectView,
+): ShellTabKey {
+  if (projectShowsShellTab(tab, metadata, view)) return tab
+  if (view === 'dev') return 'stories'
+  return (
+    SHELL_TAB_DEFS.find(({ key }) => projectShowsShellTab(key, metadata, view))?.key ?? 'settings'
+  )
 }
 
 /** Where a project's tab lives, the same on every client; a tab's own pages (a file, a branch) hang under it. */

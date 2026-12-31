@@ -3,6 +3,7 @@ import { GOAL_LOOP_COPY } from './goalLoopViewConstants'
 import type { GoalLoopNavState } from './goalLoopViewTypes'
 import type { BadgeCounts } from '../hooks/useBadgeCountsCore'
 import { formatBadgeCount } from './badgeAggregation'
+import { APP_RUNS_COPY } from './badgeViewConstants'
 import { REVIEW_OFFER_TEXT, REVIEW_OFFERS_CHANNEL } from './colleagueReviewSourceConstants'
 import { signInExpiredTitle } from './signInExpiry'
 import type { BadgeState } from './badgeAggregationTypes'
@@ -196,6 +197,10 @@ export function shellTabIndicator(
       })
     }
     case 'app': {
+      const { running, waiting, failed, unread, finished, signInExpired } = counts.appRuns
+      if (running + waiting + failed + unread + finished + signInExpired.length > 0) {
+        return appRunsIndicator(counts, viewing)
+      }
       const fresh = [{ channel: 'activity' as const, count: counts.appUnread }]
       if (viewing) return navRowIndicator({ parts: [], fresh, rollup: false })
       return navRowIndicator({
@@ -209,6 +214,38 @@ export function shellTabIndicator(
     default:
       return { kind: 'none' }
   }
+}
+
+/**
+ * The App row in the Template view while the project's runs have something to
+ * say. What needs the person and what works shows even while the App is open;
+ * what finished is news until then. In words it is all the app's own work. Pure.
+ */
+function appRunsIndicator(counts: BadgeCounts, viewing: boolean): NavRowIndicator {
+  const { appRuns: runs } = counts
+  const needs = runs.waiting + runs.failed
+  const results = viewing ? 0 : runs.finished + counts.activityUnseen
+  const working = runs.running > 0 || (!viewing && counts.activityWorking)
+  const indicator = navRowIndicator({
+    parts:
+      needs > 0
+        ? [{ channel: runs.failed > 0 ? 'failed' : 'processes', count: needs }]
+        : [{ channel: 'activity', count: results }],
+    running: working ? 'activity' : undefined,
+    paused: !viewing && counts.activityPaused,
+    fresh: [{ channel: 'activity', count: counts.appUnread + runs.unread }],
+    broke: runs.signInExpired.map(signInExpiredTitle),
+    rollup: false,
+  })
+  if (indicator.kind !== 'ink') return indicator
+  const title = [
+    ...runs.signInExpired.map(signInExpiredTitle),
+    ...(runs.failed > 0 ? [APP_RUNS_COPY.failed] : []),
+    ...(runs.waiting > 0 ? [APP_RUNS_COPY.needsYou] : []),
+    ...(needs === 0 && results > 0 ? [APP_RUNS_COPY.finished] : []),
+    ...(working ? [APP_RUNS_COPY.working] : []),
+  ].join(' · ')
+  return { ...indicator, title }
 }
 
 /**

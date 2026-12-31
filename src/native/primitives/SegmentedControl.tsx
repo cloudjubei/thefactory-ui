@@ -27,6 +27,8 @@ export interface SegmentedControlProps {
   className?: string
   /** Visually hide per-option text labels; icons stay. */
   hideLabels?: boolean
+  /** Fill the row, the options sharing it evenly. */
+  stretch?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -43,6 +45,7 @@ export default function SegmentedControl({
   testID,
   className,
   hideLabels = false,
+  stretch = false,
   style,
 }: SegmentedControlProps) {
   const { theme } = useNativeTheme()
@@ -54,7 +57,7 @@ export default function SegmentedControl({
       style={[
         {
           flexDirection: 'row',
-          alignSelf: 'flex-start',
+          alignSelf: stretch ? 'stretch' : 'flex-start',
           backgroundColor: theme.surface.raised,
           borderWidth: 1,
           borderColor: theme.border.default,
@@ -77,6 +80,7 @@ export default function SegmentedControl({
             testID={testID ? `${testID}-${opt.value}` : undefined}
             onPress={() => onChange(opt.value)}
             style={({ pressed }) => ({
+              ...(stretch ? { flex: 1 } : {}),
               height: HEIGHT[size],
               paddingHorizontal: PAD_X[size],
               flexDirection: 'row',

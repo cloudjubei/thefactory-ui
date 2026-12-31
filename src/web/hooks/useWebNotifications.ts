@@ -18,7 +18,7 @@ export type WebNotificationsApi = {
   /** Posts a notification if the active settings + permission allow it. No-op otherwise. */
   notify: (
     category: keyof NotificationPrefs['categories'],
-    options: { title: string; body?: string; tag?: string },
+    options: { title: string; body?: string; tag?: string; onClick?: () => void },
   ) => void
 }
 
@@ -67,6 +67,14 @@ export function useWebNotifications(): WebNotificationsApi {
         body: options.body,
         tag: options.tag,
       })
+      const { onClick } = options
+      if (onClick) {
+        n.onclick = () => {
+          window.focus()
+          onClick()
+          n.close()
+        }
+      }
       if (route.sound) playBeep()
       const { closeAfterMs } = route
       if (closeAfterMs !== null) window.setTimeout(() => n.close(), closeAfterMs)

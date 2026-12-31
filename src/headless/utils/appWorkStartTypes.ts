@@ -1,3 +1,5 @@
+import type { OneShotProcess } from './oneShotStartTypes'
+
 /** One feature of the work an embedded app asks to start. */
 export interface AppWorkFeatureDraft {
   title: string
@@ -44,6 +46,10 @@ export interface AppWorkStartAsk {
   launching: boolean
   /** Further asks waiting behind this one. */
   waiting: number
+  /** The app's process is one-shot: the small start window is shown in place of the confirmation. */
+  oneShot?: OneShotProcess
+  /** Whether the app's process is one-shot is still being read: nothing is shown yet. */
+  checking?: true
 }
 
 export type AppWorkStartListener = () => void

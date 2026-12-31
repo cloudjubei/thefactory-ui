@@ -1,5 +1,8 @@
 import { useMemo } from 'react'
 import type { ProcessTally } from '../utils/badgeAggregationTypes'
+import { NO_APP_RUNS } from '../utils/badgeViewConstants'
+import type { AppRunCounts } from '../utils/badgeViewTypes'
+import type { ProjectView } from '../utils/projectViewTypes'
 import type { ScopeSignIns } from '../utils/signInExpiryTypes'
 
 /**
@@ -48,6 +51,8 @@ export type BadgeCounts = {
   chatSignInExpired: readonly string[]
   /** The expired sign-ins the scope's current runs use, by name — the Processes tab turns red. */
   processesSignInExpired: readonly string[]
+  /** The runs counted on the App tab instead of Processes: in the Template view all of them, in Dev none. */
+  appRuns: AppRunCounts
 }
 
 export const ZERO_BADGE_COUNTS: BadgeCounts = {
@@ -67,6 +72,7 @@ export const ZERO_BADGE_COUNTS: BadgeCounts = {
   processesUnread: 0,
   chatSignInExpired: [],
   processesSignInExpired: [],
+  appRuns: NO_APP_RUNS,
 }
 
 export type BadgeChannelToggles = {
@@ -128,6 +134,10 @@ export type UseBadgeCountsCoreInput = {
   processes?: ProcessTally
   /** The expired sign-ins the scope's live chats and current runs use, from `expiredSignInsByScope`. */
   signIn?: ScopeSignIns
+  /** The view the scope's project is shown in; Dev when left out. */
+  view?: ProjectView
+  /** In the Template view, the project's runs that finished since its App was last opened. */
+  finishedRuns?: number
   /** Per-channel master toggles. Defaults to "enabled". */
   enabled?: BadgeChannelToggles
   /** Git sub-toggles. */
@@ -211,6 +221,16 @@ export function computeBadgeCounts(input: UseBadgeCountsCoreInput): BadgeCounts 
     out.appUnread = input.activity.unreadCount ?? 0
   }
 
+  if (enabled.processes && input.view === 'template') {
+    out.appRuns = {
+      ...NO_APP_RUNS,
+      ...input.processes,
+      finished: input.finishedRuns ?? 0,
+      signInExpired: input.signIn?.runs ?? [],
+    }
+    return out
+  }
+
   if (enabled.processes && input.processes) {
     out.processesRunning = input.processes.running
     out.processesWaiting = input.processes.waiting
@@ -235,6 +255,8 @@ export function useBadgeCountsCore(input: UseBadgeCountsCoreInput): BadgeCounts 
       input.activity,
       input.processes,
       input.signIn,
+      input.view,
+      input.finishedRuns,
       input.enabled,
       input.gitSubToggles,
       input.chatBadgeCountMode,

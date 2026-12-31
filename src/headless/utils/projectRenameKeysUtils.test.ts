@@ -5,10 +5,12 @@ import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import { CHAT_DRAFT_STORAGE_PREFIX } from './chatDraftConstants'
 import {
   APP_LAST_OPENED_STORAGE_PREFIX,
+  APP_RUN_STRIP_DISMISSED_STORAGE_PREFIX,
   CHAT_LAST_READ_STORAGE_PREFIX,
   CHATS_SEEN_STORAGE_KEY,
   MERGE_PREFS_STORAGE_PREFIX,
   PROJECT_SETTINGS_STORAGE_PREFIX,
+  PROJECT_VIEW_STORAGE_PREFIX,
 } from './projectStorageKeysConstants'
 import {
   moveProjectRenameStorage,
@@ -198,6 +200,14 @@ describe('projectRenameKeyMoves', () => {
         from: `${APP_LAST_OPENED_STORAGE_PREFIX}old-app`,
         to: `${APP_LAST_OPENED_STORAGE_PREFIX}new-app`,
       },
+      {
+        from: `${PROJECT_VIEW_STORAGE_PREFIX}old-app`,
+        to: `${PROJECT_VIEW_STORAGE_PREFIX}new-app`,
+      },
+      {
+        from: `${APP_RUN_STRIP_DISMISSED_STORAGE_PREFIX}old-app`,
+        to: `${APP_RUN_STRIP_DISMISSED_STORAGE_PREFIX}new-app`,
+      },
     ])
   })
 
@@ -216,10 +226,12 @@ describe('projectRenameKeyMoves', () => {
       `${PROJECT_SETTINGS_STORAGE_PREFIX}old-app`,
       `${MERGE_PREFS_STORAGE_PREFIX}old-app`,
       `${APP_LAST_OPENED_STORAGE_PREFIX}old-app`,
+      `${PROJECT_VIEW_STORAGE_PREFIX}old-app`,
+      `${APP_RUN_STRIP_DISMISSED_STORAGE_PREFIX}old-app`,
       `${CHAT_DRAFT_STORAGE_PREFIX}/projects/old-app/topics/t1`,
       `${CHAT_LAST_READ_STORAGE_PREFIX}/projects/old-app`,
     ])
-    expect(moves[3].to).toBe(`${CHAT_DRAFT_STORAGE_PREFIX}/projects/new-app/topics/t1`)
+    expect(moves[5].to).toBe(`${CHAT_DRAFT_STORAGE_PREFIX}/projects/new-app/topics/t1`)
   })
 })
 

@@ -101,6 +101,8 @@ import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
 import { FILE_TREE_VIEWS } from './fileTreeViews'
 import { SCRIPT_STEP_VIEWS } from './scriptStepViews'
+import { ONE_SHOT_START_VIEWS } from './oneShotStartViews'
+import { TEMPLATE_VIEW_VIEWS } from './templateViewViews'
 import { PROCESS_STEP_RULES_VIEWS } from './processStepRulesViews'
 import { PROJECT_SERVE_SETTINGS_VIEWS } from './projectServeSettingsViews'
 import { BUILD_LIMIT_AFTER_SAVE_VIEWS } from './buildLimitAfterSaveViews'
@@ -206,6 +208,7 @@ import { MANAGER_TAB_VIEWS } from './managerTabViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
+import { APP_RUN_STRIP_VIEWS } from './appRunStripViews'
 import { TRAINER_SUGGESTION_VIEWS } from './trainerSuggestionViews'
 import { STORY_WRITE_CARD_VIEWS } from './storyWriteCardViews'
 import { GIT_FILE_STATUS_ICON_VIEWS } from './gitFileStatusIconViews'
@@ -842,6 +845,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TEST_WITH_ME_VIEWS,
   ...SCRIPT_STEP_VIEWS,
   ...PROCESS_STEP_RULES_VIEWS,
+  ...ONE_SHOT_START_VIEWS,
+  ...TEMPLATE_VIEW_VIEWS,
   ...SPEND_LIMIT_VIEWS,
   ...DEPLOYMENT_VIEWS,
   ...MERGE_RECOVERY_VIEWS,
@@ -962,6 +967,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
+  ...APP_RUN_STRIP_VIEWS,
   ...APP_NOTE_VIEWS,
   ...ATTACHMENT_POINTING_VIEWS,
   ...POINTING_VIEWS,

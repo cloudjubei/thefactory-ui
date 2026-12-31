@@ -6446,6 +6446,8 @@ export type ProjectRegistryMetadata = {
     templateId: string
     commit: string
   }
+  isTemplate?: boolean
+  templateTabs?: Array<string>
   [key: string]: unknown
 }
 
@@ -6537,6 +6539,8 @@ export type ProjectRegistryEntry = {
       templateId: string
       commit: string
     }
+    isTemplate?: boolean
+    templateTabs?: Array<string>
     [key: string]: unknown
   }
   toolsOf?:
@@ -24658,6 +24662,7 @@ export type ProcessPlan = {
   signOff?: 'automatic'
   unreadWhenDone?: true
   repoEffects?: 'none'
+  oneShot?: true
   features?: Array<ProcessSubject>
   inputs?: Array<ProcessInput>
 }
@@ -27973,6 +27978,7 @@ export type ProcessRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -29374,6 +29380,7 @@ export type ProcessManagerBriefingSources = {
       signOff?: 'automatic'
       unreadWhenDone?: true
       repoEffects?: 'none'
+      oneShot?: true
       features?: Array<ProcessSubject>
       inputs?: Array<ProcessInput>
     }
@@ -34415,6 +34422,8 @@ export type ProjectSpecCreateInput = {
       templateId: string
       commit: string
     }
+    isTemplate?: boolean
+    templateTabs?: Array<string>
     [key: string]: unknown
   }
   active?: boolean
@@ -34548,6 +34557,8 @@ export type ProjectSpecEditInput = {
       templateId: string
       commit: string
     }
+    isTemplate?: boolean
+    templateTabs?: Array<string>
     [key: string]: unknown
   }
   active?: boolean
@@ -47717,6 +47728,7 @@ export type LiveRunFeatureRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -49108,6 +49120,7 @@ export type ProcessDefinition = {
   signOff?: 'person' | 'automatic'
   unreadWhenDone?: boolean
   repoEffects?: 'changes' | 'none'
+  oneShot?: boolean
   defaultSpendUsdCap?: number
 }
 
@@ -49185,6 +49198,7 @@ export type TemplateProjectConfig = {
     [key: string]: unknown
   }
   scopeGroupIds?: Array<string>
+  templateTabs?: Array<string>
 }
 
 export type TemplateForkProjectConfig = {
@@ -49194,6 +49208,7 @@ export type TemplateForkProjectConfig = {
     [key: string]: unknown
   }
   scopeGroupIds?: Array<string>
+  templateTabs?: Array<string>
 } & {
   appDir?: string
 }
@@ -49233,6 +49248,7 @@ export type TemplatePublishProject = {
     appDir?: string
     hasApp?: boolean
     icon?: string
+    templateTabs?: Array<string>
     [key: string]: unknown
   }
 }
@@ -49275,6 +49291,7 @@ export type TemplateProjectJson = {
     appDir: string
     hasApp?: boolean
     icon?: string
+    templateTabs?: Array<string>
   }
 }
 
@@ -51464,6 +51481,7 @@ export type NamedLandingRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -51806,6 +51824,7 @@ export type CatchUpRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -51862,6 +51881,7 @@ export type ProcessChecksGateRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -52412,6 +52432,7 @@ export type FeatureSplitRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -52441,6 +52462,7 @@ export type FollowUpRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -52690,6 +52712,7 @@ export type ProcessGroupFollowedRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -52906,6 +52929,7 @@ export type CarryingRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53176,6 +53200,7 @@ export type ProofChangeRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53223,6 +53248,7 @@ export type RecheckRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53477,6 +53503,7 @@ export type RetryRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53513,6 +53540,7 @@ export type RetryWordsRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53736,6 +53764,7 @@ export type FollowUpsRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -53971,6 +54000,7 @@ export type ReviewGapRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -54204,6 +54234,7 @@ export type ReviewLoopRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -54270,6 +54301,7 @@ export type ClosureRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -54378,6 +54410,7 @@ export type SendToDeveloperRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -54903,6 +54936,7 @@ export type HeldRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -55479,6 +55513,7 @@ export type ProcessNestedChecksRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -55940,6 +55975,7 @@ export type ProcessRunChatState = {
       signOff?: 'automatic'
       unreadWhenDone?: true
       repoEffects?: 'none'
+      oneShot?: true
       features?: Array<ProcessSubject>
       inputs?: Array<ProcessInput>
     }
@@ -57742,6 +57778,7 @@ export type ProcessRunSummary = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -60624,6 +60661,7 @@ export type ParkChoicesRun = {
     signOff?: 'automatic'
     unreadWhenDone?: true
     repoEffects?: 'none'
+    oneShot?: true
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }

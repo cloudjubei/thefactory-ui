@@ -45,6 +45,7 @@ import ProjectCodeInfoModal, { type CodeInfoValue } from './ProjectCodeInfoModal
 import ProjectDefaultCapsField from './ProjectDefaultCapsField'
 import ProjectFakeDataInProductField from './ProjectFakeDataInProductField'
 import ProjectEvaluationDefaultsField from './ProjectEvaluationDefaultsField'
+import ProjectTemplateField from './ProjectTemplateField'
 import TicketConnectionPicker from './TicketConnectionPicker'
 import type {
   ProjectCheckCommandsSetting,
@@ -65,6 +66,8 @@ export type ProjectFormState = {
     appDir?: string
     /** Shows the Design tab; absent counts as on. */
     isUiApp?: boolean
+    /** Offers the Dev / Template switch; the tabs its users get are `templateTabs`. */
+    isTemplate?: boolean
     /** The project's own Jira binding, or `'none'` to opt out of its main group's; absent = inherit. */
     ticketConnection?: TicketConnectionBinding | 'none'
     /** The values and secrets a live check runs with. */
@@ -124,6 +127,7 @@ export function projectToFormState(p: GetProjectResponse): ProjectFormState {
       hasApp,
       appDir,
       isUiApp,
+      ...(md.isTemplate === true ? { isTemplate: true } : {}),
       ...(ticketConnection ? { ticketConnection } : {}),
       ...(checkEnv ? { checkEnv } : {}),
       ...(checkCommands ? { checkCommands } : {}),
@@ -357,6 +361,13 @@ export function ProjectEditorForm({
           />
         </Field>
       )}
+
+      <ProjectTemplateField
+        metadata={form.metadata}
+        onChange={(metadata) =>
+          setForm((s) => ({ ...s, metadata: metadata as ProjectFormState['metadata'] }))
+        }
+      />
 
       <Field label="Git credentials (optional)">
         <Select

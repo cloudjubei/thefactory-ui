@@ -107,6 +107,7 @@ import AgentTypeSlotChooser from './AgentTypeSlotChooser'
 import BaseBranchChooser from './BaseBranchChooser'
 import FeatureProcessChooser from './FeatureProcessChooser'
 import LaunchOverlapNote from './LaunchOverlapNote'
+import OneShotStartCard from './OneShotStartCard'
 import OpenWorkChooser from './OpenWorkChooser'
 import AlreadyDoneNote from './AlreadyDoneNote'
 import LaunchCapsFields from './LaunchCapsFields'
@@ -547,31 +548,37 @@ function ToolApprovalPanel({
                 ...launchAgentPickMetadata(agentPick),
                 ...(decision === 'once' && pickMeta ? pickMeta : {}),
               }
-            : isLaunch
+            : isLaunch && proposal?.oneShot
               ? {
-                  // Proof is no longer a dock toggle — it belongs to the process the
-                  // agent chose (its Verify → Report chain), so the launch carries
-                  // the agent's own choice unchanged rather than overriding it here.
                   mode: 'process',
-                  ...(processPick && processPick !== summary.processId
-                    ? { processId: processPick }
-                    : {}),
-                  ...(trimmedNote ? { note: trimmedNote } : {}),
                   ...launchAgentPickMetadata(agentPick),
-                  turnLimit: processTurnLimitOfView(turnLimit),
-                  ...(decision === 'once' ? capsMeta : {}),
                   ...(decision === 'once' && openWorkMeta ? openWorkMeta : {}),
-                  ...(decision === 'once' && featureProcessMeta ? featureProcessMeta : {}),
-                  ...(decision === 'once' && baseBranchMeta ? baseBranchMeta : {}),
-                  ...(decision === 'once' && slotMeta ? slotMeta : {}),
-                  ...(decision === 'once' && proofPlanMeta ? proofPlanMeta : {}),
-                  ...(decision === 'once' && pickMeta ? pickMeta : {}),
-                  ...(decision === 'once' && fakeDataMeta ? fakeDataMeta : {}),
-                  ...(decision === 'once' ? planningMeta : {}),
-                  ...(decision === 'once' ? manager.metadata : {}),
-                  ...(decision === 'once' ? launchWaitsForMetadata(waitDrafts) : {}),
                 }
-              : undefined,
+              : isLaunch
+                ? {
+                    // Proof is no longer a dock toggle — it belongs to the process the
+                    // agent chose (its Verify → Report chain), so the launch carries
+                    // the agent's own choice unchanged rather than overriding it here.
+                    mode: 'process',
+                    ...(processPick && processPick !== summary.processId
+                      ? { processId: processPick }
+                      : {}),
+                    ...(trimmedNote ? { note: trimmedNote } : {}),
+                    ...launchAgentPickMetadata(agentPick),
+                    turnLimit: processTurnLimitOfView(turnLimit),
+                    ...(decision === 'once' ? capsMeta : {}),
+                    ...(decision === 'once' && openWorkMeta ? openWorkMeta : {}),
+                    ...(decision === 'once' && featureProcessMeta ? featureProcessMeta : {}),
+                    ...(decision === 'once' && baseBranchMeta ? baseBranchMeta : {}),
+                    ...(decision === 'once' && slotMeta ? slotMeta : {}),
+                    ...(decision === 'once' && proofPlanMeta ? proofPlanMeta : {}),
+                    ...(decision === 'once' && pickMeta ? pickMeta : {}),
+                    ...(decision === 'once' && fakeDataMeta ? fakeDataMeta : {}),
+                    ...(decision === 'once' ? planningMeta : {}),
+                    ...(decision === 'once' ? manager.metadata : {}),
+                    ...(decision === 'once' ? launchWaitsForMetadata(waitDrafts) : {}),
+                  }
+                : undefined,
         ),
       )
       .then(() => onDecided?.(toolAskDecidedLine(view, decision)))
@@ -579,6 +586,42 @@ function ToolApprovalPanel({
         setBusy(false)
         setError(grantDecideErrorMessage(err))
       })
+  }
+
+  if (proposal?.oneShot && !inChat) {
+    return (
+      <div className="m-3">
+        <OneShotStartCard
+          process={proposal}
+          modelChip={
+            renderModelChip ? (
+              renderModelChip(runChipSlot)
+            ) : (
+              <span className="text-[12px] text-(--text-secondary)">{runnerLabel.label}</span>
+            )
+          }
+          {...(grant.processFixed ? {} : { byAgent: true })}
+          {...(view.why ? { why: view.why } : {})}
+          busy={busy}
+          error={error}
+          ready={check.ready}
+          {...(check.problem !== undefined ? { problem: check.problem } : {})}
+          onStart={() => decide('once')}
+          onNotNow={() => decide('deny')}
+          {...(grant.processFixed ? {} : { onLater: onDecideLater })}
+        >
+          {openWork ? (
+            <OpenWorkChooser
+              openWork={openWork}
+              choice={openWorkChoice}
+              busy={busy}
+              onChoose={setOpenWorkChoice}
+              {...(renderProcessRun ? { renderRun: renderProcessRun } : {})}
+            />
+          ) : null}
+        </OneShotStartCard>
+      </div>
+    )
   }
 
   return (

@@ -1877,6 +1877,7 @@ export {
   groupTabToProjectTab,
   isGroupTabKey,
   isShellTabKey,
+  projectHasShellTab,
   projectShowsShellTab,
   projectTabBase,
   projectTabToGroupTab,
@@ -3723,6 +3724,23 @@ export {
 export * from './utils/projectRenameKeysUtils'
 export * from './utils/projectRenameKeysTypes'
 export * from './utils/projectStorageKeysConstants'
+export * from './utils/projectView'
+export * from './utils/projectViewConstants'
+export type * from './utils/projectViewTypes'
+export * from './utils/badgeView'
+export * from './utils/badgeViewConstants'
+export type * from './utils/badgeViewTypes'
+export * from './utils/templateRunNotice'
+export * from './utils/templateRunNoticeConstants'
+export type * from './utils/templateRunNoticeTypes'
+export * from './hooks/useProjectViews'
+export {
+  useProjectTemplateSetting,
+  type UseProjectTemplateSetting,
+} from './hooks/useProjectTemplateSetting'
+export { useTabNoticeShown } from './hooks/useTabNoticeShown'
+export * from './hooks/useProjectBadgeViews'
+export * from './hooks/useProjectViewSwitch'
 export * from './utils/projectRenameRouteUtils'
 export * from './utils/projectRenameRouteTypes'
 export * from './utils/projectRenameRouteConstants'
@@ -6800,6 +6818,9 @@ export {
   workStartStarted,
 } from './utils/appWorkStart'
 export * from './utils/appWorkStartConstants'
+export * from './utils/oneShotStart'
+export * from './utils/oneShotStartConstants'
+export type { OneShotProcess } from './utils/oneShotStartTypes'
 export { workFilesHeading } from './utils/workFiles'
 export {
   AppRunChangeFilter,
@@ -6824,6 +6845,16 @@ export type {
   AppWorkStartProgress,
   AppWorkStartReply,
 } from './utils/appWorkStartTypes'
+export { useAppRunStrip, type UseAppRunStrip } from './hooks/useAppRunStrip'
+export { appRunStripView, newestOneShotRun } from './utils/appRunStrip'
+export type {
+  AppRunStripAction,
+  AppRunStripAnswer,
+  AppRunStripLine,
+  AppRunStripState,
+  AppRunStripStep,
+  AppRunStripView,
+} from './utils/appRunStripTypes'
 export { useAppWorkStart, type UseAppWorkStart } from './hooks/useAppWorkStart'
 export {
   featureRequestBody,

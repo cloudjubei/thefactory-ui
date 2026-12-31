@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import type { ProcessDefinition } from 'thefactory-tools/types'
 import { makeAppWork } from '../api/appWorkStart'
+import { getProcess } from '../api'
+import { extractErrorMessage } from '../api/errorMessage'
 import type { BridgeRequest } from '../utils/appBridge'
 import {
   isWorkStartRequest,
@@ -19,8 +22,11 @@ import type {
   AppWorkStartDraft,
   AppWorkStartReply,
 } from '../utils/appWorkStartTypes'
+import { oneShotProcessOf } from '../utils/oneShotStart'
+import type { OneShotProcess } from '../utils/oneShotStartTypes'
 import type { StartWorkOutcome } from '../utils/workLaunchViewTypes'
 import { useStartWork, type StartWorkState } from './useStartWork'
+import { startStoryWorkRequest } from './useWorkLaunch'
 
 export interface UseAppWorkStart {
   /** The ask the person is answering, or `null`. Draw it over the App view. */
@@ -36,6 +42,11 @@ export interface UseAppWorkStart {
    * the ask for another Start.
    */
   start: () => void
+  /**
+   * Start the ask's one-shot process at once: make its story and launch it with the agent
+   * picked in the small window. A failure stays on the ask for another Start.
+   */
+  startOneShot: (agentPick: Record<string, unknown>) => void
   /** Decline the ask: nothing is made. */
   cancel: () => void
   /**
@@ -58,11 +69,36 @@ export function useAppWorkStart(
   chatAgent?: Record<string, unknown>,
 ): UseAppWorkStart {
   const [store] = useState(() => new AppWorkStartStore())
-  const ask = useSyncExternalStore(
+  const current = useSyncExternalStore(
     useCallback((listener: () => void) => store.subscribe(listener), [store]),
     () => store.current(),
     () => store.current(),
   )
+  const askId = current?.id
+  const askProcessId = current?.draft.processId
+  const [read, setRead] = useState<{ askId: number; oneShot?: OneShotProcess }>()
+  useEffect(() => {
+    if (askId === undefined || !askProcessId || !projectId) return
+    let live = true
+    getProcess({
+      path: { processId: askProcessId },
+      query: { projectId },
+      throwOnError: true,
+    })
+      .then(({ data }) => oneShotProcessOf(data as ProcessDefinition))
+      .catch(() => undefined)
+      .then((oneShot) => {
+        if (live) setRead({ askId, ...(oneShot ? { oneShot } : {}) })
+      })
+    return () => {
+      live = false
+    }
+  }, [askId, askProcessId, projectId])
+  const ask = useMemo<AppWorkStartAsk | null>(() => {
+    if (!current?.draft.processId || !projectId) return current
+    if (read?.askId !== current.id) return { ...current, checking: true }
+    return read.oneShot ? { ...current, oneShot: read.oneShot } : current
+  }, [current, projectId, read])
 
   const onStarted = useCallback(
     (outcome: StartWorkOutcome) => {
@@ -131,6 +167,40 @@ export function useAppWorkStart(
       )
   }, [openWork, projectId, store])
 
+  const startOneShot = useCallback(
+    (agentPick: Record<string, unknown>) => {
+      const current = store.current()
+      const processId = current?.draft.processId
+      if (!current || !processId || !projectId || current.busy || current.launching) return
+      store.setBusy(current.id, true)
+      makeAppWork(projectId, current.draft, current.progress, (progress) =>
+        store.setProgress(current.id, progress),
+      )
+        .then(async ({ storyId, featureIds }) => {
+          const started = await startStoryWorkRequest({
+            projectId,
+            storyId,
+            featureIds,
+            choice: {
+              mode: 'process',
+              decision: { ...chatAgent, ...agentPick, mode: 'process', processId },
+            },
+          })
+          store.settle(
+            current.id,
+            workStartStarted(
+              storyId,
+              started.mode === 'process' ? started.processRunId : undefined,
+            ),
+          )
+        })
+        .catch((err: unknown) =>
+          store.fail(current.id, extractErrorMessage(err, APP_WORK_START_FAILED)),
+        )
+    },
+    [chatAgent, projectId, store],
+  )
+
   const cancel = useCallback(() => {
     const current = store.current()
     if (current && !current.busy && !current.launching)
@@ -149,5 +219,5 @@ export function useAppWorkStart(
     [closeWork, store, work],
   )
 
-  return { ask, handleBridgeMessage, edit, start, cancel, startWork }
+  return { ask, handleBridgeMessage, edit, start, startOneShot, cancel, startWork }
 }

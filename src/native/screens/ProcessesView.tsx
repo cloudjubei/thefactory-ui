@@ -62,6 +62,8 @@ import { Switch } from '../primitives/Switch'
 import { Textarea } from '../primitives/Textarea'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import ChainChip from '../compound/process/ChainChip'
+import { withProcessOneShot } from '../../headless/utils/oneShotStart'
+import { ONE_SHOT_SETTING_COPY } from '../../headless/utils/oneShotStartConstants'
 import ProcessInputsEditor from '../compound/process/ProcessInputsEditor'
 import ProcessChecksPick from '../compound/process/ProcessChecksPick'
 import ProcessStepSourcePick from '../compound/process/ProcessStepSourcePick'
@@ -502,6 +504,14 @@ function ProcessEditor({
             setSpendCapTyped(text)
             onChange(withProcessSpendCap(definition, text))
           }}
+        />
+      </Field>
+
+      <Field label={ONE_SHOT_SETTING_COPY.label} hint={ONE_SHOT_SETTING_COPY.hint}>
+        <Switch
+          checked={definition.oneShot === true}
+          onCheckedChange={(on) => onChange(withProcessOneShot(definition, on))}
+          accessibilityLabel={ONE_SHOT_SETTING_COPY.label}
         />
       </Field>
 

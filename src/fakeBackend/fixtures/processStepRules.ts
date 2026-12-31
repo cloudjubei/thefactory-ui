@@ -1,4 +1,9 @@
-import type { ProcessDefinition, ProcessStep, ProjectChecksSelection } from 'thefactory-tools/types'
+import type {
+  ProcessDefinition,
+  ProcessProposal,
+  ProcessStep,
+  ProjectChecksSelection,
+} from 'thefactory-tools/types'
 
 import type { ProjectChecksListing } from '../../headless/api/generated/types.gen'
 
@@ -138,6 +143,12 @@ export const FAKE_SMALL_LOOP_PROCESS = sweep('fix-loop', 'Fix until checks pass'
   loops: [{ id: 'retry', from: 'checks', to: 'sweep', when: ['failed'], maxIterations: 3 }],
 })
 
+/** A one-shot process: started with just a model. */
+export const FAKE_ONE_SHOT_PROCESS = process('weekly-notes', 'Weekly notes: sum up', {
+  description: 'Reads the week’s notes and writes one page from them.',
+  oneShot: true,
+})
+
 /** Processes a launch can name, beside the ones above. */
 const LAUNCHABLE: ProcessDefinition[] = [
   process('check-a-flow', 'Check a flow', {
@@ -161,6 +172,15 @@ const LAUNCHABLE: ProcessDefinition[] = [
 ]
 
 /** The library the step rules' scenes read. */
+export const FAKE_ONE_SHOT_PROPOSAL: ProcessProposal = {
+  processId: FAKE_ONE_SHOT_PROCESS.id,
+  name: FAKE_ONE_SHOT_PROCESS.name,
+  description: FAKE_ONE_SHOT_PROCESS.description!,
+  oneShot: true,
+  steps: [],
+}
+
+/** Every process of the project, the ones above. */
 export const FAKE_STEP_RULES_LIBRARY: ProcessDefinition[] = [
   ...Object.values(FAKE_CHECKS_PICK_PROCESSES),
   FAKE_CHECKS_PICKS_PROCESS,
@@ -169,6 +189,7 @@ export const FAKE_STEP_RULES_LIBRARY: ProcessDefinition[] = [
   FAKE_CAPPED_PROCESS,
   FAKE_UNCAPPED_PROCESS,
   FAKE_SMALL_LOOP_PROCESS,
+  FAKE_ONE_SHOT_PROCESS,
   ...LAUNCHABLE,
 ]
 

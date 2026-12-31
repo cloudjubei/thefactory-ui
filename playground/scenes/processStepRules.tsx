@@ -8,6 +8,7 @@ import {
   FAKE_CAPPED_PROCESS,
   FAKE_CHECKS_PICK_PROCESSES,
   FAKE_CHECKS_PICKS_PROCESS,
+  FAKE_ONE_SHOT_PROCESS,
   FAKE_REPEAT_FIXED_PROCESS,
   FAKE_REPEAT_PROCESS,
   FAKE_SMALL_LOOP_PROCESS,
@@ -241,4 +242,30 @@ const SPEND_CAP_SCENE: Scene = {
   ],
 }
 
-export const PROCESS_STEP_RULES_SCENES: Scene[] = [CHECKS_SCENE, FROM_INPUT_SCENE, SPEND_CAP_SCENE]
+const ONE_SHOT_SCENE: Scene = {
+  id: 'process-one-shot',
+  title: 'Processes: one-shot',
+  component: 'ProcessesView',
+  group: 'Process',
+  description:
+    'A process marked one-shot goes through its steps once and starts from a small window with just a model. The editor has one switch for it.',
+  states: [
+    {
+      id: 'edit-on',
+      title: 'Editing: one-shot',
+      render: () => <Library selected={FAKE_ONE_SHOT_PROCESS.id} edit />,
+    },
+    {
+      id: 'edit-off',
+      title: 'Editing: not one-shot',
+      render: () => <Library selected={FAKE_SMALL_LOOP_PROCESS.id} edit />,
+    },
+  ],
+}
+
+export const PROCESS_STEP_RULES_SCENES: Scene[] = [
+  CHECKS_SCENE,
+  FROM_INPUT_SCENE,
+  SPEND_CAP_SCENE,
+  ONE_SHOT_SCENE,
+]

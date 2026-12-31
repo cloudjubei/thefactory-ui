@@ -5,6 +5,7 @@ export const PROJECT_FORM_METADATA_KEYS: readonly string[] = [
   'hasApp',
   'appDir',
   'isUiApp',
+  'isTemplate',
   'ticketConnection',
   'checkEnv',
   'checkCommands',

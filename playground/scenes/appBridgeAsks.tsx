@@ -1,8 +1,26 @@
 import { useState } from 'react'
-import { AppWorkStartDialog, LiveDataTaskSourceFields, StartWorkDialog } from 'thefactory-ui/web'
-import { sourceToForm, type AppWorkStartAsk, type LiveDataSourceForm } from 'thefactory-ui/headless'
+import { MemoryRouter } from 'react-router-dom'
+import {
+  AppWorkStartDialog,
+  LiveDataTaskSourceFields,
+  ModelChip,
+  StartWorkDialog,
+} from 'thefactory-ui/web'
+import {
+  sourceToForm,
+  type AppWorkStartAsk,
+  type LiveDataSourceForm,
+  type PendingToolGrant,
+} from 'thefactory-ui/headless'
 import { TASK_SOURCE } from '../../src/fakeBackend/fixtures/liveData'
+import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
+import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
+import {
+  FAKE_ONE_SHOT_PROCESS,
+  FAKE_ONE_SHOT_PROPOSAL,
+} from '../../src/fakeBackend/fixtures/processStepRules'
 import type { Scene } from '../showcase/types'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
 
@@ -70,6 +88,14 @@ const WITH_FILES: AppWorkStartAsk = {
   },
 }
 
+const ONE_SHOT: AppWorkStartAsk = {
+  ...NO_FEATURES,
+  oneShot: {
+    name: 'Weekly notes: sum up',
+    description: 'Reads the week’s notes and writes one page from them.',
+  },
+}
+
 const MISSING_FILE: AppWorkStartAsk = {
   ...WITH_FILES,
   error:
@@ -90,7 +116,61 @@ function WorkStartDemo({ initial }: { initial: AppWorkStartAsk }) {
       onEdit={(draft) => setAsk((a) => ({ ...a, draft }))}
       onStart={noop}
       onCancel={noop}
+      onStartOneShot={noop}
+      renderModelChip={() => <Chip />}
     />
+  )
+}
+
+function Chip() {
+  return (
+    <ModelChip
+      editable
+      model="claude-sonnet-5-6"
+      activeConfig={null}
+      recents={[]}
+      configs={[]}
+      onPick={noop}
+      onOpenSettings={noop}
+      getPrice={async () => undefined}
+      useCli
+      onToggleUseCli={noop}
+      enabledClis={['claude-code']}
+      activeCli="claude-code"
+      onPickCli={noop}
+      cliModels={[]}
+      onPickCliModel={noop}
+    />
+  )
+}
+
+const AGENT_ASK: PendingToolGrant = {
+  id: 'one-shot-ask',
+  chatRunner: 'cli',
+  label: 'startFeatureWork',
+  toolName: 'startFeatureWork',
+  args: { storyId: 's1', processId: FAKE_ONE_SHOT_PROCESS.id, mode: 'process' },
+  detail: {
+    tool: 'startFeatureWork',
+    args: { storyId: 's1', processId: FAKE_ONE_SHOT_PROCESS.id, mode: 'process' },
+  },
+  decide: async () => {},
+}
+
+function AgentAskDemo() {
+  return (
+    <OnFixtures routes={{ 'POST /api/v1/processes/preview': () => FAKE_ONE_SHOT_PROPOSAL }}>
+      <MemoryRouter>
+        <div className="max-w-xl">
+          <ApprovalPanel
+            grant={AGENT_ASK}
+            projectId={FAKE_PROJECT_ID}
+            onDecideLater={noop}
+            renderModelChip={() => <Chip />}
+          />
+        </div>
+      </MemoryRouter>
+    </OnFixtures>
   )
 }
 
@@ -177,6 +257,39 @@ export const APP_BRIDGE_ASK_SCENES: Scene[] = [
           'Paired with With features: the story is made, and Start opened the same choice as every Run.',
         overlay: true,
         render: () => <ChoosingDemo />,
+      },
+    ],
+  },
+  {
+    id: 'one-shot-start',
+    title: 'Start a one-shot run',
+    component: 'AppWorkStartDialog, ApprovalPanel, OneShotStartCard',
+    group: 'Process',
+    description:
+      'A process marked one-shot starts from one small window: its name, what it does, the model, Start and Not now. No planning, manager, limits or proof. The same window serves an app’s button, a story’s Run and an agent’s ask.',
+    states: [
+      {
+        id: 'app',
+        title: 'From an app’s button',
+        description: 'The story is made only on Start.',
+        overlay: true,
+        render: () => <WorkStartDemo initial={ONE_SHOT} />,
+      },
+      {
+        id: 'failed',
+        title: 'The start failed',
+        description: 'Why is said in the window; Start tries again.',
+        overlay: true,
+        render: () => (
+          <WorkStartDemo initial={{ ...ONE_SHOT, error: 'Sign in to Claude first.' }} />
+        ),
+      },
+      {
+        id: 'agent',
+        title: 'An agent asks',
+        description:
+          'In the chat, on the real launch card: a one-shot process’s proposal makes it the small window.',
+        render: () => <AgentAskDemo />,
       },
     ],
   },

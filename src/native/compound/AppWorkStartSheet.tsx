@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
+import { useLaunchAgentPick } from '../../headless/hooks/useLaunchAgentPick'
 import { workStartEditable } from '../../headless/utils/appWorkStart'
 import {
   APP_WORK_START_HEADING,
@@ -7,6 +9,9 @@ import {
   APP_WORK_START_ONE_FEATURE,
 } from '../../headless/utils/appWorkStartConstants'
 import type { AppWorkStartAsk, AppWorkStartDraft } from '../../headless/utils/appWorkStartTypes'
+import { launchAgentPickMetadata } from '../../headless/utils/launchAgentPick'
+import type { LaunchModelChipSlot } from '../../headless/utils/launchAgentPickTypes'
+import type { OneShotProcess } from '../../headless/utils/oneShotStartTypes'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import Alert from '../primitives/Alert'
 import BottomSheet from '../primitives/BottomSheet'
@@ -14,6 +19,7 @@ import { Button } from '../primitives/Button'
 import Field from '../primitives/Field'
 import { Input } from '../primitives/Input'
 import { Textarea } from '../primitives/Textarea'
+import OneShotStartCard from './chat/OneShotStartCard'
 import WorkFilesList from './WorkFilesList'
 
 export type AppWorkStartSheetProps = {
@@ -23,6 +29,10 @@ export type AppWorkStartSheetProps = {
   onStart: () => void
   /** Decline: nothing is made. Also what dismissing the sheet does. */
   onCancel: () => void
+  /** Start the ask's one-shot process with the agent picked (`useAppWorkStart().startOneShot`). */
+  onStartOneShot: (agentPick: Record<string, unknown>) => void
+  /** The app's model chip, for the agent a one-shot run works on. */
+  renderModelChip: (picked: LaunchModelChipSlot) => ReactNode
 }
 
 /**
@@ -35,9 +45,24 @@ export default function AppWorkStartSheet({
   onEdit,
   onStart,
   onCancel,
+  onStartOneShot,
+  renderModelChip,
 }: AppWorkStartSheetProps) {
   const { theme } = useNativeTheme()
-  if (!ask || ask.launching) return null
+  if (!ask || ask.launching || ask.checking) return null
+  if (ask.oneShot) {
+    return (
+      <OneShotStart
+        key={ask.id}
+        process={ask.oneShot}
+        busy={ask.busy}
+        error={ask.error}
+        onStart={onStartOneShot}
+        onCancel={onCancel}
+        renderModelChip={renderModelChip}
+      />
+    )
+  }
   const { draft, busy, error } = ask
   const editable = workStartEditable(ask)
   const setFeature = (index: number, patch: Partial<AppWorkStartDraft['features'][number]>) =>
@@ -122,6 +147,40 @@ export default function AppWorkStartSheet({
         </View>
         <WorkFilesList files={draft.files} />
       </View>
+    </BottomSheet>
+  )
+}
+
+/** The small window of an ask whose process is one-shot; its pick is its own, and goes with the ask. */
+function OneShotStart({
+  process,
+  busy,
+  error,
+  onStart,
+  onCancel,
+  renderModelChip,
+}: {
+  process: OneShotProcess
+  busy: boolean
+  error: string | null
+  onStart: (agentPick: Record<string, unknown>) => void
+  onCancel: () => void
+  renderModelChip: (picked: LaunchModelChipSlot) => ReactNode
+}) {
+  const { pick, slot } = useLaunchAgentPick()
+  const close = () => {
+    if (!busy) onCancel()
+  }
+  return (
+    <BottomSheet isOpen onClose={close}>
+      <OneShotStartCard
+        process={process}
+        modelChip={renderModelChip(slot)}
+        busy={busy}
+        error={error}
+        onStart={() => onStart({ ...launchAgentPickMetadata(pick) })}
+        onNotNow={onCancel}
+      />
     </BottomSheet>
   )
 }

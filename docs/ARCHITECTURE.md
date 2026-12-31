@@ -167,6 +167,18 @@ edit title, summary, description and done-when lines (one per line, blank ones d
 project (`featureRequestBody`). The answer is `{ status: 'sent', requestId }` or `{ status: 'declined',
 reason? }`; a request to the app's own project is refused before it is shown.
 
+**The progress strip above the app** (`AppRunStrip`, web and native; showcase scene `app-run-strip`). For the
+newest root run of the project whose process is one-shot (`isProcessOneShot(run.plan)`) Overseer draws where it
+stands above the embedded app: a thin bar, the step, what is happening now, and — Show all — its steps and a feed.
+It is host UI and nothing of it goes over this bridge, so every template has it and an app can never answer a
+permission for the person. `useAppRunStrip` picks the run from `useProcessRuns` and answers through `useProcessRun`,
+the run page's own calls, only from a press and once per stop; a press shows at once and a refusal puts the ask back
+with a word. `appRunStripView` (pure) words it: `plainActivityLines` turns the agents' transcripts (CLI or API) into
+lines a person who does not read code follows, and leaves out what names a tool, file, id or command. Allow is
+offered only when the strip can name the exact site or package; any other ask, and one that needs more than buttons,
+opens the full run (`onOpenRun`). Try again on a run the person stopped revives it and then retries its step. An
+ended run stays until dismissed (kept per project on the device, native takes the app's `storage`) or until the next.
+
 **`overseer:stories.list` / `runs.list` / `requests.list`** (read-only, `dispatchWorkBridge`): summaries
 of the project's stories, its root process runs, and the feature requests it sent
 (`{ id, title, targetProjectId, status, references, updatedAt }` — what an app shows of where its
@@ -1354,6 +1366,18 @@ Old links: `useRenamedProjectRoute(url)` reads a route (path, query, hash) again
 ### Backend startup loading screen
 
 While the backend starts, every app holds its data providers behind "Loading…": web and desktop mount `BackendStartupGate` (`web/compound/shell/`) above them, mobile its own gate in `app/_layout.tsx` over its `LoadingScreen`. `ApiProvider` asks `GET /health/startup` every second (`createBackendStartupProbe`, `api/backendStartup.ts`) until the backend says `ready` — its search-index pass (it answers 503 until then; a 503 "starting" re-closes the gate) and its knowledge maps' startup pass, which runs alongside, have both settled — and exposes `backendReady` / `backendStartup`. `describeBackendStartup` turns the progress into one row per pass, drawn with the shared `TestsProgressBar`: "Indexing projects 12 / 20", "Knowledge maps 7 / 20 · building thefactory-tools 35% · 1 failed: x". A map that fails never holds the screen; when a startup the app watched ends with failed maps, the probe keeps it up `BACKEND_STARTUP_FAILURE_NOTICE_MS` (5 s) longer so they are seen. An app opened after startup goes straight through.
+
+### Dev and Template view
+
+A project is shown in one of two views (`ProjectView`, `headless/utils/projectView.ts`). `dev` is everything. `template` is what someone who made the project from a template sees: only the tabs the template's developer picked (`metadata.templateTabs`, read by thefactory-tools `templateTabsOf`: App and Settings always, App, Chat and Settings while none was picked). `projectViewOf(metadata, pick)` starts a project marked `isTemplate` in `dev` and one made from a template (`templateProvenance`) in `template`; any other project is always `dev`. The pick is per project and per person, kept on the device (`project:view:<id>` in the settings' storage, moved on a rename) and told to every reader at once: `useProjectViews()` → `viewOf(project)` / `setView(id, view)`.
+
+- **Where it is picked.** The developer of a template: `ProjectViewSwitch` at the very top of the sidebar (web, desktop; stacked icons when collapsed) and of the drawer (`NavDrawer.topSlot`), driven by `useProjectViewSwitch(project, activeTab)`, whose `pick` answers the tab to open when the one on screen goes. Someone who made a project from a template: **Full view** in its Settings (`ProjectFullViewSetting`).
+- **Which tabs.** `projectShowsShellTab(tab, metadata, view)` is what every nav list asks; `projectHasShellTab` says only whether the project has the tab at all. `shellTabForProject(tab, metadata, view)` answers the tab to open instead of a hidden one: App in `template`, Home in `dev`. The clients' shells open it for a hidden tab's own page; a page under one that someone followed a link to (a file, a run) still opens. The command menu lists only shown tabs.
+- **Picking the tabs.** `ProjectTemplateField` in the project editor (web + native): the "This project is a template" switch and a tick per tab.
+- **Badges.** `useProjectBadgeViews(runs)` gives each client's `useBadgeCounts` the view: in `template`, `computeBadgeCounts` counts the project's runs as `appRuns` on the App tab and none on Processes, with those that finished since the App was last opened; `badgeStateInView` leaves out of the project's row what only a hidden tab could clear.
+- **Notifications.** `useChatNewsNotifier` tells a run of a project shown in `template` as `templateRunNotification`: Needs you, It stopped or Finished, about the project and never a run, with `open` naming its App tab.
+
+Scenes: `template-view`, `project-template-field`, `project-full-view`; native views `template-view`, `template-view-dev` and the same ids for the two settings.
 
 ### Sidebar badges — the ink badge
 
