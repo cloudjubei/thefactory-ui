@@ -6,30 +6,11 @@ import type { ChatContext, CliReasoningEffort, ModelInfo } from '../api'
 import { useCliConfigs } from '../contexts/CliConfigsContext'
 import { useLLMConfigs } from '../contexts/LLMConfigsContext'
 import type { ModelEffortSwitch } from '../utils/modelEffortTypes'
-import { deriveCliAuthWarning, type CliAuthWarning } from '../utils/cliRunner'
+import { cliLoginOf, deriveCliAuthWarning, type CliAuthWarning } from '../utils/cliRunner'
 import { chatChipCliSelection } from '../utils/modelChip'
+import type { ChatChipCliOverrides } from '../utils/modelChipTypes'
 import { useChatCliRunner } from './useChatCliRunner'
 import { useModelEffort } from './useModelEffort'
-
-/** A chat chip's run picks, when it chooses for a run about to start rather than for the chat. */
-export type ChatChipCliOverrides = {
-  /** Show THIS model instead of the chat's, without changing the chat. */
-  overrideModel?: string | undefined
-  /** Picking a model calls this instead of re-binding the chat's runner. */
-  onOverrideModel?: (modelId: string) => void
-  /** Show THIS CLI instead of the chat's, without changing the chat. */
-  overrideCli?: string | undefined
-  /** Picking a CLI calls this instead of re-binding the chat's runner. */
-  onOverrideCli?: (cli: string, credentialId: string | undefined, model: string | undefined) => void
-  /** The API was picked for the run, over the chat's CLI. */
-  overrideApi?: boolean
-  /** Switching to the API calls this instead of detaching the chat's runner. */
-  onOverrideApi?: () => void
-  /** Show THIS effort instead of the chat's, without changing the chat. */
-  overrideEffort?: string | undefined
-  /** Picking an effort calls this instead of changing the chat's. */
-  onOverrideEffort?: (effort: CliReasoningEffort | undefined) => void
-}
 
 /** The `ModelChip` CLI props of a chat's chip. */
 export type ChatChipCliWiring = {
@@ -48,6 +29,10 @@ export type ChatChipCliWiring = {
   onPickCliModel: (modelId: string) => void
   /** The selected model's effort switch; absent where a chooser cannot report an effort. */
   effort?: ModelEffortSwitch
+  /** The stored logins of the CLI to pick from; absent unless the agent keeps its own. */
+  cliLogins?: { id: string; label: string }[]
+  selectedCliLogin?: string
+  onPickCliLogin?: (credentialId: string) => void
 }
 
 /**
@@ -72,6 +57,8 @@ export function useChatChipCli(
     onOverrideApi,
     overrideEffort,
     onOverrideEffort,
+    overrideLogin,
+    overrideApiModel,
   } = overrides
   const chooser = onOverrideCli !== undefined
   const {
@@ -87,13 +74,11 @@ export function useChatChipCli(
     cachedLiveModels,
   } = useCliConfigs()
   const { cliRunner, attach, detach, effort: chatEffort, setEffort } = useChatCliRunner(chatContext)
-  const { activeChatConfig, activeAgentRunConfig } = useLLMConfigs()
+  const { configs, activeChatConfig, activeAgentRunConfig } = useLLMConfigs()
 
   const credentialForCli = useCallback(
-    (cli: string): string | undefined => {
-      if (cli === activeCli && activeCliCredentialId) return activeCliCredentialId
-      return cachesByCli[cli]?.[0]?.id
-    },
+    (cli: string): string | undefined =>
+      cliLoginOf(cli, { activeCli, activeCliCredentialId, cachesByCli }),
     [activeCli, activeCliCredentialId, cachesByCli],
   )
 
@@ -108,6 +93,7 @@ export function useChatChipCli(
     ...(overrideModel !== undefined ? { overrideModel } : {}),
     ...(overrideCli !== undefined ? { overrideCli } : {}),
     ...(overrideApi ? { overrideApi } : {}),
+    ...(overrideLogin?.picked !== undefined ? { overrideLogin: overrideLogin.picked } : {}),
   })
   const authWarning = useCli ? deriveCliAuthWarning(credentialId, caches) : { needsReauth: false }
   const isApiKeyChat = !!cliRunner?.apiKeyCredentialId
@@ -221,7 +207,9 @@ export function useChatChipCli(
     [selectedCli, cliRunner, credentialForCli, attach, onOverrideModel],
   )
 
-  const apiConfig = chooser ? activeAgentRunConfig : activeChatConfig
+  const ownApiConfig = overrideApiModel && configs.find(({ id }) => id === overrideApiModel.picked)
+  const runApiConfig = overrideApiModel ? ownApiConfig : activeAgentRunConfig
+  const apiConfig = chooser ? runApiConfig : activeChatConfig
   const pickedForRun =
     overrideCli !== undefined || overrideApi === true || overrideModel !== undefined
   const ownEffort = useCli ? cliRunner?.effort : chatEffort
@@ -291,5 +279,12 @@ export function useChatChipCli(
     onPickCli,
     onPickCliModel,
     ...(chooser && !onOverrideEffort ? {} : { effort: effortSwitch }),
+    ...(overrideLogin && selectedCli
+      ? {
+          cliLogins: (cachesByCli[selectedCli] ?? []).map(({ id, name }) => ({ id, label: name })),
+          ...(overrideLogin.picked !== undefined ? { selectedCliLogin: overrideLogin.picked } : {}),
+          onPickCliLogin: overrideLogin.onPick,
+        }
+      : {}),
   }
 }

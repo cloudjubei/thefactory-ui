@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { GoalLoopView } from 'thefactory-tools/types'
 import { applyGoalLoopAction, goalLoopActionWaits, sameGoalLoopAction } from './goalLoopActions'
 import type { GoalLoopAction } from './goalLoopViewTypes'
-import { GOAL_NOW, goalLoop, goalLoopAtSignOff, goalLoopAtWork } from './testUtils/goalLoopFakes'
+import { goalAgentDraftsOf } from './goalLoopAgents'
+import {
+  GOAL_API_AGENT,
+  GOAL_LIVE,
+  GOAL_NOW,
+  goalAgent,
+  goalLoop,
+  goalLoopAtSignOff,
+  goalLoopAtWork,
+} from './testUtils/goalLoopFakes'
 
 const loopId = 'loop-1'
 const after = (loop: GoalLoopView, action: GoalLoopAction) =>
@@ -13,15 +22,11 @@ const signOff = (over: Partial<Extract<GoalLoopAction, { kind: 'sign-off' }>> = 
   ({ kind: 'sign-off', loopId, choice: 'approve', commit: 'whole1', ...over }) as const
 
 describe('an action shown before the backend answered', () => {
-  it('stop drops the round at work and keeps everything kept', () => {
+  it('stop keeps the round at work where it stands, and everything kept', () => {
     const next = after(goalLoopAtWork(), { kind: 'stop', loopId })
     expect(next).toMatchObject({ state: 'stopped', line: 'Stopped by you', now: 15 })
     expect(next).not.toHaveProperty('live')
-    expect(resultOf(next, 5)).toMatchObject({
-      result: 'dropped',
-      why: 'stopped by you',
-      endedAt: GOAL_NOW,
-    })
+    expect(resultOf(next, 5)).toMatchObject({ result: undefined, paused: { cause: 'stopped' } })
     expect(resultOf(next, 3)!.result).toBe('kept')
   })
 
@@ -33,24 +38,6 @@ describe('an action shown before the backend answered', () => {
     const asked = goalLoopAtSignOff({ work: facts.work })
     expect(after(asked, signOff()).work).toEqual({ at: 'bring-in', since: GOAL_NOW, steps: [] })
     expect(after(asked, signOff({ choice: 'reject' }))).not.toHaveProperty('work')
-  })
-
-  it('stop leaves no step of the dropped round at work, and none measured that was not', () => {
-    const steps = (at: 'Build' | 'Measure') => {
-      const loop = goalLoopAtWork()
-      const names = ['Build', 'Checks', 'Review', 'Measure', 'Verdict'] as const
-      const stands = names.map((name, i) => ({
-        name,
-        state: i < names.indexOf(at) ? 'done' : name === at ? 'now' : 'off',
-      })) satisfies GoalLoopView['rounds'][number]['steps']
-      const rounds = loop.rounds.map((round) =>
-        round.n === 5 ? { ...round, steps: stands } : round,
-      )
-      const next = after({ ...loop, rounds }, { kind: 'stop', loopId })
-      return resultOf(next, 5)!.steps.map((step) => step.state)
-    }
-    expect(steps('Build')).toEqual(['done', 'off', 'off', 'off', 'done'])
-    expect(steps('Measure')).toEqual(['done', 'done', 'done', 'off', 'done'])
   })
 
   it('stop takes a waiting loop’s question away, and leaves an ended one alone', () => {
@@ -130,5 +117,65 @@ describe('an action shown before the backend answered', () => {
     expect(goalLoopActionWaits({ kind: 'revive', loopId })).toBe(true)
     expect(goalLoopActionWaits({ kind: 'go-on', loopId })).toBe(false)
     expect(goalLoopActionWaits(signOff())).toBe(false)
+  })
+})
+
+describe('another list of agents, and one agent tried again', () => {
+  const until = GOAL_NOW + 1000
+  const away = { why: 'its plan is used up for now', failure: 'quota-exceeded' } as const
+  const FIRST = goalAgent({ cli: 'antigravity', model: 'gemini', away: { ...away, until } })
+  const SECOND = goalAgent({ away })
+  const agents = [FIRST, SECOND]
+  const forAgent = { kind: 'host-fault', text: 'x', since: 0, forAgent: true, until } as const
+  const waiting = goalLoop({ state: 'needs', line: 'x', agents, waits: forAgent })
+  const save = (rows: readonly (typeof FIRST)[]) =>
+    ({ kind: 'agents', loopId, rows: goalAgentDraftsOf(rows) }) as const
+
+  it('has a waiting loop go on only where one of the list can work', () => {
+    expect(after(waiting, save([GOAL_API_AGENT, FIRST]))).toMatchObject({ state: 'working' })
+    expect(after(waiting, save([GOAL_API_AGENT, FIRST]))).not.toHaveProperty('waits')
+    const still = after(waiting, save([SECOND]))
+    expect(still).toMatchObject({ state: 'needs', waits: { since: 0, forAgent: true } })
+    expect(still.waits).not.toHaveProperty('until')
+    expect(still.waits?.text).toContain('its plan is used up for now')
+    expect(after(waiting, save([SECOND, FIRST])).waits?.until).toBe(until)
+  })
+
+  it('names each agent, what it used, and that a limit is used up', () => {
+    const loop = goalLoopAtWork({
+      agents: [goalAgent({ spentUsd: 44 }), GOAL_API_AGENT],
+      live: { ...GOAL_LIVE, agentAt: 0 },
+    })
+    const mini = goalAgent({ model: 'mini', spendCapUsd: 40 })
+    const next = after(loop, save([GOAL_API_AGENT, mini]))
+    expect(next.agents).toMatchObject([
+      { name: 'API · claude-opus-5-5', spentUsd: 0 },
+      { name: 'Codex · mini', spentUsd: 44, away: { why: expect.stringContaining('$40') } },
+    ])
+    expect(next.agents[1]?.away).not.toHaveProperty('failure')
+    expect(next.live?.agentAt).toBeUndefined()
+    expect(after(next, save([GOAL_API_AGENT, mini]))).toEqual(next)
+  })
+
+  it('ends the absence of that one agent, and a wait for it', () => {
+    const tried = after(waiting, { kind: 'try-again', loopId, agent: SECOND })
+    expect(tried).toMatchObject({ state: 'working', agents: [{ away: { until } }, {}] })
+    expect(tried.agents[1]).not.toHaveProperty('away')
+    const working = goalLoopAtWork({ agents })
+    expect(after(working, { kind: 'try-again', loopId, agent: SECOND }).live).toEqual(working.live)
+    const other = { kind: 'try-again', loopId, agent: GOAL_API_AGENT } as const
+    expect(after(working, other)).toBe(working)
+  })
+
+  it('Go on tries every one of them again', () => {
+    const next = after(waiting, { kind: 'go-on', loopId })
+    expect(next.agents.some((agent) => 'away' in agent)).toBe(false)
+  })
+
+  it('is the same try for the same agent only, and a save is never sent for another', () => {
+    const tried = (agent: typeof FIRST) => ({ kind: 'try-again', loopId, agent }) as const
+    expect(sameGoalLoopAction(tried(FIRST), tried({ ...FIRST }))).toBe(true)
+    expect(sameGoalLoopAction(tried(FIRST), tried(SECOND))).toBe(false)
+    expect(sameGoalLoopAction(save([FIRST]), save([FIRST]))).toBe(false)
   })
 })

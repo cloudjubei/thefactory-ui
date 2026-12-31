@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { BackHandler, ScrollView, View } from 'react-native'
+import { BackHandler, ScrollView, View, type ViewStyle } from 'react-native'
 import { GOAL_LOOP_COPY } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -16,6 +16,10 @@ export interface GoalLoopPanelFrameProps {
   actions?: ReactNode
   /** What stays in reach under the panel's content. */
   footer?: ReactNode
+  /** The colours of the footer, for one that says how things stand. */
+  footerStyle?: ViewStyle
+  /** The content reaches the edges of the sheet: its rows have their own room. */
+  isFlush?: boolean
   onClose: () => void
   /** What the content is of: another one starts at its top again. */
   contentKey: string | number
@@ -26,12 +30,14 @@ const SHEET_HEIGHT = 0.9
 /** Keeps what is last clear of the home indicator, as the sheet itself does for shorter content. */
 const BOTTOM_ROOM = nativeSpace[16]
 
-/** Native peer of web's `GoalLoopPanelFrame`: a round and a sign-off as a sheet over the page. */
+/** Native peer of web's `GoalLoopPanelFrame`: a round, a sign-off and the agents as a sheet over the page. */
 export default function GoalLoopPanelFrame({
   title,
   pill,
   actions,
   footer,
+  footerStyle,
+  isFlush = false,
   onClose,
   contentKey,
   children,
@@ -74,10 +80,11 @@ export default function GoalLoopPanelFrame({
     >
       <ScrollView
         key={contentKey}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         style={{ flex: 1, borderTopWidth: 1, borderTopColor: theme.border.subtle }}
         contentContainerStyle={{
-          gap: nativeSpace[6],
-          padding: nativeSpace[8],
+          ...(isFlush ? {} : { gap: nativeSpace[6], padding: nativeSpace[8] }),
           ...(footer ? {} : { paddingBottom: BOTTOM_ROOM }),
         }}
       >
@@ -91,6 +98,7 @@ export default function GoalLoopPanelFrame({
             paddingHorizontal: nativeSpace[8],
             paddingTop: nativeSpace[6],
             paddingBottom: BOTTOM_ROOM,
+            ...footerStyle,
           }}
         >
           {footer}

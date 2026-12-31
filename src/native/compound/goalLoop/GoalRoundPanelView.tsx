@@ -46,7 +46,12 @@ function StepTo({
 
 function StepDot({ state }: { state: GoalRoundPanel['steps'][number]['state'] }) {
   const { theme, status } = useNativeTheme()
-  const fill = { done: status.done.bg, bad: status.stuck.bg, now: status.running.bg }
+  const fill = {
+    done: status.done.bg,
+    bad: status.stuck.bg,
+    now: status.running.bg,
+    paused: theme.text.secondary,
+  }
   return (
     <View
       style={{

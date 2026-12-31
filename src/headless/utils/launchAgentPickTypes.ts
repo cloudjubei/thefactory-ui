@@ -24,6 +24,12 @@ export type LaunchAgentPickMetadata = {
   effort?: string
 }
 
+/** A stored thing an agent keeps for itself, a login or an API model, and how to pick another. */
+export type LaunchAgentOwnPick = {
+  picked: string | undefined
+  onPick: (id: string) => void
+}
+
 /** What a launch card hands the host's model chip: the run's picks, and how to change them. */
 export type LaunchModelChipSlot = {
   /** The model chosen for the run, or `undefined` while it is the chat's. */
@@ -39,6 +45,14 @@ export type LaunchModelChipSlot = {
   effort: string | undefined
   /** Pick the run's effort; `undefined` leaves it to the model's default. */
   onPickEffort: (effort: string | undefined) => void
+  /** The login of {@link cli}, for an agent that keeps its own: the chooser then offers each one stored. */
+  login?: LaunchAgentOwnPick
+  /** The stored API model, for an agent that keeps its own: a pick then changes no setting of the person's. */
+  apiModel?: LaunchAgentOwnPick
+  /** A line the chooser opens with: when a pick counts, say. */
+  note?: string
+  /** The chooser stands open at first. */
+  startsOpen?: true
 }
 
 /** The CLI, model and sign-in an agent's launch asked for. */

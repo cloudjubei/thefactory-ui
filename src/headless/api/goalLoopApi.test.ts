@@ -10,9 +10,11 @@ import {
   readGoalLoop,
   readGoalLoopDiff,
   reviveGoalLoop,
+  saveGoalLoopAgents,
   signOffGoalLoop,
   startGoalLoop,
   stopGoalLoop,
+  tryGoalLoopAgentAgain,
 } from './goalLoopApi'
 
 const VIA = { decidedVia: 'web' } as const
@@ -42,6 +44,16 @@ describe('the goal loop’s calls', () => {
       () => signOffGoalLoop('a b', { ...VIA, choice: 'reject', note: 'No', commit: 'c' }),
       { ...VIA, choice: 'reject', note: 'No', commit: 'c' },
     ],
+    [
+      'agents',
+      () => saveGoalLoopAgents('a b', { ...VIA, agents: [{ runner: 'api' }], lastRead: [] }),
+      { ...VIA, agents: [{ runner: 'api' }], lastRead: [] },
+    ],
+    [
+      'agents/try-again',
+      () => tryGoalLoopAgentAgain('a b', { ...VIA, agentAt: 1, lastRead: [] }),
+      { ...VIA, agentAt: 1, lastRead: [] },
+    ],
   ])('sends %s to the loop, and answers what came back', async (action, call, body) => {
     expect(await call()).toBe('answer')
     expect(client.post).toHaveBeenCalledTimes(1)
@@ -63,15 +75,14 @@ describe('the goal loop’s calls', () => {
     expect(client.post.mock.calls[0]![0]).not.toHaveProperty('body')
   })
 
-  it('starts one on a project’s goal, with the agent in a launch’s own fields', async () => {
+  it('starts one on a project’s goal, with its agents in a launch’s own fields', async () => {
     const body = {
       ...VIA,
       projectId: 'p',
       goalId: 'g',
       spendCapUsd: 250,
-      runner: 'cli',
-      cliTool: 'codex',
-    } as const
+      agents: [{ runner: 'cli' as const, cliTool: 'codex' }],
+    }
     await startGoalLoop(body)
     expect(client.post.mock.calls[0]![0]).toMatchObject({ url: '/api/v1/goal-loops', body })
   })

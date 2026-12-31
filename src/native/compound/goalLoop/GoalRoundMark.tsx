@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
-import { GOAL_ROUND_RESULTS, type GoalRoundResult } from '../../../headless'
-import { IconCheck, IconClose } from '../../icons'
+import { GOAL_ROUND_RESULTS, type GoalRoundShown } from '../../../headless'
+import { IconCheck, IconClose, IconPause } from '../../icons'
 import StatusMarker from '../process/StatusMarker'
 
 export interface GoalRoundMarkProps {
-  result: GoalRoundResult
+  result: GoalRoundShown
   size?: 'sm' | 'md'
 }
 
-const GLYPH: Record<GoalRoundResult, ((color: string) => ReactNode) | undefined> = {
+const GLYPH: Record<GoalRoundShown, ((color: string) => ReactNode) | undefined> = {
   kept: (color) => <IconCheck size={11} strokeWidth={3.4} color={color} />,
   dropped: (color) => <IconClose size={11} strokeWidth={3.4} color={color} />,
   void: undefined,
+  paused: (color) => <IconPause size={11} color={color} filled />,
 }
 
-/** Native peer of web's `GoalRoundMark`: a tick for kept, a cross for dropped, an empty outline for void. */
+/** Native peer of web's `GoalRoundMark`: a tick for kept, a cross for dropped, an empty outline for void, two bars for paused. */
 export default function GoalRoundMark({ result, size = 'md' }: GoalRoundMarkProps) {
   const { label, tone } = GOAL_ROUND_RESULTS[result]
   return (

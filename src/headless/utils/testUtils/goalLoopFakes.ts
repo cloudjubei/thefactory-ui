@@ -2,6 +2,7 @@ import type {
   GoalAgentView,
   GoalLoopAnswer,
   GoalLoopView,
+  GoalRoundStepName,
   GoalRoundView,
 } from 'thefactory-tools/types'
 
@@ -88,6 +89,24 @@ export const GOAL_AGENT: GoalAgentView = {
   spentUsd: 44,
 }
 
+/** An agent of a list on the API, or on a CLI with a login of its own. */
+export const goalAgent = (over: Partial<GoalAgentView> = {}): GoalAgentView => ({
+  ...GOAL_AGENT,
+  authCredentialId: 'login-1',
+  spentUsd: 0,
+  ...over,
+})
+
+export const GOAL_API_AGENT: GoalAgentView = {
+  runner: 'api',
+  llmConfigId: 'config-1',
+  provider: 'anthropic',
+  model: 'claude-opus-5-5',
+  turnLimit: GOAL_AGENT.turnLimit,
+  name: 'API · claude-opus-5-5',
+  spentUsd: 0,
+}
+
 export const goalLoop = (over: Partial<GoalLoopView> = {}): GoalLoopView => ({
   id: 'loop-1',
   projectId: 'shop',
@@ -140,6 +159,46 @@ export const goalLoopAtWork = (over: Partial<GoalLoopView> = {}): GoalLoopView =
     live: GOAL_LIVE,
     ...over,
   })
+
+/** The loop with round 5 standing still at a step, its work kept: at its review for want of budget. */
+export const goalLoopPaused = (
+  over: Partial<GoalLoopView> = {},
+  { step = 'Review', ...round }: Partial<GoalRoundView> & { step?: GoalRoundStepName } = {},
+): GoalLoopView => {
+  const at = DONE.findIndex(({ name }) => name === step)
+  return goalLoop({
+    state: 'budget',
+    spentUsd: 200,
+    rounds: [
+      ...GOAL_ROUNDS,
+      goalRound(5, {
+        batch: 3,
+        result: undefined,
+        after: undefined,
+        endedAt: undefined,
+        review: undefined,
+        why: '',
+        before: 15,
+        startedAt: goalAt(57),
+        costUsd: 14,
+        from: 'c3',
+        paused: { cause: 'spent', why: 'the money it may use is used up', since: goalAt(59) },
+        steps: DONE.map(({ name }, i) => ({
+          name,
+          state: i < at ? 'done' : i === at ? 'paused' : 'off',
+        })),
+        ...round,
+      }),
+    ],
+    waits: {
+      kind: 'budget',
+      text: `The budget is used up. Round 5 is kept at ${step}, and goes on from there once you add to it.`,
+      since: goalAt(59),
+      round: 5,
+    },
+    ...over,
+  })
+}
 
 /** The loop waiting for a sign-off of round 3. */
 export const goalLoopAtSignOff = (over: Partial<GoalLoopView> = {}): GoalLoopView =>

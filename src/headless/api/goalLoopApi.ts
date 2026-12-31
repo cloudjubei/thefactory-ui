@@ -1,10 +1,12 @@
 import type { GoalLoopAnswer } from 'thefactory-tools/types'
 import type {
+  GoalLoopAgentsBody,
   GoalLoopBudgetBody,
   GoalLoopDecidedBody,
   GoalLoopDiffRef,
   GoalLoopSignOffBody,
   GoalLoopStartBody,
+  GoalLoopTryAgainBody,
 } from '../utils/goalLoopViewTypes'
 import {
   getGitBranchDiffSummary,
@@ -13,9 +15,11 @@ import {
   noteGoalLoopLooked,
   raiseGoalLoopBudget as postBudget,
   reviveGoalLoop as postRevive,
+  setGoalLoopAgents as postAgents,
   signOffGoalLoop as postSignOff,
   startGoalLoop as postStart,
   stopGoalLoop as postStop,
+  tryGoalLoopAgentAgain as postTryAgain,
 } from './generated/sdk.gen'
 import type { GitDiffSummary } from './generated/types.gen'
 
@@ -64,6 +68,24 @@ export async function raiseGoalLoopBudget(
   body: GoalLoopBudgetBody,
 ): Promise<GoalLoopAnswer> {
   const { data } = await postBudget({ path: { loopId }, body, throwOnError: true })
+  return data
+}
+
+/** Give a loop another list of agents; refused (409) once the list that was read is no longer its own. */
+export async function saveGoalLoopAgents(
+  loopId: string,
+  body: GoalLoopAgentsBody,
+): Promise<GoalLoopAnswer> {
+  const { data } = await postAgents({ path: { loopId }, body, throwOnError: true })
+  return data
+}
+
+/** Have one agent of a loop tried again before its time is up; the list and the others stay as they are. */
+export async function tryGoalLoopAgentAgain(
+  loopId: string,
+  body: GoalLoopTryAgainBody,
+): Promise<GoalLoopAnswer> {
+  const { data } = await postTryAgain({ path: { loopId }, body, throwOnError: true })
   return data
 }
 

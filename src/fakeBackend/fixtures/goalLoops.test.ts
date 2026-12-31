@@ -53,6 +53,11 @@ describe('the sample goal loop', () => {
       [FAKE.notBuilt('a'), round.notBuilt('a')],
       [FAKE.reportMissing, reading.reportMissing],
       [FAKE.stopped, round.stopped],
+      [FAKE.spent, round.spent],
+      [FAKE.builtOnRejected, round.builtOnRejected],
+      [FAKE.builtOnNotConfirmed, round.builtOnNotConfirmed],
+      [FAKE.waitBudgetAt(3, 'Review'), wait.budgetAt(3, 'Review')],
+      [FAKE.waitKept(3, 'Review'), wait.kept(3, 'Review')],
       [FAKE.agentNotStarted, round.agentNotStarted],
       [FAKE.rejected(), round.rejected],
       [FAKE.waitPartlyBroughtIn('a'), wait.partlyBroughtIn('a')],
@@ -89,14 +94,24 @@ describe('the sample goal loop', () => {
       [FAKE.line('a', undefined, 0), goal.line('a', undefined, 0)],
       [FAKE.signOffAfter(3, 8), goal.signOffAfter(3, 8)],
       [FAKE.stopsAfter(3), goal.stopsAfter(3)],
-      [FAKE.roundAtMost(40), goal.roundAtMost(40)],
       [FAKE.roundTitle('a', 2), GOAL_LOOP_TEXT.roundTitle('a', 2)],
       [FAKE_GOAL_LOOP_REFUSED.live('a'), refused.live('a')],
       [FAKE_GOAL_LOOP_REFUSED.group, refused.group],
       [FAKE_GOAL_LOOP_REFUSED.goalMissing, refused.goalMissing],
       [FAKE_GOAL_LOOP_REFUSED.loopMissing, refused.loopMissing],
-      [FAKE_GOAL_LOOP_REFUSED.budget(40), refused.budget(40)],
+      [FAKE_GOAL_LOOP_REFUSED.budget, refused.budget],
       [FAKE_GOAL_LOOP_REFUSED.raise, refused.raise],
+      [FAKE_GOAL_LOOP_REFUSED.noAgents, refused.noAgents],
+      [FAKE_GOAL_LOOP_REFUSED.agentTwice('a'), refused.agentTwice('a')],
+      [FAKE_GOAL_LOOP_REFUSED.agentCap('a'), refused.agentCap('a')],
+      [FAKE_GOAL_LOOP_REFUSED.agentShareMissing('a', 'b'), refused.agentShareMissing('a', 'b')],
+      [FAKE_GOAL_LOOP_REFUSED.agentsMoved, refused.agentsMoved],
+      [FAKE_GOAL_LOOP_REFUSED.agentMissing, refused.agentMissing],
+      [FAKE_GOAL_LOOP_REFUSED.agentLimitUsed('a', 90), refused.agentLimitUsed('a', 90)],
+      [FAKE_GOAL_LOOP_REFUSED.noListPrice('a', ['b']), refused.noListPrice('a', ['b'])],
+      [FAKE_GOAL_LOOP_REFUSED.modelRoutesItself('a', ['b']), refused.modelRoutesItself('a', ['b'])],
+      [FAKE_GOAL_LOOP_REFUSED.pickModel, refused.pickModel],
+      [FAKE.limitUsed(90), agent.capUsed(90)],
       [FAKE_GOAL_LOOP_REFUSED.otherCommit, refused.otherCommit],
       [FAKE_GOAL_LOOP_REFUSED.notAtSignOff, refused.notAtSignOff],
       [FAKE_GOAL_LOOP_REFUSED.nothingToGoOnFrom, refused.nothingToGoOnFrom],
@@ -139,7 +154,8 @@ describe('the sample goal loop', () => {
       expect(loop.now, scene).toBe(taken ? taken.before : level)
       const cost = loop.rounds.reduce((sum, round) => sum + round.costUsd, 0)
       expect(loop.spentUsd, scene).toBeCloseTo(cost)
-      expect(loop.spentUsd, scene).toBeLessThanOrEqual(loop.budgetUsd)
+      const isUsedUp = loop.spentUsd >= loop.budgetUsd
+      expect(isUsedUp, scene).toBe(['budget', 'budget-between', 'needs-paused'].includes(scene))
       expect(Object.keys(answer(scene)).sort(), scene).toEqual(['goals', 'loop', 'projectId'])
     }
     expect(new Set(FAKE_GOAL_TESTS).size).toBe(31)
@@ -148,7 +164,6 @@ describe('the sample goal loop', () => {
   it('closes a batch only for a reason the loop has', () => {
     const others: Partial<Record<FakeGoalLoopSceneId, Record<number, string>>> = {
       between: { 2: 'its budget, raised since' },
-      'no-agent': { 2: 'its budget, raised since' },
       confirm: { 2: 'its budget, raised since' },
       'bring-in': { 2: 'its budget, raised since' },
       needs: { 2: 'its budget, raised since' },
@@ -156,14 +171,16 @@ describe('the sample goal loop', () => {
       'not-brought-in': { 2: 'its budget, raised since' },
       'checkout-behind': { 2: 'its budget, raised since' },
       'not-confirmed': { 2: 'its budget, raised since' },
-      budget: { 3: 'its budget' },
+      budget: { 3: 'its budget, raised since' },
+      'budget-between': { 3: 'its budget' },
+      'no-agent': { 3: 'no agent, one came back since' },
       reached: { 4: 'the target' },
       ended: { 3: 'three rounds without a keep' },
     }
     for (const scene of WITH_LOOP) {
       const { rounds, state } = loopOf(scene)
       const last = rounds.at(-1)!.batch
-      const lastClosed = state === 'budget' || state === 'reached' || state === 'ended'
+      const lastClosed = scene === 'budget-between' || state === 'reached' || state === 'ended'
       for (let batch = 1; batch <= (lastClosed ? last : last - 1); batch++) {
         const own = rounds.filter((round) => round.batch === batch)
         const kept = own.filter((round) => round.result === 'kept').length
@@ -175,7 +192,7 @@ describe('the sample goal loop', () => {
   })
 
   it('has every kept round of a signed-off batch in the project, and nothing else', () => {
-    const isLastIn = ['budget', 'reached', 'ended', 'checkout-behind']
+    const isLastIn = ['budget-between', 'reached', 'ended', 'checkout-behind']
     for (const scene of WITH_LOOP) {
       const { rounds } = loopOf(scene)
       const open = isLastIn.includes(scene) ? Infinity : rounds.at(-1)!.batch
@@ -200,8 +217,34 @@ describe('the sample goal loop', () => {
     expect(steps(6)).toEqual(['done', 'off', 'off', 'off', 'done'])
     expect(steps(12)).toEqual(['done', 'done', 'off', 'off', 'done'])
     expect(steps(10)).toEqual(['done', 'done', 'done', 'bad', 'done'])
-    expect(steps(16)).toEqual(['done', 'done', 'done', 'off', 'done'])
-    expect(steps(16, 'not-started')).toEqual(['bad', 'off', 'off', 'off', 'done'])
+    expect(steps(16)).toEqual(['done', 'done', 'done', 'paused', 'off'])
+    expect(steps(16, 'not-started')).toEqual(['paused', 'off', 'off', 'off', 'off'])
+  })
+
+  it('has a round that stands still in every scene that stops one, and calls it nothing else', () => {
+    const stopped = {
+      budget: ['Review', 'spent'],
+      'needs-paused': ['Build', 'spent'],
+      stopped: ['Measure', 'stopped'],
+      'host-fault': ['Measure', 'host-fault'],
+      'not-started': ['Build', 'host-fault'],
+      limit: ['Build', 'agent'],
+      'next-try': ['Build', 'agent'],
+      'no-agent': ['Build', 'agent'],
+      'agents-away': ['Build', 'agent'],
+    } as const
+    for (const scene of WITH_LOOP) {
+      const { rounds, waits } = loopOf(scene)
+      const round = rounds.find((of) => of.paused)
+      const want = stopped[scene as keyof typeof stopped]
+      expect(round !== undefined, scene).toBe(want !== undefined)
+      if (!round) continue
+      expect(round.steps.find(({ state }) => state === 'paused')?.name, scene).toBe(want[0])
+      expect(round.paused!.cause, scene).toBe(want[1])
+      for (const part of ['result', 'endedAt', 'after'])
+        expect(round, scene).not.toHaveProperty(part)
+      if (waits) expect(waits.round, scene).toBe(round.n)
+    }
   })
 
   it('shows each state it is named after', () => {
@@ -213,19 +256,29 @@ describe('the sample goal loop', () => {
       title: 'Sign off 3 kept changes',
       line: 'What breaks? · 19 → 12',
     })
-    expect(page('budget').banner).toMatchObject({ kind: 'budget' })
-    expect(page('budget').tiles[3]).toMatchObject({ value: '$258', sub: 'of $260', spent: true })
+    expect(page('budget').banner).toMatchObject({
+      kind: 'budget',
+      body: '$270.14 of $270. Round 16 stopped at Review and goes on from there once you add budget.',
+    })
+    expect(page('budget').tiles[3]).toMatchObject({ value: '$270', sub: 'of $270', spent: true })
+    expect(page('budget').work).toMatchObject({ line: 'Round 16 is paused at Review' })
+    expect(page('budget-between').banner?.body).toBe(
+      '$258.00 of $258. The next round starts once you add budget.',
+    )
+    expect(goalSignOffPanel(loopOf('needs-paused'))?.paused?.title).toBe(
+      'Round 16 is paused at Build',
+    )
     expect(page('reached').banner?.title).toBe('Target reached: 0')
     expect(page('stopped').header).toMatchObject({ canStartAgain: true, canStop: false })
     expect(page('ended')).toMatchObject({ work: { line: 'Stopped: 3 rounds without a keep' } })
     expect(page('host-fault').banner).toMatchObject({
       title: 'The last round could not be measured, twice',
-      body: 'Docker is not running. The round’s work is safe and nothing was decided.',
+      body: 'Docker is not running. Round 16 stopped at Measure and goes on from there.',
     })
-    expect(page('host-fault').since).toMatchObject({ rounds: '2 rounds', cost: '$51.10' })
+    expect(page('host-fault').since).toMatchObject({ rounds: '3 rounds', cost: '$51.10' })
     expect(page('not-started').banner).toMatchObject({
       title: 'The loop could not go on, twice',
-      body: 'Its agent did not start. Nothing kept was lost.',
+      body: 'Its agent did not start. Round 16 stopped at Build and goes on from there.',
     })
     expect(page('checkout-behind').banner).toMatchObject({
       title: 'Your checkout did not follow',

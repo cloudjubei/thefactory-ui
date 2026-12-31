@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { GoalLoopAnswer } from 'thefactory-tools/types'
+import { goalAgentProblems } from 'thefactory-tools/utils'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
+import { useCliConfigs } from '../contexts/CliConfigsContext'
 import { useLLMConfigs } from '../contexts/LLMConfigsContext'
+import { cliLoginOf } from '../utils/cliRunner'
 import {
-  goalBudgetOf,
+  goalAgentDraftsOf,
+  goalAgentsCountFrom,
+  goalAgentsFoot,
+  goalAgentsLine,
+  isSameGoalAgentList,
+  ownGoalAgent,
+} from '../utils/goalLoopAgents'
+import { goalBudgetOf } from '../utils/goalLoopFormat'
+import {
+  goalLoopCanStop,
   goalLoopDashboard,
   goalLoopDiffKey,
   goalLoopStartView,
@@ -16,29 +28,26 @@ import {
 } from '../utils/goalLoopView'
 import {
   GOAL_LOOP_AWAY_MS,
+  GOAL_LOOP_COPY,
   GOAL_LOOP_LOOK_AFTER_MS,
   GOAL_LOOP_TICK_MS,
   GOAL_LOOP_UPDATE_EVENT,
 } from '../utils/goalLoopViewConstants'
 import type {
+  GoalAgentsFoot,
+  GoalAgentsLine,
   GoalLoopDashboard,
   GoalLoopDiffRef,
   GoalLoopDiffState,
   GoalLoopPanelRef,
-  GoalLoopStart,
   GoalLoopStartView,
   GoalRoundPanel,
   GoalRoundRows,
   GoalSignOffPanel,
 } from '../utils/goalLoopViewTypes'
-import {
-  launchAgentPickMetadata,
-  launchAgentPickOf,
-  launchAgentPickRunner,
-} from '../utils/launchAgentPick'
-import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
-import { GoalLoopStore } from './goalLoopStore'
-import { useLaunchAgentPick } from './useLaunchAgentPick'
+import { goalLoopStoreFor } from './goalLoopStore'
+import { useGoalAgentList, type UseGoalAgentList } from './useGoalAgentList'
+import { useGoalAgentModelName } from './useGoalAgentModelName'
 import { useWorkLaunchAgent } from './useWorkLaunch'
 
 export type UseGoalLoopOptions = {
@@ -63,8 +72,10 @@ export type UseGoalLoop = {
     /** The budget as typed; Start is off for anything that is no amount of money. */
     budget: string
     setBudget: (text: string) => void
-    /** The shared launch chip's slot: the agent the loop starts on, the person's own until they pick another. */
-    modelChip: LaunchModelChipSlot
+    /** What is wrong with it: it is no amount above nothing. */
+    budgetHint?: string
+    /** The agents the loop starts on: the person's own until they change that. */
+    agents: UseGoalAgentList
     canStart: boolean
     go: () => Promise<boolean>
     /** Back to the loop that is over; absent when the start stands there for want of a loop. */
@@ -77,6 +88,28 @@ export type UseGoalLoop = {
     setOnly: (only: 'all' | 'kept') => void
     toggleAll: () => void
   }
+
+  /** The loop's agents; absent while the start card stands there, and once the target is reached. */
+  agents:
+    | {
+        /** Their order in one line of the header; it opens the list. */
+        line: GoalAgentsLine
+        isOpen: boolean
+        open: () => void
+        /** Changes that are not saved are kept. */
+        close: () => void
+        /** The list with the person's changes. */
+        list: UseGoalAgentList
+        /** What stands under it; absent with nothing to say. */
+        foot?: GoalAgentsFoot
+        /** Why something asked of the agents was refused that is about none of them now. */
+        notice?: string
+        /** Shown at once, the changes back with why when refused. */
+        save: () => Promise<boolean>
+        /** Put the changes away. */
+        undo: () => void
+      }
+    | undefined
 
   panel: GoalRoundPanel | GoalSignOffPanel | undefined
   openRound: (n: number) => void
@@ -124,12 +157,13 @@ export function useGoalLoop(
   clockRef.current = clock
   const store = useMemo(
     () =>
-      new GoalLoopStore(
+      goalLoopStoreFor(
+        ws,
         projectId,
         () => clientRef.current,
         () => clockRef.current(),
       ),
-    [projectId],
+    [ws, projectId],
   )
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const loop = useMemo(() => store.shownLoop(), [store, state])
@@ -143,7 +177,7 @@ export function useGoalLoop(
 
   useEffect(() => {
     if (!token) return
-    void store.refresh()
+    void store.enter()
     const offUpdate = ws.on<GoalLoopAnswer>(GOAL_LOOP_UPDATE_EVENT, (answer) => {
       if (answer) store.onAnswer(answer)
     })
@@ -182,41 +216,64 @@ export function useGoalLoop(
   const [only, setOnly] = useState<'all' | 'kept'>('all')
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<GoalLoopPanelRef>()
-  const [chosen, setChosen] = useState<string>()
-  const [budget, setBudgetText] = useState('')
   const { chatAgent } = useWorkLaunchAgent()
   const { activeAgentRunConfig } = useLLMConfigs()
-  const { pick, slot } = useLaunchAgentPick(launchAgentPickOf(chatAgent))
-  const agent: GoalLoopStart['agent'] = {
-    runner: launchAgentPickRunner(pick, 'cli'),
-    ...launchAgentPickMetadata(pick),
-    ...(pick.api && activeAgentRunConfig ? { llmConfigId: activeAgentRunConfig.id } : {}),
-  }
+  const { activeCli, activeCliCredentialId, cachesByCli } = useCliConfigs()
+  const { goalId: chosen, budget, agents: startAgents } = state.startForm
+  const agentsAtStart = startAgents ?? [
+    ownGoalAgent(chatAgent, activeAgentRunConfig ?? undefined, (cli) =>
+      cliLoginOf(cli, { activeCli, activeCliCredentialId, cachesByCli }),
+    ),
+  ]
 
   useEffect(() => {
     setOpen(undefined)
     setAll(false)
     setOnly('all')
-    setChosen(undefined)
-    setBudgetText('')
   }, [projectId])
 
-  const { look, stopAsked, starting, choosing } = state
+  const { look, stopAsked, starting, choosing, agentsDraft, agentsRefusal, agentsSaved } = state
+  const agents = useMemo(
+    () => agentsDraft?.rows ?? goalAgentDraftsOf(loop?.agents ?? []),
+    [agentsDraft, loop],
+  )
+  const everyAgent = useMemo(
+    () => [
+      ...agents,
+      ...(loop?.rounds ?? []).flatMap(({ agent, earlier = [] }) =>
+        earlier.length > 0 ? [agent, ...earlier.map((share) => share.agent)] : [],
+      ),
+    ],
+    [agents, loop],
+  )
+  const modelName = useGoalAgentModelName(loop && !choosing ? everyAgent : agentsAtStart)
   const dashboard = useMemo(
-    () => (loop && !choosing ? goalLoopDashboard(loop, { now, look, stopAsked }) : undefined),
-    [loop, choosing, now, look, stopAsked],
+    () =>
+      loop && !choosing ? goalLoopDashboard(loop, { now, look, stopAsked, modelName }) : undefined,
+    [loop, choosing, now, look, stopAsked, modelName],
   )
   const rows = useMemo(
     () => (loop ? goalRoundRows(loop, { now, look, only, all }) : NO_ROUNDS),
     [loop, now, look, only, all],
   )
-  const signOff = useMemo(() => (loop ? goalSignOffPanel(loop) : undefined), [loop])
+  const signOff = useMemo(
+    () => (loop ? goalSignOffPanel(loop, modelName) : undefined),
+    [loop, modelName],
+  )
   const panel = useMemo(() => {
-    if (!loop || choosing || !open) return undefined
-    return open.kind === 'round' ? goalRoundPanel(loop, open.n) : signOff
-  }, [loop, choosing, open, signOff])
+    if (!loop || choosing || !open || open.kind === 'agents') return undefined
+    return open.kind === 'round' ? goalRoundPanel(loop, open.n, modelName) : signOff
+  }, [loop, choosing, open, signOff, modelName])
 
-  const gone = open !== undefined && loop !== undefined && panel === undefined
+  const line = useMemo(
+    () =>
+      loop &&
+      !choosing &&
+      goalAgentsLine(loop, { now, isUnsaved: agentsDraft !== undefined, modelName }),
+    [loop, choosing, now, agentsDraft, modelName],
+  )
+  const isShown = open?.kind === 'agents' ? !!line : panel !== undefined
+  const gone = open !== undefined && loop !== undefined && !isShown
   useEffect(() => {
     if (gone) setOpen(undefined)
   }, [gone])
@@ -239,8 +296,58 @@ export function useGoalLoop(
     () => goalLoopStartView(goals ?? [], { chosen, busy: starting }),
     [goals, chosen, starting],
   )
-  const goalId = startCard.goals.find((goal) => goal.chosen)?.id
+  const goal = startCard.goals.find(({ chosen }) => chosen)
   const spendCapUsd = goalBudgetOf(budget)
+  const isNoAmount = budget.trim() !== '' && spendCapUsd === undefined
+  const startList = useGoalAgentList({
+    agents: agentsAtStart,
+    change: (make) =>
+      store.fillStart({ agents: make(store.getState().startForm.agents ?? agentsAtStart) }),
+    now,
+    modelName,
+    refusal: agentsRefusal?.of === 'start' ? agentsRefusal : undefined,
+  })
+  const canStart =
+    !!goal &&
+    spendCapUsd !== undefined &&
+    !starting &&
+    !startList.number?.isBad &&
+    !startList.rows.some(({ trouble }) => trouble)
+
+  const ownRefusal = agentsRefusal?.of === 'start' ? undefined : agentsRefusal
+  const isOver = !!loop && !goalLoopCanStop(loop)
+  const { foot: footCopy } = GOAL_LOOP_COPY.agents
+  const list = useGoalAgentList({
+    agents,
+    change: store.editAgents,
+    tryAgain: (id) => void store.tryAgentAgain(id),
+    loop,
+    now,
+    modelName,
+    refusal: ownRefusal,
+    note: loop && !isOver ? footCopy.counts(goalAgentsCountFrom(loop)) : footCopy.onceStarted,
+  })
+  const foot =
+    loop &&
+    goalAgentsFoot(loop, {
+      rows: agents,
+      now,
+      isChanged: agentsDraft !== undefined,
+      isMoved:
+        !!agentsDraft && !isSameGoalAgentList(agentsDraft.from, goalAgentDraftsOf(loop.agents)),
+      isBadNumber: list.number?.isBad === true,
+      savedFrom: agentsSaved,
+      refusal: ownRefusal,
+      modelName,
+    })
+  const notice =
+    ownRefusal?.of === 'try-again' && ownRefusal.id === undefined ? ownRefusal.text : undefined
+
+  const go = (): Promise<boolean> => {
+    const settled = canStart && startList.settle()
+    if (!settled || goalAgentProblems(settled).length > 0) return Promise.resolve(false)
+    return store.start({ goalId: goal.id, spendCapUsd, agents: settled })
+  }
 
   const close = useCallback(() => setOpen(undefined), [])
   return {
@@ -251,19 +358,33 @@ export function useGoalLoop(
     dashboard,
     start: {
       ...startCard,
-      choose: setChosen,
+      choose: (goalId) => store.fillStart({ goalId }),
       budget,
-      setBudget: setBudgetText,
-      modelChip: slot,
-      canStart: !!goalId && spendCapUsd !== undefined && !starting,
-      go: () =>
-        goalId && spendCapUsd !== undefined
-          ? store.start({ goalId, spendCapUsd, agent })
-          : Promise.resolve(false),
+      setBudget: (text) => store.fillStart({ budget: text }),
+      ...(isNoAmount ? { budgetHint: GOAL_LOOP_COPY.start.budgetTooLow } : {}),
+      agents: startList,
+      canStart,
+      go,
       ...(loop && choosing ? { back: store.leaveNew } : {}),
     },
     chooseNew: store.chooseNew,
     rounds: { ...rows, only, setOnly, toggleAll: () => setAll((v) => !v) },
+    agents: line
+      ? {
+          line,
+          isOpen: open?.kind === 'agents',
+          open: () => setOpen({ kind: 'agents' }),
+          close: () => {
+            close()
+            store.leaveAgents()
+          },
+          list,
+          ...(foot ? { foot } : {}),
+          ...(notice ? { notice } : {}),
+          save: () => (list.settle() ? store.saveAgents() : Promise.resolve(false)),
+          undo: store.undoAgents,
+        }
+      : undefined,
     panel,
     openRound: (n) => setOpen({ kind: 'round', n }),
     openSignOff: () => setOpen({ kind: 'sign-off' }),

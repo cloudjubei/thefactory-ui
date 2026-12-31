@@ -8,7 +8,7 @@ import {
   goalLoopChartLayout,
   goalLoopChartRoundAt,
   type GoalLoopChart,
-  type GoalRoundResult,
+  type GoalRoundShown,
 } from '../../../headless'
 import { nativeRadii, nativeShadows, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -22,13 +22,14 @@ export interface GoalLoopChartViewProps {
 const MARK_RADIUS = 4.5
 const MARK_RADIUS_HELD = 6
 const CROSS_ARM = 3.5
+const PAUSE_GAP = 2.2
 const TIP_WIDTH = 240
 const TIP_GAP = 14
 const HOLD_MS = 300
 /** The card's own margin beside the chart: its last words may reach into it. */
 const SIDE_ROOM = nativeSpace[6]
 
-/** A round's mark on the chart: its shape and its colour both say how it ended. */
+/** A round's mark on the chart: its shape and its colour both say how it stands. */
 function ChartMark({
   x,
   y,
@@ -37,7 +38,7 @@ function ChartMark({
 }: {
   x: number
   y: number
-  result: GoalRoundResult
+  result: GoalRoundShown
   r?: number
 }) {
   const { theme, status } = useNativeTheme()
@@ -64,6 +65,26 @@ function ChartMark({
         strokeWidth={1.5}
         strokeDasharray="2 2"
       />
+    )
+  }
+  if (result === 'paused') {
+    return (
+      <>
+        <Rect
+          x={x - PAUSE_GAP}
+          y={y - 2}
+          width={2 * PAUSE_GAP}
+          height={4}
+          fill={theme.surface.raised}
+        />
+        <Path
+          d={`M${x - PAUSE_GAP} ${y - r + 1}v${2 * r - 2}M${x + PAUSE_GAP} ${y - r + 1}v${2 * r - 2}`}
+          stroke={theme.text.secondary}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
     )
   }
   const arm = CROSS_ARM + (r - MARK_RADIUS)

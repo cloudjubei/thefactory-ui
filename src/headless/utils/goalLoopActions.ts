@@ -1,15 +1,19 @@
-import type { GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
-import { GOAL_LOOP_COPY, GOAL_ROUND_MEASURE_STEP } from './goalLoopViewConstants'
+import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
+import type { GoalLoopView } from 'thefactory-tools/types'
+import { isSameGoalAgent } from 'thefactory-tools/utils'
+import { withGoalAgents, withGoalAgentTried, withGoalAgentsBack } from './goalLoopAgents'
+import {
+  goalLoopCarriedOn,
+  goalLoopGoingOn,
+  withGoalRoundGivenUp,
+  withGoalRoundPaused,
+} from './goalLoopPaused'
+import { GOAL_LOOP_COPY } from './goalLoopViewConstants'
 import { goalLoopCanStop } from './goalLoopView'
 import type { GoalLoopAction } from './goalLoopViewTypes'
 
 const { stop, signOff } = GOAL_LOOP_COPY
-
-/** The loop going on by itself again, with nothing asked of the person. */
-function goingOn(loop: GoalLoopView): GoalLoopView {
-  const { waits: _waits, line: _line, work: _work, ...rest } = loop
-  return { ...rest, state: 'working' }
-}
+const { stopped: STOPPED, builtOnRejected, builtOnNotConfirmed } = GOAL_LOOP_TEXT.round
 
 /** The kept rounds of these numbers taken off, and the goal's number back to where they began. */
 function takenOff(loop: GoalLoopView, rounds: readonly number[], why: string): GoalLoopView {
@@ -31,28 +35,11 @@ const broughtIn = (loop: GoalLoopView, rounds: readonly number[]): GoalLoopView 
   ),
 })
 
-/** The steps of a round dropped where it stood: it has its verdict, and was not measured. */
-const droppedSteps = (steps: GoalRoundView['steps']): GoalRoundView['steps'] =>
-  steps.map((step, at) => {
-    if (at === steps.length - 1) return { ...step, state: 'done' }
-    if (step.state !== 'now') return step
-    return { ...step, state: step.name === GOAL_ROUND_MEASURE_STEP ? 'off' : 'done' }
-  })
-
 function stopped(loop: GoalLoopView, now: number): GoalLoopView {
   if (!goalLoopCanStop(loop)) return loop
   const { live: _live, waits: _waits, work: _work, signOffIn: _signOffIn, ...rest } = loop
-  const drop = (round: GoalRoundView): GoalRoundView =>
-    round.result
-      ? round
-      : {
-          ...round,
-          result: 'dropped',
-          why: stop.roundWhy,
-          endedAt: now,
-          steps: droppedSteps(round.steps),
-        }
-  return { ...rest, state: 'stopped', line: stop.line, rounds: loop.rounds.map(drop) }
+  const paused = { cause: 'stopped', why: STOPPED, since: now } as const
+  return withGoalRoundPaused({ ...rest, state: 'stopped', line: stop.line }, paused)
 }
 
 /**
@@ -70,32 +57,47 @@ export function applyGoalLoopAction(
     case 'stop':
       return stopped(loop, now)
     case 'revive':
-      return loop.state === 'stopped' || loop.state === 'ended' ? goingOn(loop) : loop
-    case 'budget':
-      if (loop.budgetUsd >= action.toUsd) return loop
-      return {
-        ...(loop.state === 'budget' ? goingOn(loop) : loop),
-        budgetUsd: action.toUsd,
-      }
-    case 'go-on':
-      return loop.waits?.kind === 'host-fault' || loop.waits?.kind === 'not-confirmed'
-        ? goingOn(loop)
+      return loop.state === 'stopped' || loop.state === 'ended'
+        ? goalLoopCarriedOn(loop, now)
         : loop
+    case 'budget': {
+      if (loop.budgetUsd >= action.toUsd) return loop
+      const raised = { ...loop, budgetUsd: action.toUsd }
+      const isEnough = loop.state === 'budget' && action.toUsd > loop.spentUsd
+      return isEnough ? goalLoopCarriedOn(raised, now) : raised
+    }
+    case 'go-on': {
+      const kind = loop.waits?.kind
+      if (kind === 'host-fault') return goalLoopCarriedOn(withGoalAgentsBack(loop), now)
+      if (kind !== 'not-confirmed') return loop
+      return goalLoopGoingOn(
+        withGoalRoundGivenUp(withGoalAgentsBack(loop), builtOnNotConfirmed, now),
+      )
+    }
+    case 'agents':
+      return withGoalAgents(loop, action.rows, now)
+    case 'try-again':
+      return withGoalAgentTried(loop, action.agent, now)
     case 'sign-off': {
       const pack = loop.waits?.signOff
       if (!pack || pack.confirmation.commit !== action.commit) return loop
       if (action.choice === 'reject') {
-        return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy(action.note)))
+        const off = takenOff(loop, pack.rounds, signOff.rejectedWhy(action.note))
+        return goalLoopGoingOn(withGoalRoundGivenUp(off, builtOnRejected, now))
       }
-      const next = goingOn(broughtIn(loop, pack.rounds))
+      const next = goalLoopGoingOn(broughtIn(loop, pack.rounds))
       if (pack.after <= loop.target) return { ...next, state: 'reached' }
       return { ...next, work: { at: 'bring-in', since: now, steps: [] } }
     }
   }
 }
 
-/** Whether two actions are the same one, asked twice. Pure. */
+/** Whether two actions are the same one, asked twice; a list saved is another one each time. Pure. */
 export function sameGoalLoopAction(a: GoalLoopAction, b: GoalLoopAction): boolean {
+  if (a.kind === 'agents' || b.kind === 'agents') return false
+  if (a.kind === 'try-again' && b.kind === 'try-again' && !isSameGoalAgent(a.agent, b.agent)) {
+    return false
+  }
   return a.kind === b.kind && a.loopId === b.loopId
 }
 

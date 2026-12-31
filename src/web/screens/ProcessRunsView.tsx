@@ -18,7 +18,9 @@ import {
   useDurationTimer,
   PROCESS_RUN_LIST_COPY,
   useProcessRunChatNews,
+  GOAL_ROUND_RESULTS,
   useGoalRoundLine,
+  useGoalRoundPause,
   useProcessRunNeedLookup,
   useProcessRuns,
   useProcessStopClock,
@@ -398,6 +400,8 @@ type RunRowProps = {
   onOpenChat?: (context: ChatContext) => void
   /** What the loop of a round at work says it does, in place of the run's own line. */
   loopLine?: string
+  /** That the round stands still and when it goes on, in place of how its run ended. */
+  pauseLine?: string
 }
 
 /** A round's row says what its loop does; every other run speaks for itself. */
@@ -407,7 +411,10 @@ function ListedRun(props: RunRowProps) {
 
 function GoalRoundRow(props: RunRowProps) {
   const loopLine = useGoalRoundLine(props.run)
-  return <RunRow {...props} {...(loopLine ? { loopLine } : {})} />
+  const pauseLine = useGoalRoundPause(props.run)
+  return (
+    <RunRow {...props} {...(loopLine ? { loopLine } : {})} {...(pauseLine ? { pauseLine } : {})} />
+  )
 }
 
 function RunRow({
@@ -420,10 +427,15 @@ function RunRow({
   onClick,
   onOpenChat,
   loopLine,
+  pauseLine,
 }: RunRowProps) {
   const lookup = useProcessRunNeedLookup(run)
   const shown = processRunListRow(run, stopNow, chatNews, lookup)
-  const row = loopLine && shown.section === 'running' ? { ...shown, line: loopLine } : shown
+  const row = pauseLine
+    ? { ...shown, line: pauseLine, tone: GOAL_ROUND_RESULTS.paused.tone }
+    : loopLine && shown.section === 'running'
+      ? { ...shown, line: loopLine }
+      : shown
   const accept = row.accept
   const spend = processRunSpend(run)
   const work = processRunWorkLabel(run, now)

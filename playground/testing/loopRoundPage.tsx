@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ProcessPark, ProcessRun } from 'thefactory-tools/types'
 import {
@@ -8,7 +8,7 @@ import {
   PROCESS_REVIVE_COPY,
   PROCESS_TURN_LIMIT_EDIT_LABEL,
 } from 'thefactory-ui/headless'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { fakeGoalLoopScene, fakeGoalRoundRun } from '../../src/fakeBackend/fixtures/goalLoops'
 import { FAKE_GOAL_LOOP_NOW as NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
@@ -23,6 +23,9 @@ const TEST_MS = 60_000
 
 const LOOP = fakeGoalLoopScene('working', { now: NOW }).loop!
 const ROUND = fakeGoalRoundRun({ ...LOOP, live: { ...LOOP.live!, step: 'Build' } }, NOW)!
+
+const PAUSED = fakeGoalLoopScene('budget', { now: NOW })
+const PAUSED_RUN = fakeGoalRoundRun(PAUSED.loop!, NOW)!
 
 const parked = (park: Partial<ProcessPark> & Pick<ProcessPark, 'reason'>): Partial<ProcessRun> => ({
   status: 'parked',
@@ -70,7 +73,9 @@ const STATES: readonly [string, Partial<ProcessRunWithPause>, readonly string[]]
 ]
 
 /** A goal loop's round on its run's page, beside the same run without a loop: only its loop acts on it. */
-export function loopRoundPage(Pipeline: ComponentType<{ runId: string }>): void {
+export function loopRoundPage(
+  Pipeline: ComponentType<{ runId: string; onOpenLoop?: () => void }>,
+): void {
   const offered = async (run: ProcessRun, acts: readonly string[]) => {
     render(
       <OnFixtures routes={pipelineRoutes(run, () => {})}>
@@ -89,6 +94,35 @@ export function loopRoundPage(Pipeline: ComponentType<{ runId: string }>): void 
     cleanup()
     return acts.filter((name) => shown.some((label) => label.startsWith(name)))
   }
+
+  it(
+    'says of a round that stands still that it is paused, and leads to its loop',
+    async () => {
+      const onOpenLoop = vi.fn()
+      const routes = {
+        ...pipelineRoutes(PAUSED_RUN, () => {}),
+        '/api/v1/projects/{projectId}/goal-loop': () => PAUSED,
+      }
+      render(
+        <OnFixtures routes={routes}>
+          <FilesProvider>
+            <MemoryRouter>
+              <Pipeline runId={PAUSED_RUN.id} onOpenLoop={onOpenLoop} />
+            </MemoryRouter>
+          </FilesProvider>
+        </OnFixtures>,
+      )
+      const line = 'Round 16 is paused at Review. It goes on from there once you add budget.'
+      expect(await screen.findByText(line, undefined, WAIT)).toBeTruthy()
+      expect(screen.getByText('Paused')).toBeTruthy()
+      expect(screen.getByText('Review · paused')).toBeTruthy()
+      for (const words of [/^Stopped$/, /^Cancelled/]) expect(screen.queryByText(words)).toBeNull()
+      fireEvent.click(screen.getByText('Open the Loop tab'))
+      expect(onOpenLoop).toHaveBeenCalledOnce()
+      cleanup()
+    },
+    TEST_MS,
+  )
 
   it.each(STATES)(
     'offers nothing to do to a round that %s, which its loop alone acts on',

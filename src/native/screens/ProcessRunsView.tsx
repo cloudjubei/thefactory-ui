@@ -31,7 +31,9 @@ import {
   type ProcessRunAttentionSection,
   type ProcessRunChatNews,
   useProcessRunNeedLookup,
+  GOAL_ROUND_RESULTS,
   useGoalRoundLine,
+  useGoalRoundPause,
 } from '../../headless'
 import DotBadge from '../primitives/DotBadge'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
@@ -327,7 +329,10 @@ export function RunRow(props: RunRowProps) {
 
 function GoalRoundRow(props: RunRowProps) {
   const loopLine = useGoalRoundLine(props.run)
-  return <Row {...props} {...(loopLine ? { loopLine } : {})} />
+  const pauseLine = useGoalRoundPause(props.run)
+  return (
+    <Row {...props} {...(loopLine ? { loopLine } : {})} {...(pauseLine ? { pauseLine } : {})} />
+  )
 }
 
 function Row({
@@ -340,14 +345,21 @@ function Row({
   onPress,
   onOpenChat,
   loopLine,
+  pauseLine,
 }: RunRowProps & {
   /** What the loop of a round at work says it does, in place of the run's own line. */
   loopLine?: string
+  /** That the round stands still and when it goes on, in place of how its run ended. */
+  pauseLine?: string
 }) {
   const { theme, status } = useNativeTheme()
   const lookup = useProcessRunNeedLookup(run)
   const shown = processRunListRow(run, stopNow, chatNews, lookup)
-  const row = loopLine && shown.section === 'running' ? { ...shown, line: loopLine } : shown
+  const row = pauseLine
+    ? { ...shown, line: pauseLine, tone: GOAL_ROUND_RESULTS.paused.tone }
+    : loopLine && shown.section === 'running'
+      ? { ...shown, line: loopLine }
+      : shown
   const accept = row.accept
   const variant = status[row.tone]
   const spend = processRunSpend(run)

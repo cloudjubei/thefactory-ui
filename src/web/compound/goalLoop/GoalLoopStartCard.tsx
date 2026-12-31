@@ -7,19 +7,22 @@ import {
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import GoalAgentsList from './GoalAgentsList'
 import GoalLoopCard from './GoalLoopCard'
 import GoalLoopTile from './GoalLoopTile'
 
 export type GoalLoopStartCardProps = {
   start: UseGoalLoop['start']
-  /** The app's launch chooser: the agent every round works on. */
+  /** The app's launch chooser: it picks for one agent of the list alone. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
 }
 
 const WORDS = GOAL_LOOP_COPY.start
+const AGENTS = GOAL_LOOP_COPY.agents
 const LABEL_CLASS = 'mb-1.5 block text-[12px] text-(--text-secondary)'
 
 function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
+  const { rule } = start.agents
   return (
     <form
       className="flex flex-col gap-4 px-4 pt-1 pb-4"
@@ -48,30 +51,35 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-x-8 gap-y-4">
-        {renderModelChip ? (
-          <div>
-            <span className={LABEL_CLASS}>{WORDS.agent}</span>
-            {renderModelChip(start.modelChip)}
-          </div>
-        ) : null}
-        <label>
-          <span className={LABEL_CLASS}>{WORDS.budget}</span>
-          <span className="flex items-center gap-1.5">
-            $
-            <Input
-              className="w-[110px]"
-              inputMode="decimal"
-              required
-              aria-label={WORDS.budget}
-              value={start.budget}
-              placeholder={GOAL_LOOP_BUDGET_PLACEHOLDER}
-              disabled={start.busy}
-              onChange={(e) => start.setBudget(e.target.value)}
-            />
-          </span>
-        </label>
+      <div inert={start.busy}>
+        <span className={LABEL_CLASS}>
+          {rule ? AGENTS.titled(AGENTS.title, rule) : WORDS.agent}
+        </span>
+        <GoalAgentsList
+          inForm
+          list={start.agents}
+          {...(renderModelChip ? { renderModelChip } : {})}
+        />
       </div>
+      <label>
+        <span className={LABEL_CLASS}>{WORDS.budget}</span>
+        <span className="flex items-center gap-1.5">
+          $
+          <Input
+            className="w-[110px]"
+            inputMode="decimal"
+            required
+            aria-label={WORDS.budget}
+            value={start.budget}
+            placeholder={GOAL_LOOP_BUDGET_PLACEHOLDER}
+            disabled={start.busy}
+            onChange={(e) => start.setBudget(e.target.value)}
+          />
+          {start.budgetHint ? (
+            <span className="text-[12px] text-(--status-stuck-soft-fg)">{start.budgetHint}</span>
+          ) : null}
+        </span>
+      </label>
       <div>
         <Button type="submit" size="sm" disabled={!start.canStart}>
           {start.busy ? WORDS.starting : WORDS.button}
@@ -83,7 +91,7 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
 
 /**
  * The page of a project without a loop: what a loop is, and its start — one of
- * the approved goals, the agent, and the budget, without which it does not start.
+ * the approved goals, its agents in their order, and the budget, without which it does not start.
  * Opened by “New loop”, it leads back to the loop before it.
  */
 export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {

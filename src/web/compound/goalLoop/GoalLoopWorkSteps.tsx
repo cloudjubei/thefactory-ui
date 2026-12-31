@@ -18,7 +18,6 @@ const MARK: Record<GoalWorkRowState, Omit<StatusMarkerProps, 'size' | 'title'>> 
   },
   now: { shape: 'ring', tone: 'running', spin: true },
   next: { shape: 'dashed', tone: 'queued' },
-  void: { shape: 'dashed', tone: 'stuck', tinted: true },
   wait: { shape: 'solid', tone: 'queued', children: PAUSE },
   hold: { shape: 'solid', tone: 'on_hold', children: PAUSE },
 }
@@ -27,7 +26,6 @@ const NAME_CLASS: Record<GoalWorkRowState, string> = {
   done: 'font-medium',
   now: 'font-semibold',
   next: 'font-medium text-(--text-muted)',
-  void: 'font-medium',
   wait: 'font-semibold',
   hold: 'font-semibold text-(--status-on_hold-soft-fg)',
 }

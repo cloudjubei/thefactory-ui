@@ -37,7 +37,7 @@ describe('the moments of “Working now”, in the figures of the accepted board
     })
     expect(atWork('building')).toMatchObject({
       time: '12m',
-      pill: 'turn 18, at most 50',
+      pill: 'turn 18, at most 200',
       doing: { text: 'Reads callDependencies.ts' },
       usual: '22 to 41m in the last 5 rounds',
     })
@@ -62,7 +62,9 @@ describe('the moments of “Working now”, in the figures of the accepted board
     expect(atWork('limit')).toMatchObject({ time: '1h 10m left', usual: '18m of 1h 28m' })
     expect(line('next-try')).toBe('Agent’s limit reached, next try at 14:25')
     expect(line('no-agent')).toBe('No agent can work')
-    expect(atWork('no-agent').detail).toBe('Claude Code · opus-5.5: its sign-in is lost.')
+    expect(atWork('no-agent').detail).toBe(
+      'No agent can work. Claude Code · opus-5.5: its sign-in is lost.',
+    )
     const [first, second] = loopOf('agent-away').agents
     expect(first!.away?.until).toBeGreaterThan(NOW)
     expect(second).not.toHaveProperty('away')
@@ -109,7 +111,8 @@ describe('the clock of the sample loop', () => {
   it('goes on by itself once the limit is over, and from the measurement to the sign-off', () => {
     expect(line('limit', 69)).toMatch(/^Agent’s limit reached/)
     const { loop } = after('limit', 71)
-    expect(loop).toMatchObject({ state: 'working', live: { round: 17 } })
+    expect(loop).toMatchObject({ state: 'working', live: { round: 16, step: 'Build' } })
+    expect(loop.rounds.at(-1)).not.toHaveProperty('paused')
     expect(loop).not.toHaveProperty('waits')
     expect(line('no-agent', 600)).toBe('No agent can work')
     expect(after('confirm', 22).loop).toMatchObject({

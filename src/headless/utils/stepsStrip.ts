@@ -4,6 +4,7 @@ import { processStepStates } from 'thefactory-tools/utils'
 
 import { processStepAcceptedUnchecked } from './processAcceptedUnchecked'
 import { processAgentPauseOf } from './processAgentPause'
+import { GOAL_LOOP_COPY, GOAL_ROUND_RESULTS } from './goalLoopViewConstants'
 import { AGENT_PAUSE_COPY } from './processAgentPauseConstants'
 import type { ProcessRunWithPause } from './processAgentPauseTypes'
 import { processVariantHeading, processVariantSteps } from './processVariantView'
@@ -144,15 +145,19 @@ export function stepsStripView(
  * step a run is stopped at reads as work going on while `stopHolder` says its
  * agent manager has the stop. A step carried on past although it was never
  * proven is done in the gold of "Accepted unchecked", saying who accepted it.
- * The step whose agent paused is current, marked paused, in "Needs you". A
+ * The step whose agent paused is current, marked paused, in "Needs you"; so is,
+ * without asking for anyone, the last step of a goal loop's round that stands
+ * still (`isRoundPaused`), whose run is recorded as over meanwhile. A
  * run's wait for other work is in the waiting tone only while the run waits
  * there for that work. Pure.
  */
 export function processRunStripEntries(
   run: ProcessRun | ProcessRunWithPause,
   stopHolder?: ProcessRunStopHolder,
+  isRoundPaused = false,
 ): StepsStripEntry[] {
   const parkStepId = run.park?.stepId
+  const roundStepId = isRoundPaused ? run.ledger.at(-1)?.stepId : undefined
   const pausedStepId = processAgentPauseOf(run)?.stepId
   const entries = processStepStates(run).map((state) => {
     const stopped = processNodeState(state, parkStepId)
@@ -165,6 +170,15 @@ export function processRunStripEntries(
           : 'done'
     const attempt = processNodeBadge(state, run)
     const accepted = nodeState === 'accepted' ? processStepAcceptedUnchecked(state) : undefined
+    if (state.step.id === roundStepId) {
+      return {
+        key: state.step.id,
+        label: `${state.step.name} · ${GOAL_LOOP_COPY.round.paused}`,
+        phase: 'current' as const,
+        tone: GOAL_ROUND_RESULTS.paused.tone,
+        ...(attempt ? { attempt } : {}),
+      }
+    }
     if (state.step.id === pausedStepId) {
       return {
         key: state.step.id,

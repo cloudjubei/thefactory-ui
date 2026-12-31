@@ -9,16 +9,25 @@ export type GoalRoundProofProps = {
   open?: boolean
 } & Pick<UseGoalLoop, 'diffOf' | 'readDiff'>
 
-/** What a round shows for itself: what to look at first, its tests, the reviewer's words and its change. */
+/** What a round shows for itself: the agents that worked on it where there were several, what to look at first, its tests, the reviewer's words and its change. */
 export default function GoalRoundProof({
   round,
   open = false,
   diffOf,
   readDiff,
 }: GoalRoundProofProps) {
-  const { first, repaired, lost, review, diff } = round
+  const { agents, first, repaired, lost, review, diff } = round
   return (
     <>
+      {agents ? (
+        <GoalLoopFact title={agents.title}>
+          {agents.lines.map((line, i) => (
+            <p key={i} className="m-0 leading-normal">
+              {line}
+            </p>
+          ))}
+        </GoalLoopFact>
+      ) : null}
       {first ? <GoalLookFirst {...first} /> : null}
       {repaired ? <GoalTests {...repaired} tone="good" /> : null}
       {lost ? <GoalTests {...lost} tone="bad" /> : null}

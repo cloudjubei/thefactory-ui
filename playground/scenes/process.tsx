@@ -15,6 +15,7 @@ import {
   processRunChatContext,
   RUN_CHAT_PLACEHOLDER,
   RUN_CHAT_TITLE,
+  goalRoundPauseLine,
 } from 'thefactory-ui/headless'
 // Not on the package's public surface: the pipeline draws its head and docks its chat itself. The
 // showcase reaches into the source for them, as the playground renders the library from source.
@@ -26,7 +27,7 @@ import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConst
 import { FEATURE_RUN, STORY_RUN } from '../../src/fakeBackend/fixtures/processRuns'
 import { STORY } from '../../src/fakeBackend/fixtures/stories'
 import type { Scene } from '../showcase/types'
-import { GOAL_ROUND_RUN } from './goalRoundFixtures'
+import { GOAL_ROUND_RUN, PAUSED_ROUND_LOOP, PAUSED_ROUND_RUN } from './goalRoundFixtures'
 import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
@@ -47,10 +48,19 @@ type HeadProps = {
   chat?: boolean
   now?: number
   onOpenLoop?: () => void
+  pauseLine?: string | undefined
 }
 
 /** The run header as the pipeline draws it, its chat button opening the whole run's chat. */
-function Head({ run, depth, unread = false, chat = true, now = NOW, onOpenLoop }: HeadProps) {
+function Head({
+  run,
+  depth,
+  unread = false,
+  chat = true,
+  now = NOW,
+  onOpenLoop,
+  pauseLine,
+}: HeadProps) {
   return (
     <RunHead
       run={run}
@@ -61,6 +71,7 @@ function Head({ run, depth, unread = false, chat = true, now = NOW, onOpenLoop }
       onCrumb={noop}
       onCancel={noop}
       onDelete={noop}
+      pauseLine={pauseLine}
       {...(onOpenLoop ? { onOpenLoop } : {})}
       {...(chat ? { chat: { onOpen: noop, unread } } : {})}
     />
@@ -340,6 +351,18 @@ export const PROCESS_SCENES: Scene[] = [
         'A round of a goal loop',
         'The Loop chip marks the run as one round of its project’s loop, and opens the Loop tab. Only its loop stops it or sets its model, turns and manager, so none of these is offered here.',
         { run: GOAL_ROUND_RUN, depth: 0, now: FAKE_GOAL_LOOP_NOW, onOpenLoop: noop },
+      ),
+      headState(
+        'goal-round-paused',
+        'A round that stands still',
+        'Its run is recorded as cancelled meanwhile, and says “Paused”: the round goes on from there, in the Loop tab.',
+        {
+          run: PAUSED_ROUND_RUN,
+          depth: 0,
+          now: FAKE_GOAL_LOOP_NOW,
+          onOpenLoop: noop,
+          pauseLine: goalRoundPauseLine(PAUSED_ROUND_LOOP(), PAUSED_ROUND_RUN.id),
+        },
       ),
     ],
     controls: [

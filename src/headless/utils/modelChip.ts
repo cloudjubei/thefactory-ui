@@ -27,6 +27,15 @@ export function modelChipProviderLabel(provider?: string): string {
   return MODEL_CHIP_PROVIDER_LABELS[provider.toLowerCase()] ?? provider
 }
 
+/** A model as a chip names it: by the label its CLI lists it under, cut short, else by its id as a person reads that. Pure. */
+export function modelChipName(
+  id: string,
+  cliModels: ModelChipLabelInput['cliModels'] = [],
+): string {
+  const label = cliModels.find((model) => model.id === id)?.label
+  return label ? shortCliModelLabel(label) : modelDisplayName(id)
+}
+
 /**
  * What a model chip says, the same on every client: the provider (or CLI) and
  * the model by its name (`claude-opus-5-5` → `Opus 5.5`) on two short lines,
@@ -45,8 +54,7 @@ export function modelChipLabel(input: ModelChipLabelInput): ModelChipLabel {
     provider = cliLabel(input.activeCli)
     id = input.model ?? ''
   }
-  const named = id ? input.cliModels?.find((m) => m.id === id)?.label : undefined
-  const model = named ? shortCliModelLabel(named) : id ? modelDisplayName(id) : ''
+  const model = id ? modelChipName(id, input.cliModels) : ''
   const shown = [provider, model].filter(Boolean).join(' · ')
   const base = shown || (input.editable ? MODEL_CHIP_PICK_TITLE : MODEL_CHIP_UNKNOWN_TITLE)
   return {
@@ -88,14 +96,16 @@ export function chatChipCliSelection(input: ChatChipCliInput): ChatChipCliSelect
       overrideModel ??
       (overrideCli ? defaultModel[overrideCli] : cliRunner?.model) ??
       (selectedCli ? defaultModel[selectedCli] : undefined),
-    credentialId: cliRunner?.credentialId ?? input.activeCliCredentialId ?? undefined,
+    credentialId:
+      input.overrideLogin ?? cliRunner?.credentialId ?? input.activeCliCredentialId ?? undefined,
   }
 }
 
 /**
  * The API side of a chat's model chip. For the chat itself: its own models,
  * a pick changing them. As a chooser for a run: the models runs work on, a
- * pick setting that model and the API for the run, never the chat's.
+ * pick setting that model and the API for the run, never the chat's. An agent
+ * that keeps its own model is offered every stored one, and a pick is its alone.
  */
 export function chatChipApiSide<C extends ModelChipApiConfig>(
   input: ChatChipApiInput<C>,
@@ -107,6 +117,15 @@ export function chatChipApiSide<C extends ModelChipApiConfig>(
       recents: input.recents,
       configs: input.configs,
       onPick: input.onPick,
+    }
+  }
+  const { own } = input
+  if (own) {
+    return {
+      activeConfig: input.configs.find(({ id }) => id === own.picked) ?? null,
+      recents: input.configs,
+      configs: input.configs,
+      onPick: own.onPick,
     }
   }
   return {

@@ -20,6 +20,7 @@ import type { FakeGoalLoopSceneId } from '../../fakeBackend/fixtures/goalLoops'
 import { FAKE_PROJECT_ID } from '../../fakeBackend/fixtures/projects'
 import { fakeBackendAdapter } from '../../fakeBackend/testUtils/fakeBackendAdapter'
 import { client } from '../../headless/api/generated/client.gen'
+import { CliConfigsProvider } from '../../headless/contexts/CliConfigsContext'
 import { LLMConfigsProvider } from '../../headless/contexts/LLMConfigsContext'
 import LoopView from './LoopView'
 
@@ -28,6 +29,7 @@ let made: (string | undefined)[] = []
 let refusal: { status: number; body: unknown } | undefined
 
 beforeEach(() => {
+  api.ws = { ...api.ws }
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -57,7 +59,9 @@ async function open(scene: FakeGoalLoopSceneId, onOpenRun?: (runId: string) => v
   })
   render(
     <LLMConfigsProvider storage={{ get: () => null, set: () => {}, keys: () => [] }}>
-      <LoopView projectId={FAKE_PROJECT_ID} {...(onOpenRun ? { onOpenRun } : {})} />
+      <CliConfigsProvider>
+        <LoopView projectId={FAKE_PROJECT_ID} {...(onOpenRun ? { onOpenRun } : {})} />
+      </CliConfigsProvider>
     </LLMConfigsProvider>,
   )
   await settled()
@@ -188,7 +192,7 @@ describe('LoopView', () => {
 
   it.each([
     ['installing', 'Installing the container', ['Running', 'Not started', 'Not started']],
-    ['limit', /^Agent’s limit reached, goes on at/, ['Void', 'Waiting', 'Not started']],
+    ['limit', /^Agent’s limit reached, goes on at/, ['Paused', 'Not started', 'Not started']],
     ['machine', 'Round 16: Checks, waits its turn', ['Done', 'Waiting', 'Not started']],
     ['needs', 'Your sign-off, 3 kept changes', ['Done', 'Done', 'Needs you', 'Not started']],
     ['stopped', 'Stopped by you', ['Stopped']],

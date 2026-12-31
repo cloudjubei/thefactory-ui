@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import type { GoalLoopView } from 'thefactory-tools/types'
 import { applyGoalLoopAction } from './goalLoopActions'
+import { goalBudgetOf } from './goalLoopFormat'
 import { GOAL_LOOP_COPY, GOAL_LOOP_TONES } from './goalLoopViewConstants'
 import {
-  goalBudgetOf,
   goalEndedRounds,
   goalLoopCanStop,
   goalLoopDashboard,
@@ -73,7 +73,7 @@ describe('the header', () => {
     expect(GOAL_LOOP_TONES[state].label).not.toBe('')
   })
 
-  it('asks before it stops, naming the round it would drop, and asks nothing of an ended loop', () => {
+  it('asks before it stops, saying that the round in progress is kept, and asks nothing of an ended loop', () => {
     const { stop } = GOAL_LOOP_COPY
     expect(page(goalLoopAtWork(), { stopAsked: true }).header.stopAsk).toBe(stop.askWithRound)
     expect(page(goalLoopAtSignOff(), { stopAsked: true }).header.stopAsk).toBe(stop.ask)
@@ -195,7 +195,8 @@ describe('the banner', () => {
     const text = GOAL_LOOP_TEXT.wait.hostFault(GOAL_LOOP_TEXT.environment.dockerAway)
     const measuring = goalRound(5, {
       result: undefined,
-      steps: [{ name: 'Measure', state: 'now' }],
+      paused: { cause: 'host-fault', why: GOAL_LOOP_TEXT.environment.dockerAway, since: GOAL_NOW },
+      steps: [{ name: 'Measure', state: 'paused' }],
     })
     expect(
       page(waiting('host-fault', text, { rounds: [...GOAL_ROUNDS, measuring] })).banner,
@@ -203,7 +204,7 @@ describe('the banner', () => {
       kind: 'fault',
       tone: 'stuck',
       title: 'The last round could not be measured, twice',
-      body: 'Docker is not running. The round’s work is safe and nothing was decided.',
+      body: 'Docker is not running. Round 5 stopped at Measure and goes on from there.',
       actions: [{ kind: 'go-on', label: 'Go on' }],
     })
   })
@@ -282,8 +283,8 @@ describe('the banner', () => {
   })
 
   it('offers two amounts to a spent budget, and a new loop at the target', () => {
-    expect(page(goalLoop({ state: 'budget', spentUsd: 190.4 })).banner).toMatchObject({
-      body: '$190.40 of $200, not enough for another round. The loop waits.',
+    expect(page(goalLoop({ state: 'budget', spentUsd: 200.4 })).banner).toMatchObject({
+      body: '$200.40 of $200. The next round starts once you add budget.',
       actions: [
         { kind: 'budget', label: 'Add $250', byUsd: 250 },
         { kind: 'budget', label: 'Add $500', byUsd: 500 },

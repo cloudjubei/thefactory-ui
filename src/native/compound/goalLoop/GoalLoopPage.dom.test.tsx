@@ -12,11 +12,14 @@ import {
 } from '../../../fakeBackend/fixtures/goalLoops'
 import { FAKE_GOAL_LOOP_NOW } from '../../../fakeBackend/fixtures/goalLoopConstants'
 import {
+  GOAL_LOOP_COPY,
+  goalAgentsLine,
   goalLoopDashboard,
   goalLoopStartView,
   goalRoundPanel,
   goalRoundRows,
   goalSignOffPanel,
+  type LaunchModelChipSlot,
   type UseGoalLoop,
 } from '../../../headless'
 import { nativeLightStatus } from '../../../tokens/native'
@@ -42,7 +45,25 @@ function useLoop(loop: GoalLoopView | undefined, over: Partial<UseGoalLoop> = {}
       choose: vi.fn(),
       budget: '',
       setBudget: vi.fn(),
-      modelChip: {} as UseGoalLoop['start']['modelChip'],
+      agents: {
+        rows: [
+          {
+            id: 'agent-0',
+            n: 1,
+            name: 'API',
+            moneyLabel: '',
+            menuLabel: '',
+            menu: [],
+            chip: {} as LaunchModelChipSlot,
+          },
+        ],
+        add: vi.fn(),
+        move: vi.fn(),
+        step: vi.fn(),
+        choose: vi.fn(),
+        takeLimit: vi.fn(),
+        settle: vi.fn(),
+      },
       canStart: false,
       go: done(),
     },
@@ -55,6 +76,7 @@ function useLoop(loop: GoalLoopView | undefined, over: Partial<UseGoalLoop> = {}
       setOnly: vi.fn(),
       toggleAll: vi.fn(),
     },
+    agents: undefined,
     panel: undefined,
     openRound: vi.fn(),
     openSignOff: vi.fn(),
@@ -82,7 +104,24 @@ const show = (loop: UseGoalLoop, props: Partial<GoalLoopPageProps> = {}) =>
     </OverlayProvider>,
   )
 
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+type Agents = NonNullable<UseGoalLoop['agents']>
+
+/** The agents of the sample loop with four of them, the second at work. */
+function agentsOf(over: Partial<Agents> = {}): Agents {
+  const loop = loopOf('agents')
+  return {
+    line: goalAgentsLine(loop, { now, isUnsaved: false })!,
+    isOpen: false,
+    open: vi.fn(),
+    close: vi.fn(),
+    list: { ...useLoop(undefined).start.agents, rule: GOAL_LOOP_COPY.agents.rule },
+    save: done(),
+    undo: vi.fn(),
+    ...over,
+  }
+}
 
 describe('GoalLoopPage (native)', () => {
   it('leads to the round at work and the project’s chat, and offers neither without the host', () => {
@@ -99,6 +138,64 @@ describe('GoalLoopPage (native)', () => {
     show(useLoop(working))
     expect(screen.queryByText('Open process')).toBeNull()
     expect(screen.queryByLabelText('Ask about this loop')).toBeNull()
+  })
+
+  it('has the agent at work and the count of the others in its header, and opens the list from there', () => {
+    const agents = agentsOf()
+    show(useLoop(loopOf('agents'), { agents }))
+    const line = screen.getByText('Change').closest('[role="button"]')!
+    expect(line.textContent).toBe('Agents2Codexand 3 moreChange')
+    fireEvent.click(line)
+    press(/^Agent .*Show the agents$/)
+    expect(agents.open).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    const line2 = { ...agents.line, unsaved: 'Not saved' }
+    show(useLoop(loopOf('agents'), { agents: agentsOf({ line: line2 }) }))
+    expect(screen.getByText('Not saved')).toBeTruthy()
+    cleanup()
+
+    show(useLoop(loopOf('reached')))
+    expect(screen.queryByText('Change')).toBeNull()
+    expect(screen.queryByLabelText(/Show the agents$/)).toBeNull()
+  })
+
+  it('saves the list or takes its changes back in the sheet, and neither while there are none', () => {
+    const foot = {
+      state: 'unsaved',
+      lead: 'Not saved yet.',
+      text: 'Counts from round 17 on.',
+    } as const
+    const open = agentsOf({ isOpen: true, foot: { ...foot, canSave: true } })
+    show(useLoop(loopOf('agents'), { agents: open }))
+    expect(screen.getByText('Each round goes to the first that can work.')).toBeTruthy()
+    press('Save')
+    press('Undo changes')
+    press('Close')
+    expect(open.save).toHaveBeenCalledTimes(1)
+    expect(open.undo).toHaveBeenCalledTimes(1)
+    expect(open.close).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    const marked = agentsOf({
+      isOpen: true,
+      foot: { ...foot, canSave: false },
+      notice: 'No such loop.',
+    })
+    show(useLoop(loopOf('agents'), { agents: marked }))
+    press('Save')
+    expect(marked.save).not.toHaveBeenCalled()
+    expect(screen.getByText('No such loop.')).toBeTruthy()
+    cleanup()
+
+    const saved = { state: 'saved', lead: 'Saved.', text: 'Counts from round 17 on.' } as const
+    show(useLoop(loopOf('agents'), { agents: agentsOf({ isOpen: true, foot: saved }) }))
+    expect(screen.getByText('Saved.')).toBeTruthy()
+    expect(screen.queryByText('Save')).toBeNull()
+    cleanup()
+
+    show(useLoop(loopOf('agents'), { agents: agentsOf() }))
+    expect(screen.queryByText('Each round goes to the first that can work.')).toBeNull()
   })
 
   it('stops only after it asked', () => {

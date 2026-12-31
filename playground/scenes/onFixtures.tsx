@@ -363,11 +363,12 @@ export type SceneStep = { fill: string; value: string } | { press: string }
 
 const STEP_GAP_MS = 60
 
-/** What can be pressed: the native panels draw their buttons and choices without a `<button>`. */
+/** What can be pressed: the native panels draw their buttons and choices without a `<button>`, and close a sheet by a press beside it. */
 const PRESSABLE = [
   'button:not(:disabled)',
   '[role="button"]:not([aria-disabled="true"])',
   '[role="radio"]:not([aria-disabled="true"])',
+  '[aria-label="Dismiss sheet"]',
 ].join(', ')
 
 function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -379,6 +380,7 @@ function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/** A press goes to the button of just that name, else to the first that has it in its name. Beside an open menu it closes that first, as a person's does. */
 function doStepIn(element: HTMLElement, step: SceneStep): boolean {
   if ('fill' in step) {
     const input = element.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -387,17 +389,26 @@ function doStepIn(element: HTMLElement, step: SceneStep): boolean {
     if (input) fill(input, step.value)
     return input !== null
   }
-  const button = [...element.querySelectorAll<HTMLElement>(PRESSABLE)].find((candidate) =>
-    (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(step.press),
-  )
+  const named = [...element.querySelectorAll<HTMLElement>(PRESSABLE)].map((candidate) => ({
+    candidate,
+    name: candidate.getAttribute('aria-label') ?? candidate.textContent ?? '',
+  }))
+  const button = (
+    named.find(({ name }) => name === step.press) ??
+    named.find(({ name }) => name.includes(step.press))
+  )?.candidate
+  const isBesideMenu = button && !button.closest('[role="menu"]')
+  if (isBesideMenu && document.querySelector('[role="menu"]')) {
+    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  }
   button?.click()
   return button !== undefined
 }
 
-/** In what the scene wraps, else in the dialog over the page, which is drawn outside of it. */
+/** In what the scene wraps, else in the dialog or menu over the page, which is drawn outside of it. */
 function doStep(element: HTMLElement, step: SceneStep): boolean {
   if (doStepIn(element, step)) return true
-  const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].pop()
+  const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="menu"]')].pop()
   return dialog !== undefined && !element.contains(dialog) && doStepIn(dialog, step)
 }
 

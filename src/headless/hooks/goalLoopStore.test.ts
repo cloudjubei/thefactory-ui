@@ -8,26 +8,34 @@ const api = vi.hoisted(() => ({
   readGoalLoop: vi.fn(),
   readGoalLoopDiff: vi.fn(),
   reviveGoalLoop: vi.fn(),
+  saveGoalLoopAgents: vi.fn(),
   signOffGoalLoop: vi.fn(),
   startGoalLoop: vi.fn(),
   stopGoalLoop: vi.fn(),
+  tryGoalLoopAgentAgain: vi.fn(),
 }))
 vi.mock('../api/goalLoopApi', () => api)
 
+import { goalAgentDraftsOf, movedGoalAgent } from '../utils/goalLoopAgents'
+import type { GoalAgentDraft } from '../utils/goalLoopViewTypes'
 import {
+  GOAL_API_AGENT,
+  GOAL_LIVE,
   GOAL_NOW,
+  goalAgent,
   goalAnswer,
   goalLoop,
   goalLoopAtSignOff,
   goalLoopAtWork,
 } from '../utils/testUtils/goalLoopFakes'
-import { GoalLoopStore } from './goalLoopStore'
+import { GoalLoopStore, goalLoopStoreFor } from './goalLoopStore'
 
 const VIA = { decidedVia: 'web' }
 const AT_WORK = goalAnswer(goalLoopAtWork())
 const AT_SIGN_OFF = goalAnswer(goalLoopAtSignOff())
 const STOPPED = goalAnswer(goalLoop({ state: 'stopped', line: 'Stopped by you' }))
 const OVER = ['reached', 'stopped', 'ended'] as const
+const ONE = [{ id: 'agent-0', runner: 'api' as const }]
 const EMPTY_DIFF = { baseRef: '', headRef: '', files: [], insertions: 0, deletions: 0 }
 
 function deferred<T>() {
@@ -420,7 +428,11 @@ describe('the budget, going on and a start', () => {
 
   it('starts a loop once, busy meanwhile, and says why when refused', async () => {
     const store = await storeOf(goalAnswer())
-    const input = { goalId: 'goal-1', spendCapUsd: 250, agent: { runner: 'api' as const } }
+    const input = {
+      goalId: 'goal-1',
+      spendCapUsd: 250,
+      agents: [{ id: 'agent-0', runner: 'api' as const }],
+    }
     expect(await store.start({ ...input, spendCapUsd: 0 })).toBe(false)
     expect(await store.start({ ...input, goalId: '' })).toBe(false)
     api.startGoalLoop.mockRejectedValueOnce(new Error('Only one loop runs at a time.'))
@@ -438,7 +450,7 @@ describe('the budget, going on and a start', () => {
       projectId: 'shop',
       goalId: 'goal-1',
       spendCapUsd: 250,
-      runner: 'api',
+      agents: [{ runner: 'api' }],
       ...VIA,
     })
     expect(store.getState()).toMatchObject({ starting: false, error: null })
@@ -459,7 +471,7 @@ describe('the budget, going on and a start', () => {
     store.chooseNew()
     expect(store.getState().choosing).toBe(true)
     api.startGoalLoop.mockResolvedValue(AT_WORK)
-    await store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    await store.start({ goalId: 'goal-1', spendCapUsd: 250, agents: ONE })
     expect(store.getState().choosing).toBe(false)
   })
 
@@ -496,7 +508,7 @@ describe('the budget, going on and a start', () => {
     const stopping = store.confirmStop()
     store.chooseNew()
     api.startGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork({ id: 'loop-2' })))
-    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agents: ONE })
     await Promise.resolve()
     expect(store.getState().starting).toBe(true)
     expect(api.startGoalLoop).not.toHaveBeenCalled()
@@ -513,7 +525,7 @@ describe('the budget, going on and a start', () => {
     store.requestStop()
     void store.confirmStop()
     store.chooseNew()
-    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    const starting = store.start({ goalId: 'goal-1', spendCapUsd: 250, agents: ONE })
     answer.reject(new Error('It cannot stop now.'))
     expect(await starting).toBe(false)
     expect(api.startGoalLoop).not.toHaveBeenCalled()
@@ -529,8 +541,309 @@ describe('the budget, going on and a start', () => {
     const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
     store.chooseNew()
     api.startGoalLoop.mockReturnValue(new Promise(() => {}))
-    void store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    void store.start({ goalId: 'goal-1', spendCapUsd: 250, agents: ONE })
     store.leaveNew()
     expect(store.getState().choosing).toBe(true)
+  })
+})
+
+describe('a loop’s list of agents', () => {
+  const AWAY = { away: { why: 'its plan is used up for now', failure: 'quota-exceeded' as const } }
+  const FIRST = goalAgent({ cli: 'antigravity', model: 'gemini', ...AWAY })
+  const SECOND = goalAgent({ authCredentialId: 'login-2' })
+  const LIST = [FIRST, SECOND, GOAL_API_AGENT]
+  const [AGY, CODEX, ON_API] = goalAgentDraftsOf(LIST).map(({ id }) => id) as [
+    string,
+    string,
+    string,
+  ]
+  const live = { ...GOAL_LIVE, agentAt: 1 }
+  const withList = (agents = LIST, over: Partial<GoalLoopView> = {}) =>
+    goalAnswer(goalLoopAtWork({ agents, live, ...over }))
+  const read = (agents: typeof LIST) =>
+    agents.map(({ name: _name, spentUsd: _spentUsd, away: _away, ...agent }) => agent)
+  const last = (rows: readonly GoalAgentDraft[]) => movedGoalAgent(rows, AGY, 2)
+  const refusal = (status: number, data: Record<string, unknown>) =>
+    Object.assign(new Error('x'), { isAxiosError: true, response: { status, data } })
+  const models = (store: GoalLoopStore) => store.shownLoop()?.agents.map(({ model }) => model)
+  const drafted = (store: GoalLoopStore) => store.getState().agentsDraft?.rows.map(({ id }) => id)
+
+  it('is changed on its own copy, and is no change once it is back as it was', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    expect(drafted(store)).toEqual([CODEX, ON_API, AGY])
+    expect(models(store)).toEqual(['gemini', 'gpt-5', 'claude-opus-5-5'])
+    store.editAgents((rows) => movedGoalAgent(rows, AGY, 0))
+    expect(drafted(store)).toBeUndefined()
+    expect(await store.saveAgents()).toBe(false)
+    expect(api.saveGoalLoopAgents).not.toHaveBeenCalled()
+  })
+
+  it('is saved at once and whole, an agent that is away still away and the round’s own still at work', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    const answer = deferred<GoalLoopAnswer>()
+    api.saveGoalLoopAgents.mockReturnValue(answer.promise)
+    const sent = store.saveAgents()
+    expect(store.getState()).toMatchObject({ agentsDraft: undefined, agentsSaved: 6 })
+    expect(store.shownLoop()).toMatchObject({
+      agents: [{ model: 'gpt-5' }, { runner: 'api' }, { model: 'gemini', ...AWAY }],
+      live: { agentAt: 0 },
+    })
+    await Promise.resolve()
+    expect(api.saveGoalLoopAgents).toHaveBeenCalledExactlyOnceWith('loop-1', {
+      agents: [
+        expect.objectContaining({ cliTool: 'codex', cliCredentialId: 'login-2' }),
+        expect.objectContaining({ runner: 'api', llmModel: 'claude-opus-5-5' }),
+        expect.objectContaining({ cliTool: 'antigravity' }),
+      ],
+      lastRead: read(LIST),
+      ...VIA,
+    })
+    answer.resolve(withList([SECOND, GOAL_API_AGENT, FIRST]))
+    expect(await sent).toBe(true)
+    expect(store.getState()).toMatchObject({ agentsSaved: 6, pending: [] })
+    store.editAgents(last)
+    expect(store.getState().agentsSaved).toBeUndefined()
+  })
+
+  it('is not sent with an agent in it that the shared rules refuse, nor empty', async () => {
+    const store = await storeOf(withList())
+    store.editAgents((rows) => [...rows, { ...rows[1]!, id: 'new-1' }])
+    expect(await store.saveAgents()).toBe(false)
+    store.editAgents(() => [])
+    expect(await store.saveAgents()).toBe(false)
+    expect(api.saveGoalLoopAgents).not.toHaveBeenCalled()
+  })
+
+  it('gives the changes back when it is refused, with why at the agent it is about', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    api.saveGoalLoopAgents.mockRejectedValue(
+      refusal(400, { error: 'Agent 2 of the list: composer has no list price.', agentAt: 1 }),
+    )
+    expect(await store.saveAgents()).toBe(false)
+    expect(models(store)).toEqual(['gemini', 'gpt-5', 'claude-opus-5-5'])
+    expect(drafted(store)).toEqual([CODEX, ON_API, AGY])
+    expect(store.getState()).toMatchObject({
+      error: null,
+      agentsSaved: undefined,
+      agentsRefusal: { of: 'save', text: 'composer has no list price.', id: ON_API },
+    })
+    store.editAgents((rows) => rows.slice(1))
+    expect(store.getState().agentsRefusal).toBeUndefined()
+  })
+
+  it('keeps what was changed after the save that was refused, and marks the agent in it', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    const answer = deferred<GoalLoopAnswer>()
+    api.saveGoalLoopAgents.mockReturnValue(answer.promise)
+    const sent = store.saveAgents()
+    store.editAgents((rows) => rows.filter(({ runner }) => runner === 'cli'))
+    answer.reject(refusal(400, { error: 'Agent 3 of the list: gemini is gone.', agentAt: 2 }))
+    expect(await sent).toBe(false)
+    const { agentsDraft, agentsRefusal } = store.getState()
+    expect(agentsDraft?.rows.map(({ model }) => model)).toEqual(['gpt-5', 'gemini'])
+    expect(agentsRefusal).toMatchObject({ text: 'gemini is gone.', id: agentsDraft?.rows[1]?.id })
+    expect(agentsDraft?.from.map(({ model }) => model)).toEqual([
+      'gemini',
+      'gpt-5',
+      'claude-opus-5-5',
+    ])
+  })
+
+  it('keeps the changes when the list was changed elsewhere, and then says which one it read', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    store.onAnswer(withList([SECOND]))
+    expect(drafted(store)).toEqual([CODEX, ON_API, AGY])
+    expect(store.getState().agentsDraft?.from).toHaveLength(3)
+    api.saveGoalLoopAgents.mockResolvedValue(withList([SECOND, GOAL_API_AGENT, FIRST]))
+    expect(await store.saveAgents()).toBe(true)
+    expect(api.saveGoalLoopAgents.mock.calls[0]?.[1].lastRead).toEqual(read([SECOND]))
+  })
+
+  it('reads the list again when another one was there first, the changes kept', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    api.saveGoalLoopAgents.mockRejectedValue(refusal(409, { error: 'No longer the ones.' }))
+    api.readGoalLoop.mockResolvedValue(withList([SECOND]))
+    await store.saveAgents()
+    await vi.waitFor(() => expect(models(store)).toEqual(['gpt-5']))
+    expect(drafted(store)).toEqual([CODEX, ON_API, AGY])
+    expect(store.getState().agentsRefusal).toEqual({ of: 'save', text: 'No longer the ones.' })
+  })
+
+  it('goes with its loop, and is put away by Undo changes', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    store.undoAgents()
+    expect(drafted(store)).toBeUndefined()
+    store.editAgents(last)
+    store.onAnswer(withList(LIST, { id: 'loop-2' }))
+    expect(drafted(store)).toBeUndefined()
+  })
+
+  it('has one agent tried again at once, by its place in the saved list, and leaves the changes alone', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    api.tryGoalLoopAgentAgain.mockResolvedValue(withList([{ ...FIRST, away: undefined }]))
+    const sent = store.tryAgentAgain(AGY)
+    expect(store.shownLoop()?.agents[0]).not.toHaveProperty('away')
+    expect(drafted(store)).toEqual([CODEX, ON_API, AGY])
+    expect(await store.tryAgentAgain(AGY)).toBe(false)
+    expect(await sent).toBe(true)
+    expect(api.tryGoalLoopAgentAgain).toHaveBeenCalledExactlyOnceWith('loop-1', {
+      agentAt: 0,
+      lastRead: read(LIST),
+      ...VIA,
+    })
+    expect(await store.tryAgentAgain(CODEX)).toBe(false)
+  })
+
+  it('takes a refused try back, with why at that agent', async () => {
+    const store = await storeOf(withList())
+    api.tryGoalLoopAgentAgain.mockRejectedValue(refusal(409, { error: 'its limit is used up.' }))
+    expect(await store.tryAgentAgain(AGY)).toBe(false)
+    expect(store.shownLoop()?.agents[0]).toMatchObject(AWAY)
+    expect(store.getState().agentsRefusal).toEqual({
+      of: 'try-again',
+      text: 'its limit is used up.',
+      id: AGY,
+    })
+  })
+
+  it('forgets why a try was refused once the panel is left, or its agent was put right elsewhere', async () => {
+    const store = await storeOf(withList())
+    api.tryGoalLoopAgentAgain.mockRejectedValue(
+      refusal(409, { error: 'The backend is restarting.' }),
+    )
+    api.readGoalLoop.mockResolvedValue(withList())
+    await store.tryAgentAgain(AGY)
+    store.leaveAgents()
+    expect(store.getState().agentsRefusal).toBeUndefined()
+    await store.tryAgentAgain(AGY)
+    store.onAnswer(withList([SECOND, FIRST]))
+    expect(store.getState().agentsRefusal).toMatchObject({ id: AGY })
+    expect(store.agentRows().map(({ id }) => id)).toEqual([CODEX, AGY])
+    store.onAnswer(withList([SECOND, { ...FIRST, away: undefined }]))
+    expect(store.getState().agentsRefusal).toBeUndefined()
+  })
+
+  it('keeps why a save was refused with the changes when the panel is left', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    api.saveGoalLoopAgents.mockRejectedValue(refusal(400, { error: 'x is gone.', agentAt: 1 }))
+    await store.saveAgents()
+    store.leaveAgents()
+    expect(store.getState().agentsRefusal).toMatchObject({ of: 'save', id: ON_API })
+  })
+
+  it('knows an agent by what it is as soon as it is saved, and still so when that is refused', async () => {
+    const store = await storeOf(withList())
+    store.editAgents((rows) =>
+      rows.map((row) => (row.id === CODEX ? { ...row, model: 'mini' } : row)),
+    )
+    expect(drafted(store)).toEqual([AGY, CODEX, ON_API])
+    api.saveGoalLoopAgents.mockRejectedValue(refusal(400, { error: 'No price.', agentAt: 1 }))
+    const sent = store.saveAgents()
+    const shown = store.agentRows().map(({ id }) => id)
+    expect(shown).toEqual([AGY, 'codex/login-2/mini', ON_API])
+    await sent
+    expect(drafted(store)).toEqual(shown)
+    expect(store.getState().agentsRefusal?.id).toBe(shown[1])
+  })
+
+  it('sends a try only once the save before it has settled, on the list that is saved then', async () => {
+    const store = await storeOf(withList())
+    store.editAgents(last)
+    const answer = deferred<GoalLoopAnswer>()
+    const saved = [SECOND, GOAL_API_AGENT, FIRST]
+    api.saveGoalLoopAgents.mockReturnValue(answer.promise)
+    api.tryGoalLoopAgentAgain.mockResolvedValue(withList(saved))
+    const saving = store.saveAgents()
+    const trying = store.tryAgentAgain(AGY)
+    await Promise.resolve()
+    expect(api.tryGoalLoopAgentAgain).not.toHaveBeenCalled()
+    answer.resolve(withList(saved))
+    expect(await saving).toBe(true)
+    expect(await trying).toBe(true)
+    expect(api.tryGoalLoopAgentAgain.mock.calls[0]?.[1]).toMatchObject({
+      agentAt: 2,
+      lastRead: read(saved),
+    })
+  })
+
+  it('says at the agent of a start why the start was refused', async () => {
+    const store = await storeOf(goalAnswer())
+    const agents = [...ONE, { id: 'new-1', runner: 'cli' as const, cli: 'codex' }]
+    api.startGoalLoop.mockRejectedValue(
+      refusal(400, { error: 'Agent 2 of the list: Pick a model.', agentAt: 1 }),
+    )
+    expect(await store.start({ goalId: 'goal-1', spendCapUsd: 250, agents })).toBe(false)
+    expect(store.getState()).toMatchObject({
+      starting: false,
+      error: null,
+      agentsRefusal: { of: 'start', text: 'Pick a model.', id: 'new-1' },
+    })
+    store.fillStart({ budget: '90' })
+    expect(store.getState().agentsRefusal).toBeDefined()
+    store.fillStart({ agents })
+    expect(store.getState().agentsRefusal).toBeUndefined()
+  })
+})
+
+describe('the store of a project', () => {
+  let session = {}
+  const kept = (projectId = 'shop') =>
+    goalLoopStoreFor(
+      session,
+      projectId,
+      () => 'web',
+      () => GOAL_NOW,
+    )
+  const swapped = (rows: readonly GoalAgentDraft[]) => [...rows].reverse()
+  const two = () =>
+    goalAnswer(goalLoopAtWork({ agents: [goalAgent({ model: 'mini' }), goalAgent()] }))
+
+  beforeEach(() => {
+    session = {}
+  })
+
+  it('is one for the session, so that changes which are not saved outlive leaving the tab', async () => {
+    api.readGoalLoop.mockResolvedValue(two())
+    const store = kept()
+    await store.enter()
+    store.editAgents(swapped)
+    store.fillStart({ budget: '60' })
+    store.requestStop()
+    api.readGoalLoop.mockResolvedValue(two())
+    expect(kept()).toBe(store)
+    expect(kept('other')).not.toBe(store)
+    await kept().enter()
+    expect(api.readGoalLoop).toHaveBeenCalledTimes(2)
+    expect(store.getState()).toMatchObject({
+      agentsDraft: { rows: [{ model: 'gpt-5' }, { model: 'mini' }] },
+      startForm: { budget: '60' },
+      stopAsked: false,
+    })
+  })
+
+  it('counts “since your last look” anew each time the page opens', async () => {
+    const looked = (value: number) => goalAnswer(goalLoopAtWork({ look: { at: 1, value } }))
+    api.readGoalLoop.mockResolvedValue(looked(20))
+    await kept().enter()
+    api.readGoalLoop.mockResolvedValue(looked(15))
+    await kept().enter()
+    expect(kept().getState().look?.value).toBe(15)
+  })
+
+  it('has the start empty again once a loop was started on it', async () => {
+    const store = await storeOf(goalAnswer())
+    store.fillStart({ goalId: 'goal-1', budget: '250', agents: ONE })
+    api.startGoalLoop.mockResolvedValue(goalAnswer(goalLoopAtWork()))
+    expect(await store.start({ goalId: 'goal-1', spendCapUsd: 250, agents: ONE })).toBe(true)
+    expect(store.getState().startForm).toEqual({ budget: '' })
   })
 })

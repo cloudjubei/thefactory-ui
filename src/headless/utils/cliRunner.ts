@@ -1362,6 +1362,19 @@ export function cliLabel(cli?: string | null): string {
   return map[cli] ?? cli
 }
 
+/** The login a CLI starts on where none was named: the person's picked one, else the first stored. Pure. */
+export function cliLoginOf(
+  cli: string,
+  stored: {
+    activeCli: string | null
+    activeCliCredentialId: string | null
+    cachesByCli: Readonly<Record<string, readonly { id: string }[]>>
+  },
+): string | undefined {
+  if (cli === stored.activeCli && stored.activeCliCredentialId) return stored.activeCliCredentialId
+  return stored.cachesByCli[cli]?.[0]?.id
+}
+
 /** Per-CLI brand dot colour: Claude orange, Codex gray, Cursor black. */
 export function cliDotColor(cli?: string | null): string {
   const map: Record<string, string> = {

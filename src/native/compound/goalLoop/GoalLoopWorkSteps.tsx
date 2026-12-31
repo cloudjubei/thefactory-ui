@@ -28,7 +28,6 @@ const MARK: Record<GoalWorkRowState, Omit<StatusMarkerProps, 'size' | 'label'>> 
   },
   now: { shape: 'ring', tone: 'running', spin: true },
   next: { shape: 'dashed', tone: 'queued' },
-  void: { shape: 'dashed', tone: 'stuck', tinted: true },
   wait: { shape: 'solid', tone: 'queued', renderGlyph: pause },
   hold: { shape: 'solid', tone: 'on_hold', renderGlyph: pause },
 }
@@ -37,7 +36,6 @@ const NAME: Record<GoalWorkRowState, Pick<GoalLoopTextProps, 'weight' | 'tone'>>
   done: { weight: '500' },
   now: { weight: '600' },
   next: { weight: '500', tone: 'muted' },
-  void: { weight: '500' },
   wait: { weight: '600' },
   hold: { weight: '600' },
 }

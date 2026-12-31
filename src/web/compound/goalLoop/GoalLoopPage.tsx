@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { GOAL_LOOP_COPY, type LaunchModelChipSlot, type UseGoalLoop } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import Spinner from '../../primitives/Spinner'
+import GoalAgentsPanelView from './GoalAgentsPanelView'
 import GoalLoopBanner from './GoalLoopBanner'
 import GoalLoopCard from './GoalLoopCard'
 import GoalLoopChartView from './GoalLoopChartView'
@@ -18,7 +19,7 @@ import GoalSignOffPanelView from './GoalSignOffPanelView'
 
 export type GoalLoopPageProps = {
   loop: UseGoalLoop
-  /** The app's launch chooser: the agent a new loop works on. */
+  /** The app's launch chooser: it picks for one agent of the loop's list alone. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
   /** Opens the process of the round at work. */
   onOpenRun?: (runId: string) => void
@@ -39,7 +40,7 @@ function TwoColumns({ children, side }: { children: ReactNode; side: ReactNode }
 /**
  * A project's Loop tab: what changed since the person last looked, the loop's
  * figures and its number over time, what needs the person and what works now,
- * every round, and the goal it is held to. A loop that waits or reached its target
+ * every round, and the goal it is held to; its agents open from the header. A loop that waits or reached its target
  * leads with a banner; a round and a sign-off open over the page. Without a loop it
  * is the start of one.
  */
@@ -49,10 +50,10 @@ export default function GoalLoopPage({
   onOpenRun,
   onAsk,
 }: GoalLoopPageProps) {
-  const { dashboard, panel } = loop
+  const { dashboard, panel, agents } = loop
   const unread = !dashboard && loop.error !== null && loop.start.goals.length === 0
   const pageRef = useRef<HTMLDivElement>(null)
-  const panelOpen = panel !== undefined
+  const panelOpen = panel !== undefined || !!agents?.isOpen
   useEffect(() => {
     if (!panelOpen) return
     return () => {
@@ -95,6 +96,7 @@ export default function GoalLoopPage({
     >
       <GoalLoopHeader
         header={dashboard.header}
+        {...(agents ? { agents } : {})}
         {...(onAsk ? { onAsk } : {})}
         onRequestStop={loop.requestStop}
         onConfirmStop={() => void loop.confirmStop()}
@@ -150,6 +152,9 @@ export default function GoalLoopPage({
           <GoalLoopRounds rounds={loop.rounds} onOpenRound={loop.openRound} />
         </TwoColumns>
       </div>
+      {agents?.isOpen ? (
+        <GoalAgentsPanelView agents={agents} {...(renderModelChip ? { renderModelChip } : {})} />
+      ) : null}
       {panel?.kind === 'round' ? (
         <GoalRoundPanelView
           round={panel}

@@ -46,7 +46,7 @@ function RoundRow({ row, onOpen }: { row: GoalRoundRow; onOpen: () => void }) {
   )
 }
 
-/** Native peer of web's `GoalLoopRounds`: every round that ended, newest first, with the person's last look between the rows it parts. */
+/** Native peer of web's `GoalLoopRounds`: every round that ended and the one that stands still, newest first, with the person's last look between the rows it parts. */
 export default function GoalLoopRounds({ rounds, onOpenRound }: GoalLoopRoundsProps) {
   const { theme } = useNativeTheme()
   return (

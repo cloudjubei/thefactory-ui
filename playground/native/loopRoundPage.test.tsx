@@ -49,9 +49,9 @@ import { loopRoundPage } from '../testing/loopRoundPage'
 afterEach(cleanup)
 
 describe('a phone run’s page of a goal loop’s round', () => {
-  loopRoundPage(({ runId }) => (
+  loopRoundPage((props) => (
     <OverlayProvider>
-      <ProcessPipeline runId={runId} />
+      <ProcessPipeline {...props} />
     </OverlayProvider>
   ))
 })

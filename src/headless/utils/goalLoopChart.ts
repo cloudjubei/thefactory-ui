@@ -1,5 +1,13 @@
 import type { GoalLoopView } from 'thefactory-tools/types'
-import { goalDay, goalNumber, goalRoundTried, goalStamp, goalTime } from './goalLoopFormat'
+import {
+  goalCapital,
+  goalDay,
+  goalNumber,
+  goalRoundTried,
+  goalStamp,
+  goalTime,
+} from './goalLoopFormat'
+import { goalPausedStep } from './goalLoopPaused'
 import {
   GOAL_LOOP_CHART_DAY_GAP,
   GOAL_LOOP_CHART_END_GAP,
@@ -8,15 +16,16 @@ import {
   GOAL_LOOP_CHART_HOUR_GAP,
   GOAL_LOOP_CHART_MARGINS,
   GOAL_LOOP_CHART_MIN_PLOT,
+  GOAL_LOOP_CHART_PAUSE_GAP,
   GOAL_LOOP_COPY,
   GOAL_ROUND_RESULTS,
+  GOAL_ROUNDS_IN_ORDER,
 } from './goalLoopViewConstants'
 import type {
   GoalLoopChart,
   GoalLoopChartLayout,
   GoalLoopChartPoint,
   GoalLoopLook,
-  GoalRoundResult,
 } from './goalLoopViewTypes'
 
 const HOUR_MS = 60 * 60_000
@@ -27,7 +36,6 @@ const VALUE_TICKS = 4
 const VALUE_STEPS = [1, 2, 2.5, 5, 10]
 const HOUR_STEPS = [1, 2, 3, 6, 12, 24]
 const LABEL_BASELINE = 4
-const RESULTS: readonly GoalRoundResult[] = ['kept', 'dropped', 'void']
 
 function dayStart(at: number, plusDays = 0): number {
   const day = new Date(at)
@@ -41,7 +49,7 @@ function untilOf(loop: GoalLoopView, points: readonly GoalLoopChartPoint[], now:
   return Math.max(over && last ? last.at : now, loop.startedAt + 1)
 }
 
-/** A loop's numbers over time: the kept level, and every round's own mark. Pure. */
+/** A loop's numbers over time: the kept level, and the mark of every round that ended or stands still. Pure. */
 export function goalLoopChart(
   loop: GoalLoopView,
   { now, look }: { now: number; look?: GoalLoopLook | undefined },
@@ -50,21 +58,27 @@ export function goalLoopChart(
   const points = [...loop.rounds]
     .sort((a, b) => a.n - b.n)
     .flatMap((round): GoalLoopChartPoint[] => {
-      if (!round.result) return []
-      const at = round.endedAt ?? round.startedAt
-      if (round.result === 'kept') kept = round.after ?? kept
+      const { paused } = round
+      const result = round.result ?? (paused && 'paused')
+      if (!result) return []
+      const at = round.endedAt ?? paused?.since ?? round.startedAt
+      const why =
+        result === 'paused'
+          ? goalCapital(GOAL_LOOP_COPY.paused.at(goalPausedStep(round)))
+          : round.why
+      if (result === 'kept') kept = round.after ?? kept
       const level = kept ?? round.before
-      const label = GOAL_ROUND_RESULTS[round.result].label
+      const label = GOAL_ROUND_RESULTS[result].label
       return [
         {
           n: round.n,
           at,
-          result: round.result,
+          result,
           value: round.after ?? level,
           level,
           title: `${GOAL_LOOP_COPY.roundName(round.n)} · ${label}`,
           tried: goalRoundTried(round),
-          line: `${round.why} · ${goalStamp(at)}`,
+          line: `${why} · ${goalStamp(at)}`,
         },
       ]
     })
@@ -79,7 +93,7 @@ export function goalLoopChart(
     ...(look && look.at > from && look.at < until ? { look: look.at } : {}),
     from,
     until,
-    legend: RESULTS.map((result) => ({
+    legend: GOAL_ROUNDS_IN_ORDER.map((result) => ({
       result,
       count: points.filter((point) => point.result === result).length,
     }))
@@ -181,6 +195,11 @@ export function goalLoopChartLayout(
     x: x(at),
     y: y(value),
   }))
+  const last = marks.at(-1)
+  const before = marks.at(-2)
+  if (last?.result === 'paused' && before?.y === last.y) {
+    last.x = Math.max(last.x, before.x + GOAL_LOOP_CHART_PAUSE_GAP)
+  }
   const reach = GOAL_LOOP_CHART_END_ROOM_AT_MARK - GOAL_LOOP_CHART_END_ROOM
   const atEdge = marks.some((mark) => mark.x > plot.right - reach)
   const endX = plot.right + (atEdge ? GOAL_LOOP_CHART_END_ROOM_AT_MARK : GOAL_LOOP_CHART_END_ROOM)

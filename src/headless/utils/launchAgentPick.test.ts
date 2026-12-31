@@ -6,6 +6,7 @@ import {
   launchModelChipSlotOf,
   launchAgentPickSuggestionAgent,
   launchAgentPickRunner,
+  launchModelChipOverrides,
   pickLaunchApi,
   pickLaunchCli,
   pickLaunchEffort,
@@ -206,5 +207,45 @@ describe('launchModelChipSlotOf', () => {
     const shown = launchModelChipSlotOf(slot, { runner: 'cli', cliTool: 'codex' })
     expect(shown.onPickCli).toBe(slot.onPickCli)
     expect(shown.onPick).toBe(slot.onPick)
+  })
+})
+
+describe('what a slot hands the app’s model chip', () => {
+  const onPick = () => {}
+  const slot = {
+    model: 'gpt-5',
+    onPick,
+    cli: 'codex',
+    onPickCli: () => {},
+    api: false,
+    onPickApi: () => {},
+    effort: 'high',
+    onPickEffort: () => {},
+  }
+
+  it('is every pick of the run, and nothing a card that keeps no login of its own does not say', () => {
+    const { onPickCli, onPickApi, onPickEffort } = slot
+    expect(launchModelChipOverrides(slot)).toEqual({
+      overrideModel: 'gpt-5',
+      onOverrideModel: onPick,
+      overrideCli: 'codex',
+      onOverrideCli: onPickCli,
+      overrideApi: false,
+      onOverrideApi: onPickApi,
+      overrideEffort: 'high',
+      onOverrideEffort: onPickEffort,
+    })
+  })
+
+  it('takes along an agent’s own login and API model, its note, and that it stands open', () => {
+    const login = { picked: 'login-2', onPick }
+    const apiModel = { picked: 'config-1', onPick }
+    const more = { login, apiModel, note: 'Counts from round 6 on.', startsOpen: true } as const
+    expect(launchModelChipOverrides({ ...slot, ...more })).toMatchObject({
+      overrideLogin: login,
+      overrideApiModel: apiModel,
+      note: 'Counts from round 6 on.',
+      defaultOpen: true,
+    })
   })
 })

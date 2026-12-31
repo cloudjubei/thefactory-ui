@@ -4,7 +4,8 @@ import { client } from '../headless/api/generated/client.gen'
 import type { ReviveGoalLoopErrors } from '../headless/api/generated/types.gen'
 import { GoalLoopStore } from '../headless/hooks/goalLoopStore'
 import { GOAL_LOOP_COPY } from '../headless/utils/goalLoopViewConstants'
-import type { GoalLoopStart } from '../headless/utils/goalLoopViewTypes'
+import { movedGoalAgent } from '../headless/utils/goalLoopAgents'
+import type { GoalAgentDraft, GoalAgentsRefusal } from '../headless/utils/goalLoopViewTypes'
 import { sdkBodyProblems, sdkOperations } from '../headless/utils/testUtils/sdkContract'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { FakeBackendSocket } from './FakeBackendSocket'
@@ -19,6 +20,8 @@ type Act = {
   scene: FakeGoalLoopSceneId
   operation: string
   act: (store: GoalLoopStore) => Promise<unknown>
+  /** Whose refusal stands in the list of agents, not in the header. */
+  of?: GoalAgentsRefusal['of']
 }
 
 const adapter = client.getConfig().adapter
@@ -51,27 +54,68 @@ async function readSignOff(store: GoalLoopStore) {
   await store.readDiff({ from: confirmation.devSha, commit: confirmation.commit })
 }
 
-const start = (agent: GoalLoopStart['agent']) => (store: GoalLoopStore) =>
-  store.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250, agent })
+const start =
+  (...agents: GoalAgentDraft[]) =>
+  (store: GoalLoopStore) =>
+    store.start({ goalId: FAKE_GOAL_ID, spendCapUsd: 250, agents })
 
 const ACTS: readonly Act[] = [
   {
     name: 'Start loop on the API',
     scene: 'none',
     operation: 'StartGoalLoop',
-    act: start({ runner: 'api', llmConfigId: 'config-1', effort: 'high' }),
+    act: start({
+      id: 'agent-0',
+      runner: 'api',
+      llmConfigId: 'config-1',
+      model: 'opus',
+      effort: 'high',
+    }),
   },
   {
     name: 'Start loop on a CLI',
     scene: 'reached',
     operation: 'StartGoalLoop',
     act: start({
+      id: 'agent-0',
       runner: 'cli',
-      cliTool: 'codex',
-      cliModel: 'gpt-5',
-      cliCredentialId: 'login',
+      cli: 'codex',
+      model: 'gpt-5',
+      authCredentialId: 'login',
       effort: 'high',
     }),
+  },
+  {
+    name: 'Start loop on several agents',
+    scene: 'none',
+    operation: 'StartGoalLoop',
+    act: start(
+      { id: 'agent-0', runner: 'cli', cli: 'codex', model: 'gpt-5', authCredentialId: 'login' },
+      {
+        id: 'new-1',
+        runner: 'api',
+        llmConfigId: 'config-1',
+        turnLimit: { limitTurns: true, maxTurns: 90 },
+        spendCapUsd: 100,
+      },
+    ),
+  },
+  {
+    name: 'Save the agents',
+    scene: 'agents',
+    operation: 'SetGoalLoopAgents',
+    of: 'save',
+    act: (store) => {
+      store.editAgents((rows) => movedGoalAgent(rows, rows[2]!.id, 0))
+      return store.saveAgents()
+    },
+  },
+  {
+    name: 'Try an agent again',
+    scene: 'agents-away',
+    operation: 'TryGoalLoopAgentAgain',
+    of: 'try-again',
+    act: (store) => store.tryAgentAgain(store.agentRows()[1]!.id),
   },
   {
     name: 'Stop',
@@ -146,13 +190,14 @@ const SENTENCES: readonly string[] = [
     baseMissing: REFUSED.baseMissing('main'),
     baseSymbolic: REFUSED.baseSymbolic('main', 'dev'),
     goalChanged: REFUSED.goalChanged(['test/a.test.ts']),
-    budget: REFUSED.budget(40),
+    budget: REFUSED.budget,
     noListPrice: REFUSED.noListPrice('opus'),
     agentTwice: REFUSED.agentTwice('Codex · gpt-5'),
-    agentCap: REFUSED.agentCap('Codex · gpt-5', 40),
+    agentCap: REFUSED.agentCap('Codex · gpt-5'),
     agentShareMissing: REFUSED.agentShareMissing('Codex · gpt-5', 'Codex · gpt-5-mini'),
     shortModelName: REFUSED.shortModelName('opus', []),
     modelRoutesItself: REFUSED.modelRoutesItself('auto', []),
+    agentLimitUsed: REFUSED.agentLimitUsed('Codex · gpt-5', 100),
   }),
 ]
 
@@ -177,7 +222,7 @@ describe('the Loop tab against the routes', () => {
     expect([...read, ...made].flatMap(problemsOf)).toEqual([])
   })
 
-  it('leaves out no route of a loop but two: a goal is approved on a card in the project’s chat, and the list of agents has no screen yet', () => {
+  it('leaves out no route of a loop but one: a goal is approved on a card in the project’s chat', () => {
     const all = [...operations].filter(([route]) => /\/goal(s|-loops?)(\/|$)/.test(route))
     const called = new Set([...ACTS, LOOK].map(({ operation }) => operation))
     expect(
@@ -185,7 +230,7 @@ describe('the Loop tab against the routes', () => {
         .map(([, name]) => name)
         .filter((name) => !called.has(name))
         .sort(),
-    ).toEqual(['ApproveGoal', 'GetGoalLoop', 'SetGoalLoopAgents'])
+    ).toEqual(['ApproveGoal', 'GetGoalLoop'])
   })
 
   it.each(ACTS)('$name says every refusal in the backend’s words', async (action) => {
@@ -196,9 +241,26 @@ describe('the Loop tab against the routes', () => {
       if (action.name === 'Approve') await readSignOff(store)
       refuse({ status: [400, 404, 409][i % 3]!, body: { error } })
       expect(await (action.name === 'Approve' ? store.approve() : action.act(store))).toBe(false)
-      expect(store.getState().error).toBe(error)
+      const { error: inHeader, agentsRefusal } = store.getState()
+      expect(action.of ? agentsRefusal : inHeader).toEqual(
+        action.of ? expect.objectContaining({ of: action.of, text: error }) : error,
+      )
       expect(store.shownLoop()).toEqual(before)
     }
+  })
+
+  it('says a refusal at the agent it is about, in the words of the fake and without its count', async () => {
+    const { store } = await openedOn('agents')
+    store.editAgents((rows) =>
+      rows.map((row, at) => (at === 2 ? { ...row, model: 'composer-preview' } : row)),
+    )
+    expect(await store.saveAgents()).toBe(false)
+    expect(store.getState().agentsRefusal).toEqual({
+      of: 'save',
+      id: store.agentRows()[2]!.id,
+      text: REFUSED.noListPrice('composer-preview', ['composer-2.5']),
+    })
+    expect(store.getState().agentsDraft?.rows).toHaveLength(4)
   })
 
   it('says in its own words that a schema refused, where the backend only names the status', async () => {

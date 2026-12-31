@@ -1,6 +1,7 @@
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import type {
   GoalLoopView,
+  GoalRoundStepName,
   GoalRoundView,
   GoalUsualTime,
   GoalWorkAgentView,
@@ -9,7 +10,22 @@ import type {
   GoalWorkView,
 } from 'thefactory-tools/types'
 import { cleanCliToolName } from './cliRunner'
-import { goalClock, goalCost, goalDuration, goalDurationRange, goalTook } from './goalLoopFormat'
+import { goalRoundAgentNames } from './goalLoopAgents'
+import {
+  goalClock,
+  goalCost,
+  goalDuration,
+  goalDurationRange,
+  goalSentence,
+  goalTook,
+} from './goalLoopFormat'
+import {
+  goalPausedRound,
+  goalPausedStep,
+  goalPauseReason,
+  goalRoundGivenUpBy,
+  goalRoundGoesOn,
+} from './goalLoopPaused'
 import {
   GOAL_LIVE_TOOL_WORDS,
   GOAL_LOOP_COPY,
@@ -18,10 +34,16 @@ import {
   GOAL_UNDER_A_MINUTE_MS,
   GOAL_WORK_STATE_LABELS,
 } from './goalLoopViewConstants'
-import type { GoalLoopWork, GoalWorkRow, GoalWorkRowState } from './goalLoopViewTypes'
+import type {
+  GoalAgentModelName,
+  GoalLoopWork,
+  GoalPausedRound,
+  GoalWorkRow,
+  GoalWorkRowState,
+} from './goalLoopViewTypes'
 
 const COPY = GOAL_LOOP_COPY.work
-const { roundName } = GOAL_LOOP_COPY
+const { roundName, paused: PAUSED } = GOAL_LOOP_COPY
 const HOUR_MS = 3_600_000
 
 const { progress: PROGRESS, ended: ENDED } = GOAL_LOOP_TEXT
@@ -91,6 +113,7 @@ type StepContext = {
   isFirst: boolean
   /** Only `live` tells of the round: whether there are earlier times is not known. */
   isLiveAlone: boolean
+  modelName?: GoalAgentModelName | undefined
 }
 
 function testsDetail(doing: GoalWorkDoing, { work, isFirst }: StepContext): string | undefined {
@@ -198,6 +221,33 @@ const withMore = (line: string, more: string | undefined): string =>
 const isGettingReady = ({ steps, machine }: GoalWorkView): boolean =>
   !machine && !steps.some(({ state }) => state === 'now')
 
+const workedOnBy = (
+  round: GoalRoundView | undefined,
+  modelName: GoalAgentModelName | undefined,
+): { by?: string } => {
+  const names = round?.earlier ? goalRoundAgentNames(round, modelName) : []
+  return names.length > 1 ? { by: GOAL_LOOP_COPY.round.agentsInOrder(names) } : {}
+}
+
+/** A row that stands for something paused, whoever sends it on. */
+const pausedRow = (
+  name: string,
+  facts: RowFacts,
+  state: 'wait' | 'hold' = 'wait',
+): GoalWorkRow => ({
+  ...rowOf(name, state, { pill: PAUSED.pill, ...facts }),
+  stateLabel: PAUSED.pill,
+})
+
+/** What stands after the present piece of work: the round that is paused, else the next one. */
+function roundNext(loop: GoalLoopView): GoalWorkRow {
+  const paused = goalPausedRound(loop)
+  if (!paused) return rowOf(roundName(nextRound(loop)), 'next')
+  const when = goalRoundGoesOn(loop, paused)
+  const detail = when ? PAUSED.there(goalPausedStep(paused), when) : PAUSED.kept
+  return pausedRow(roundName(paused.n), { detail })
+}
+
 const roundsEnded = (loop: GoalLoopView): GoalRoundView[] =>
   loop.rounds.filter((round) => round.result).sort((a, b) => a.n - b.n)
 
@@ -246,7 +296,7 @@ function roundLineMore({ work, loop }: StepContext, step: GoalWorkStepView | und
 }
 
 function roundWork(at: StepContext): GoalLoopWork {
-  const { loop, work } = at
+  const { loop, work, modelName } = at
   const { live } = loop
   const n = work.round ?? live?.round ?? nextRound(loop) - 1
   const step = work.steps.find(({ state }) => state === 'now')
@@ -255,6 +305,10 @@ function roundWork(at: StepContext): GoalLoopWork {
   return {
     title,
     ...(live?.tried ? { tried: live.tried } : {}),
+    ...workedOnBy(
+      loop.rounds.find((round) => round.n === n),
+      modelName,
+    ),
     line: withMore(line, roundLineMore(at, step)),
     mood: 'working',
     rows: rowsOf(at, partName),
@@ -337,14 +391,18 @@ function confirmWork(at: StepContext): GoalLoopWork {
       ? COPY.line.with(title, COPY.line.gettingReady)
       : withMore(COPY.line.together(count), at.work.machine ? COPY.line.waitsTurn : undefined),
     mood: 'working',
-    rows: [...rowsOf(at, nameOf), rowOf(COPY.yourSignOff, 'next')],
+    rows: [
+      ...rowsOf(at, nameOf),
+      rowOf(COPY.yourSignOff, 'next'),
+      ...(goalPausedRound(at.loop) ? [roundNext(at.loop)] : []),
+    ],
     you: timeToSignOff(at),
   }
 }
 
-/** The next round, where what is signed off does not reach the target yet. */
+/** The round that follows, where what is signed off does not reach the target yet. */
 const roundAfter = (loop: GoalLoopView, value: number | undefined): GoalWorkRow[] =>
-  value !== undefined && value <= loop.target ? [] : [rowOf(roundName(nextRound(loop)), 'next')]
+  value !== undefined && value <= loop.target ? [] : [roundNext(loop)]
 
 function signOffWork({ loop, work, now }: StepContext): GoalLoopWork {
   const count = keptTogether(loop)
@@ -412,57 +470,95 @@ function agentWaitWords(loop: GoalLoopView, wait: AgentWait, until: number, now:
   return { name, isUp, detail, line: line.nextTry(name, at) }
 }
 
+type PausedFacts = {
+  round: GoalPausedRound
+  /** Whether the person sends it on. */
+  asks: boolean
+  /** What is said at the step it stands at. */
+  facts: RowFacts
+  line?: string
+  modelName: GoalAgentModelName | undefined
+}
+
+/** A round that stands still: its steps, with the one it goes on from open. */
+function pausedWork({ round, asks, facts, line, modelName }: PausedFacts): GoalLoopWork {
+  const { tried, costUsd, estimatedUsd, runId, steps } = round
+  const title = roundName(round.n)
+  const rowAt = (name: GoalRoundStepName, state: GoalRoundView['steps'][number]['state']) => {
+    if (state === 'paused') return pausedRow(name, facts, asks ? 'hold' : 'wait')
+    return rowOf(name, state === 'done' ? 'done' : 'next')
+  }
+  return {
+    title,
+    ...(tried ? { tried } : {}),
+    ...workedOnBy(round, modelName),
+    line: line ?? PAUSED.line(title, goalPausedStep(round)),
+    mood: asks ? 'asks' : 'waits',
+    rows: steps.map(({ name, state }) => rowAt(name, state)),
+    you: asks ? COPY.you.now : COPY.you.notNow,
+    ...(costUsd > 0 ? { cost: goalCost(costUsd, estimatedUsd) } : {}),
+    runId,
+  }
+}
+
+/** The paused round of a loop that waits for the person, or goes on with it in a moment. */
+function standingStill(
+  loop: GoalLoopView,
+  round: GoalPausedRound,
+  { now, modelName }: { now: number; modelName: GoalAgentModelName | undefined },
+): GoalLoopWork {
+  const { waits } = loop
+  const when = goalRoundGoesOn(loop, round)
+  const why = waits ? [goalSentence(goalPauseReason(loop, round))] : []
+  const detail =
+    waits?.kind === 'not-confirmed'
+      ? PAUSED.endsHere
+      : [...why, when ? PAUSED.here(when) : PAUSED.kept].join(' ')
+  const time = waits ? { time: goalDuration(now - round.paused.since) } : {}
+  return pausedWork({ round, asks: waits !== undefined, facts: { ...time, detail }, modelName })
+}
+
 /** The loop with no agent to work: until one can again, or until the person puts one right. */
-function withoutAgent(loop: GoalLoopView, wait: AgentWait, now: number): GoalLoopWork {
+function withoutAgent(
+  loop: GoalLoopView,
+  wait: AgentWait,
+  { now, modelName }: { now: number; modelName: GoalAgentModelName | undefined },
+): GoalLoopWork {
   const { agent, you } = COPY
-  const last = roundsEnded(loop).at(-1)
   const n = nextRound(loop)
-  const lastRow =
-    last?.result === 'void'
-      ? [
-          rowOf(roundName(last.n), 'void', {
-            time: goalDuration((last.endedAt ?? last.startedAt) - last.startedAt),
-            detail: COPY.detail.voidRound,
-          }),
-        ]
-      : []
-  const around = (row: GoalWorkRow) => [...lastRow, row, rowOf(roundName(n), 'next')]
+  const round = goalPausedRound(loop)
   const title = loop.rounds.length > 0 ? COPY.between : COPY.beforeRound(n)
+  const shown = (name: string, line: string, asks: boolean, facts: RowFacts): GoalLoopWork => {
+    if (round) {
+      const detail = facts.detail ? agent.while(name, facts.detail) : goalSentence(name)
+      return pausedWork({ round, asks, line, modelName, facts: { ...facts, detail } })
+    }
+    return {
+      title,
+      line,
+      mood: asks ? 'asks' : 'waits',
+      rows: [rowOf(name, asks ? 'hold' : 'wait', facts), rowOf(roundName(n), 'next')],
+      you: asks ? you.now : you.notNow,
+    }
+  }
   const waitedMs = Math.max(0, now - wait.since)
   const { until, isTold } = wait
   if (until === undefined) {
     const whys = goalAgentsAway(loop)
     const facts = { time: goalDuration(waitedMs), ...(whys ? { detail: whys } : {}) }
-    return {
-      title,
-      line: agent.none,
-      mood: 'asks',
-      rows: around(rowOf(agent.none, 'hold', facts)),
-      you: you.now,
-    }
+    return shown(agent.none, agent.none, true, facts)
   }
   const { name, detail, line, isUp } = agentWaitWords(loop, wait, until, now)
   const wholeMs = Math.max(0, until - wait.since)
-  return {
-    title,
-    line,
-    mood: 'waits',
-    rows: around(
-      rowOf(
-        name,
-        'wait',
-        isTold
-          ? {
-              ...(isUp ? {} : { time: agent.left(goalTook(until - now)) }),
-              detail,
-              bar: share(waitedMs, wholeMs),
-              usual: agent.share(goalDuration(Math.min(waitedMs, wholeMs)), goalDuration(wholeMs)),
-            }
-          : { time: goalDuration(waitedMs), detail },
-      ),
-    ),
-    you: you.notNow,
-  }
+  const facts = isTold
+    ? {
+        ...(isUp ? {} : { time: agent.left(goalTook(until - now)) }),
+        detail,
+        bar: share(waitedMs, wholeMs),
+        usual: agent.share(goalDuration(Math.min(waitedMs, wholeMs)), goalDuration(wholeMs)),
+      }
+    : { time: goalDuration(waitedMs), detail }
+  return shown(name, line, false, facts)
 }
 
 /** Why a loop is over, in a few words, and the rest of it beneath: the tests that changed can be many. */
@@ -473,10 +569,14 @@ function whyOver(line: string): { why: string; detail: string } {
     : { why: line, detail: detail.keptStays }
 }
 
-/** Why each agent that cannot work is away, by its name; empty when nothing says so. Pure. */
-export function goalAgentsAway(loop: Pick<GoalLoopView, 'agents'>): string {
+/** Why each agent that cannot work does not, by its name; empty when nothing says so. Pure. */
+export function goalAgentsAway(loop: Pick<GoalLoopView, 'state' | 'waits' | 'agents'>): string {
   return loop.agents
-    .flatMap(({ name, away }) => (away ? [COPY.agent.reason(name, away.why)] : []))
+    .flatMap((agent) => {
+      const round = goalRoundGivenUpBy(loop, agent)
+      const why = round === undefined ? agent.away?.why : GOAL_LOOP_TEXT.agent.gaveUp(round)
+      return why ? [COPY.agent.reason(agent.name, why)] : []
+    })
     .join(' ')
 }
 
@@ -489,25 +589,37 @@ export function goalLoopWaitsForAgent({ state, waits }: Pick<GoalLoopView, 'stat
  * What a loop does at this moment, step by step, out of its own answer: what
  * that does not hold is left out, never guessed. Absent where the loop has no
  * steps to show: it needs something else of the person, reached its target, or
- * is between two pieces of work. Pure.
+ * is between two pieces of work. A round that stands still is shown at its step,
+ * whatever it waits for. Pure.
  */
-export function goalLoopWork(loop: GoalLoopView, now: number): GoalLoopWork | undefined {
+export function goalLoopWork(
+  loop: GoalLoopView,
+  now: number,
+  modelName?: GoalAgentModelName,
+): GoalLoopWork | undefined {
   const { state, waits, work, live, line } = loop
+  const paused = goalPausedRound(loop)
   if (state === 'stopped' || state === 'ended') {
     const { why, detail } = whyOver(line ?? GOAL_LOOP_COPY.stop.line)
     return {
       title: COPY.nothingRuns,
       line: why,
       mood: 'waits',
-      rows: [{ ...rowOf(why, 'wait', { detail }), stateLabel: GOAL_LOOP_TONES.stopped.label }],
+      rows: [
+        { ...rowOf(why, 'wait', { detail }), stateLabel: GOAL_LOOP_TONES.stopped.label },
+        ...(paused ? [roundNext(loop)] : []),
+      ],
       you: COPY.you.startAgain,
     }
   }
-  if (state === 'needs' && waits?.forAgent) return withoutAgent(loop, waits, now)
+  if (state === 'needs' && waits?.forAgent) return withoutAgent(loop, waits, { now, modelName })
   const told = work ?? (state === 'working' && live ? workOfLive(loop, live) : undefined)
-  if (!told) return undefined
+  if (!told) {
+    if (!paused || state === 'reached') return undefined
+    return standingStill(loop, paused, { now, modelName })
+  }
   const isFirst = loop.rounds.length === 0
-  const at: StepContext = { now, work: told, loop, isFirst, isLiveAlone: !work }
+  const at: StepContext = { now, work: told, loop, isFirst, isLiveAlone: !work, modelName }
   switch (told.at) {
     case 'start':
       return startWork(at)

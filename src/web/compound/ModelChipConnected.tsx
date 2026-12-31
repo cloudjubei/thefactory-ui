@@ -9,8 +9,9 @@ import {
   useAgentRunChipCli,
   useLLMConfigs,
   type ActivityCliModel,
+  type ChatChipCliOverrides,
 } from '../../headless'
-import { useChatChipCli, type ChatChipCliOverrides } from '../../headless/hooks/useChatChipCli'
+import { useChatChipCli } from '../../headless/hooks/useChatChipCli'
 
 export type ModelChipConnectedProps = {
   provider?: string
@@ -30,36 +31,11 @@ export type ModelChipConnectedProps = {
   apiOnly?: boolean
   /** Hover callout for the disabled CLI segment when {@link apiOnly}; falls back to a default. */
   apiOnlyReason?: string
-  /**
-   * Run the chip as a CHOOSER for something else — a run about to start —
-   * rather than as the chat's own binding: it seeds from the chat, shows
-   * `overrideModel`, and reports picks through `onOverrideModel` without ever
-   * changing what the conversation runs on.
-   */
-  overrideModel?: string | undefined
-  onOverrideModel?: (modelId: string) => void
-  /**
-   * The CLI picked for that run, when it differs from the chat's. Paired with
-   * {@link onOverrideModel}: without it, choosing a different CLI in chooser
-   * mode fell through to the chat binding and silently moved the CONVERSATION
-   * onto another agent.
-   */
-  overrideCli?: string | undefined
-  onOverrideCli?: (cli: string, credentialId: string | undefined, model: string | undefined) => void
-  /** The API was picked for that run, over the chat's CLI. */
-  overrideApi?: boolean
-  /**
-   * Switching the chooser to the API reports here. Without it the toggle fell
-   * through to the chat binding and detached the CONVERSATION's agent.
-   */
-  onOverrideApi?: () => void
-  /** The effort picked for that run, over the chat's. */
-  overrideEffort?: string | undefined
-  /** Picking an effort in chooser mode reports here, never changing the chat's. */
-  onOverrideEffort?: (effort: string | undefined) => void
   /** A line the picker opens with — when a pick takes effect, say. */
   note?: string
-}
+  /** Opens with its picker showing. */
+  defaultOpen?: boolean
+} & ChatChipCliOverrides
 
 const ACTIVITY_API_ONLY_REASON =
   'This app’s background jobs run only on an API model — CLI agents aren’t supported here. Pick an API config.'
@@ -92,17 +68,20 @@ function ModelChipWithCli({
   chatContext,
   llm,
   note,
+  defaultOpen,
   ...overrides
 }: {
   chatContext: ChatContext
   llm: ModelChipLlmWiring
   note?: string
+  defaultOpen?: boolean
 } & ChatChipCliOverrides) {
   const cli = useChatChipCli(chatContext, overrides)
   const api = chatChipApiSide(
     {
       ...llm,
       ...(overrides.onOverrideApi ? { onOverrideApi: overrides.onOverrideApi } : {}),
+      ...(overrides.overrideApiModel ? { own: overrides.overrideApiModel } : {}),
     },
     cli.chooser,
   )
@@ -130,7 +109,11 @@ function ModelChipWithCli({
       authWarning={cli.authWarning}
       cliSwitchError={cli.cliSwitchError}
       {...(cli.effort ? { effort: cli.effort } : {})}
+      {...(cli.cliLogins ? { cliLogins: cli.cliLogins } : {})}
+      {...(cli.selectedCliLogin ? { activeCliLogin: cli.selectedCliLogin } : {})}
+      {...(cli.onPickCliLogin ? { onPickCliLogin: cli.onPickCliLogin } : {})}
       {...(note ? { note } : {})}
+      {...(defaultOpen ? { defaultOpen } : {})}
     />
   )
 }
@@ -253,15 +236,9 @@ export default function ModelChipConnected({
   chatContext,
   apiOnly,
   apiOnlyReason,
-  overrideModel,
-  onOverrideModel,
-  overrideCli,
-  onOverrideCli,
-  overrideApi,
-  onOverrideApi,
-  overrideEffort,
-  onOverrideEffort,
   note,
+  defaultOpen,
+  ...overrides
 }: ModelChipConnectedProps) {
   const navigate = useNavigate()
   const { projectId } = useParams<{ projectId: string }>()
@@ -404,15 +381,9 @@ export default function ModelChipConnected({
       <ModelChipWithCli
         chatContext={chatContext}
         llm={llm}
-        overrideModel={overrideModel}
-        {...(onOverrideModel ? { onOverrideModel } : {})}
-        overrideCli={overrideCli}
-        {...(onOverrideCli ? { onOverrideCli } : {})}
-        {...(overrideApi ? { overrideApi } : {})}
-        {...(onOverrideApi ? { onOverrideApi } : {})}
-        overrideEffort={overrideEffort}
-        {...(onOverrideEffort ? { onOverrideEffort } : {})}
+        {...overrides}
         {...(note ? { note } : {})}
+        {...(defaultOpen ? { defaultOpen } : {})}
       />
     )
   }

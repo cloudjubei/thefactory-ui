@@ -6,7 +6,7 @@ import {
   goalLoopChartLayout,
   goalLoopChartRoundAt,
   type GoalLoopChart,
-  type GoalRoundResult,
+  type GoalRoundShown,
 } from '../../../headless'
 import { useElementSize } from '../chat/signoff/useElementSize'
 
@@ -18,10 +18,11 @@ export type GoalLoopChartViewProps = {
 const MARK_RADIUS = 4.5
 const MARK_RADIUS_HOVERED = 6
 const CROSS_ARM = 3.5
+const PAUSE_GAP = 2.2
 const TIP_WIDTH = 240
 const TICK_CLASS = 'fill-(--text-muted) text-[11px] tabular-nums'
 
-/** A round's mark on the chart: its shape and its colour both say how it ended. */
+/** A round's mark on the chart: its shape and its colour both say how it stands. */
 function ChartMark({
   x,
   y,
@@ -30,7 +31,7 @@ function ChartMark({
 }: {
   x: number
   y: number
-  result: GoalRoundResult
+  result: GoalRoundShown
   r?: number
 }) {
   if (result === 'kept') {
@@ -56,6 +57,26 @@ function ChartMark({
         strokeWidth="1.5"
         strokeDasharray="2 2"
       />
+    )
+  }
+  if (result === 'paused') {
+    return (
+      <>
+        <rect
+          x={x - PAUSE_GAP}
+          y={y - 2}
+          width={2 * PAUSE_GAP}
+          height={4}
+          fill="var(--surface-raised)"
+        />
+        <path
+          d={`M${x - PAUSE_GAP} ${y - r + 1}v${2 * r - 2}M${x + PAUSE_GAP} ${y - r + 1}v${2 * r - 2}`}
+          stroke="var(--text-secondary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
     )
   }
   const arm = CROSS_ARM + (r - MARK_RADIUS)

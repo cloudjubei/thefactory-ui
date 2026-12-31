@@ -10,6 +10,7 @@ import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import GoalAgentsList from './GoalAgentsList'
 import GoalLoopCard from './GoalLoopCard'
 import GoalLoopLink from './GoalLoopLink'
 import GoalLoopText from './GoalLoopText'
@@ -17,11 +18,12 @@ import GoalLoopTile from './GoalLoopTile'
 
 export interface GoalLoopStartCardProps {
   start: UseGoalLoop['start']
-  /** The app's launch chooser: the agent every round works on. */
+  /** The app's launch chooser: it picks for one agent of the list alone. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
 }
 
 const WORDS = GOAL_LOOP_COPY.start
+const AGENTS = GOAL_LOOP_COPY.agents
 
 function Labelled({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -35,7 +37,8 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
-  const { theme } = useNativeTheme()
+  const { theme, status } = useNativeTheme()
+  const { rule } = start.agents
   return (
     <View
       style={{
@@ -73,35 +76,44 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
           </Pressable>
         ))}
       </Labelled>
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          columnGap: nativeSpace[16],
-          rowGap: nativeSpace[8],
-        }}
-      >
-        {renderModelChip ? (
-          <Labelled label={WORDS.agent}>{renderModelChip(start.modelChip)}</Labelled>
-        ) : null}
-        <Labelled label={WORDS.budget}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
-            <GoalLoopText>$</GoalLoopText>
-            <Input
-              style={{ width: 110 }}
-              keyboardType="decimal-pad"
-              accessibilityLabel={WORDS.budget}
-              value={start.budget}
-              placeholder={GOAL_LOOP_BUDGET_PLACEHOLDER}
-              disabled={start.busy}
-              onChangeText={start.setBudget}
-              onSubmitEditing={() => {
-                if (start.canStart) void start.go()
-              }}
-            />
-          </View>
+      <View pointerEvents={start.busy ? 'none' : 'auto'}>
+        <Labelled label={rule ? AGENTS.titled(AGENTS.title, rule) : WORDS.agent}>
+          <GoalAgentsList
+            inForm
+            list={start.agents}
+            {...(renderModelChip ? { renderModelChip } : {})}
+          />
         </Labelled>
       </View>
+      <Labelled label={WORDS.budget}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: nativeSpace[3],
+          }}
+        >
+          <GoalLoopText>$</GoalLoopText>
+          <Input
+            style={{ width: 110 }}
+            keyboardType="decimal-pad"
+            accessibilityLabel={WORDS.budget}
+            value={start.budget}
+            placeholder={GOAL_LOOP_BUDGET_PLACEHOLDER}
+            disabled={start.busy}
+            onChangeText={start.setBudget}
+            onSubmitEditing={() => {
+              if (start.canStart) void start.go()
+            }}
+          />
+          {start.budgetHint ? (
+            <GoalLoopText size={12} style={{ color: status.stuck.softFg }}>
+              {start.budgetHint}
+            </GoalLoopText>
+          ) : null}
+        </View>
+      </Labelled>
       <View style={{ flexDirection: 'row' }}>
         <Button size="sm" disabled={!start.canStart} onPress={() => void start.go()}>
           {start.busy ? WORDS.starting : WORDS.button}
@@ -113,7 +125,7 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
 
 /**
  * Native peer of web's `GoalLoopStartCard`: what a loop is, and its start — one of
- * the approved goals, the agent, and the budget, without which it does not start.
+ * the approved goals, its agents in their order, and the budget, without which it does not start.
  * Opened by “New loop”, it leads back to the loop before it.
  */
 export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {

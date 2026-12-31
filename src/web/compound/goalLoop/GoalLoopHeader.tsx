@@ -1,15 +1,23 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
-import { GOAL_LOOP_COPY, type GoalLoopHeaderView } from '../../../headless'
+import {
+  GOAL_LOOP_COPY,
+  runModelLabel,
+  type GoalAgentsLine as GoalAgentsLineView,
+  type GoalLoopHeaderView,
+} from '../../../headless'
 import { IconChat, IconPlay } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import HeaderBar from '../HeaderBar'
 import RunModelChip from '../chat/signoff/RunModelChip'
 import ToneBadge from '../chips/ToneBadge'
+import GoalAgentsLine from './GoalAgentsLine'
 import GoalLoopTile from './GoalLoopTile'
 
 export type GoalLoopHeaderProps = {
   header: GoalLoopHeaderView
+  /** The loop's agents in one line under it, and what opens their list; the agent's own chip does too. */
+  agents?: { line: GoalAgentsLineView; open: () => void }
   /** Opens the project's chat; no button without it. */
   onAsk?: () => void
   /** Stop asks first: this only opens the question. */
@@ -52,10 +60,12 @@ function HeaderButton({
 /**
  * The loop's header: its name and state, since when it runs, what it does now in
  * one line, its agent, and Stop — which asks under the header before anything
- * ends — or, once it is over without its target, Start again and New loop.
+ * ends — or, once it is over without its target, Start again and New loop. Under
+ * it stand its agents in their order.
  */
 export default function GoalLoopHeader({
   header,
+  agents,
   onAsk,
   onRequestStop,
   onConfirmStop,
@@ -109,7 +119,19 @@ export default function GoalLoopHeader({
       }
       trailing={
         <>
-          <RunModelChip model={header.agent} />
+          {agents ? (
+            <button
+              type="button"
+              onClick={agents.open}
+              title={GOAL_LOOP_COPY.agents.showHint}
+              aria-label={GOAL_LOOP_COPY.agents.show(runModelLabel(header.agent) ?? '')}
+              className="rounded-full hover:brightness-95 dark:hover:brightness-125"
+            >
+              <RunModelChip model={header.agent} isPlain />
+            </button>
+          ) : (
+            <RunModelChip model={header.agent} />
+          )}
           {onAsk ? (
             <HeaderButton label={ask} onClick={onAsk}>
               <IconChat className="size-4" />
@@ -156,6 +178,7 @@ export default function GoalLoopHeader({
           {error}
         </Alert>
       ) : null}
+      {agents ? <GoalAgentsLine line={agents.line} onOpen={agents.open} /> : null}
     </HeaderBar>
   )
 }

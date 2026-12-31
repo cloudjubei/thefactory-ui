@@ -187,6 +187,18 @@ describe('stepsStripView — steps accepted unchecked', () => {
 })
 
 describe('processRunStripEntries', () => {
+  it('marks where the round of a goal loop stands still as paused, not as done', () => {
+    const r = run({
+      status: 'cancelled',
+      ledger: [entry('impl'), entry('verify', { outcome: 'unchecked' })],
+    })
+    const at = (isRoundPaused: boolean) =>
+      processRunStripEntries(r, undefined, isRoundPaused).find((e) => e.key === 'verify')
+    expect(at(true)).toMatchObject({ phase: 'current', tone: 'queued' })
+    expect(at(true)?.label).toMatch(/ · paused$/)
+    expect(at(false)?.phase).toBe('done')
+  })
+
   it('marks the step whose agent paused as paused, needing the person', () => {
     const r = {
       ...run({

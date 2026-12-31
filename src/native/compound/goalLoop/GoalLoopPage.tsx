@@ -5,6 +5,7 @@ import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import Alert, { useAlertTextStyle } from '../../primitives/Alert'
 import Spinner from '../../primitives/Spinner'
+import GoalAgentsPanelView from './GoalAgentsPanelView'
 import GoalLoopBanner from './GoalLoopBanner'
 import GoalLoopCard from './GoalLoopCard'
 import GoalLoopChartView from './GoalLoopChartView'
@@ -23,7 +24,7 @@ import GoalSignOffPanelView from './GoalSignOffPanelView'
 
 export interface GoalLoopPageProps {
   loop: UseGoalLoop
-  /** The app's launch chooser: the agent a new loop works on. */
+  /** The app's launch chooser: it picks for one agent of the loop's list alone. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
   /** Opens the process of the round at work. */
   onOpenRun?: (runId: string) => void
@@ -71,8 +72,8 @@ function NoChart({ children }: { children: string }) {
  * Native peer of web's `GoalLoopPage`, in one column and its narrow order: what
  * needs the person, what works now, what changed since they last looked, the
  * loop's figures, its number over time, every round, and the goal it is held to. A
- * loop that waits for the person or reached its target leads with a banner; a round
- * and a sign-off open over the page. Without a loop it is the start of one.
+ * loop that waits for the person or reached its target leads with a banner; its
+ * agents, a round and a sign-off open over the page. Without a loop it is the start of one.
  */
 export default function GoalLoopPage({
   loop,
@@ -81,7 +82,7 @@ export default function GoalLoopPage({
   onAsk,
 }: GoalLoopPageProps) {
   const { theme } = useNativeTheme()
-  const { dashboard, panel, error } = loop
+  const { dashboard, panel, agents, error } = loop
   const surface = { flex: 1, backgroundColor: theme.surface.base }
 
   if (!dashboard) {
@@ -110,6 +111,7 @@ export default function GoalLoopPage({
     <View style={surface}>
       <GoalLoopHeader
         header={dashboard.header}
+        {...(agents ? { agents } : {})}
         {...(onAsk ? { onAsk } : {})}
         onRequestStop={loop.requestStop}
         onConfirmStop={() => void loop.confirmStop()}
@@ -153,6 +155,9 @@ export default function GoalLoopPage({
         <GoalLoopRounds rounds={loop.rounds} onOpenRound={loop.openRound} />
         <GoalLoopGoal goal={dashboard.goal} />
       </ScrollView>
+      {agents?.isOpen ? (
+        <GoalAgentsPanelView agents={agents} {...(renderModelChip ? { renderModelChip } : {})} />
+      ) : null}
       {panel?.kind === 'round' ? (
         <GoalRoundPanelView
           round={panel}

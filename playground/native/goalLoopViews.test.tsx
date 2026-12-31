@@ -21,14 +21,13 @@ vi.mock('react-native-svg', () => ({
   Text: 'text',
 }))
 
-vi.mock('../scenes/deployment', () => ({ Chip: () => null }))
-
 import { DESIGN_PLAYGROUND_BUSY_ATTRIBUTE } from 'thefactory-tools/constants'
 import type { ProcessRun } from 'thefactory-tools/types'
 import { PROCESS_TURN_LIMIT_EDIT_LABEL, processRunManagerView } from 'thefactory-ui/headless'
 import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
 import ProcessPipeline from '../../src/native/compound/process/ProcessPipeline'
 import { GOAL_LOOP_SCENES } from '../scenes/goalLoop'
+import { AGY } from '../scenes/goalAgentFixtures'
 import { GOAL_ROUND_RUN } from '../scenes/goalRoundFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import { GOAL_LOOP_NATIVE_STATES, GOAL_LOOP_VIEWS } from './goalLoopViews'
@@ -109,7 +108,10 @@ async function settled(): Promise<string> {
  * after the effects of the render that turned the button on, and jsdom is slow
  * enough for the scene's own press on Approve to come before them: it is made again.
  */
-async function wordsOf(scene: ReactNode, again?: string): Promise<string[]> {
+async function wordsOf(
+  scene: ReactNode,
+  { again, closeChooser }: { again?: string; closeChooser?: () => void } = {},
+): Promise<string[]> {
   render(<>{scene}</>)
   let words = await settled()
   const missed = again && screen.queryByRole('button', { name: again })
@@ -117,9 +119,21 @@ async function wordsOf(scene: ReactNode, again?: string): Promise<string[]> {
     fireEvent.click(missed)
     words = await settled()
   }
+  if (closeChooser) {
+    closeChooser()
+    words = await settled()
+  }
   cleanup()
   return words.split(' ')
 }
+
+/** The states that stand with the app's chooser open, which each client brings: it is closed before the words are read. */
+const WITH_CHOOSER = ['chooser', 'ended']
+const closeWebChooser = () => fireEvent.keyDown(document.body, { key: 'Escape' })
+const closeSheet = () => fireEvent.click(screen.getAllByLabelText('Dismiss sheet').at(-1)!)
+
+/** A menu comes as a sheet on a phone, with the agent as its title. */
+const SHEET_TITLES: Readonly<Record<string, string>> = { menu: AGY }
 
 describe('the Loop tab on a phone', () => {
   it.each(GOAL_LOOP_SCENES.map((scene) => [scene.id, scene] as const))(
@@ -137,16 +151,28 @@ describe('the Loop tab on a phone', () => {
     'says word for word what the web page says: %s, %s',
     async (id, stateId, state) => {
       const view = GOAL_LOOP_VIEWS.find((v) => v.id === id)!
-      const web = await wordsOf(state.render())
-      const native = await wordsOf(
-        view.render(new URLSearchParams({ state: stateId })),
-        stateId.startsWith('approv') ? 'Approve' : undefined,
-      )
+      const isAgents = id === 'goal-loop-agents'
+      const hasChooser = isAgents && WITH_CHOOSER.includes(stateId)
+      const web = await wordsOf(state.render(), hasChooser ? { closeChooser: closeWebChooser } : {})
+      const title = isAgents ? (SHEET_TITLES[stateId]?.split(' ') ?? []) : []
+      const native = await wordsOf(view.render(new URLSearchParams({ state: stateId })), {
+        ...(stateId.startsWith('approv') ? { again: 'Approve' } : {}),
+        ...(hasChooser ? { closeChooser: closeSheet } : {}),
+      })
       expect(native.length).toBeGreaterThan(5)
-      expect(native).toEqual(web)
+      expect(native).toEqual([...web, ...title].sort())
     },
     30000,
   )
+
+  it('opens the chooser of one agent of the list with the logins of its CLI and from when a pick counts', async () => {
+    const view = GOAL_LOOP_VIEWS.find((v) => v.id === 'goal-loop-agents')!
+    render(<>{view.render(new URLSearchParams({ state: 'chooser' }))}</>)
+    await settled()
+    expect(screen.getByText('Select model')).toBeTruthy()
+    expect(screen.getByText('Login')).toBeTruthy()
+    expect(screen.getAllByText('Counts from round 17 on.', { exact: false })).not.toHaveLength(0)
+  }, 30000)
 
   it('marks the run of a round in the list of runs with its loop’s own line, and leads back to the loop from its page', async () => {
     const view = GOAL_LOOP_VIEWS.find((v) => v.id === 'goal-round-run')!

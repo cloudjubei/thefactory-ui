@@ -1,5 +1,7 @@
 import { formatCostUSD } from './costDetails'
 import {
+  GOAL_LOOP_BUDGET_CENTS_COMMA,
+  GOAL_LOOP_BUDGET_PATTERN,
   GOAL_LOOP_COPY,
   GOAL_LOOP_NO_NUMBER,
   GOAL_UNDER_A_MINUTE_MS,
@@ -16,6 +18,16 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+
+/** The first letter as a sentence begins with it. Pure. */
+export function goalCapital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** A text that ends as a sentence does. Pure. */
+export function goalSentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`
+}
 
 /** What a round tried, or its number while it has said nothing of it: its agent never started. Pure. */
 export function goalRoundTried({ n, tried }: { n: number; tried: string }): string {
@@ -37,6 +49,14 @@ export function goalCost(usd: number, estimatedUsd?: number): string {
 export function goalBudget(usd: number): string {
   const digits = Number.isInteger(usd) ? 0 : 2
   return `$${usd.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+}
+
+/** A typed budget in dollars, its cents and thousands commas read: `$1,250.50`, or `250,50` from a keypad with no point. Anything else is none. Pure. */
+export function goalBudgetOf(text: string): number | undefined {
+  const typed = text.trim().replace(GOAL_LOOP_BUDGET_CENTS_COMMA, '$1.$2')
+  const [, amount] = GOAL_LOOP_BUDGET_PATTERN.exec(typed) ?? []
+  const usd = Number(amount?.replace(/,/g, ''))
+  return usd > 0 ? usd : undefined
 }
 
 /** What was spent, to the dollar: `$258`. Pure. */

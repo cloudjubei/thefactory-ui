@@ -1,6 +1,7 @@
 import type { GoalLoopAnswer } from 'thefactory-tools/types'
+import type { ReactNode } from 'react'
 import { Dimensions, View } from 'react-native'
-import type { RunModel } from 'thefactory-ui/headless'
+import { CliConfigsProvider } from 'thefactory-ui/headless'
 import {
   fakeGoalLoopDiffOf,
   fakeGoalLoopScene,
@@ -9,12 +10,24 @@ import {
 import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
 import { fakeProcessRunsMatching } from '../../src/fakeBackend/fixtures/processRuns'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
-import RunModelChip from '../../src/native/compound/chat/signoff/RunModelChip'
+import { ModelChip } from '../../src/native/compound/ModelChip'
 import ProcessPipeline from '../../src/native/compound/process/ProcessPipeline'
+import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { OverlayProvider } from '../../src/native/primitives/Overlay'
 import LoopView from '../../src/native/screens/LoopView'
 import ProcessRunsView from '../../src/native/screens/ProcessRunsView'
-import { GOAL_ROUND_RUN } from '../scenes/goalRoundFixtures'
+import {
+  AGY,
+  CODEX,
+  CODEX_MINI,
+  CURSOR,
+  GOAL_AGENT_CLI_ROUTES,
+  goalAgentChipProps,
+  LIMIT_USED,
+  NO_LIST_PRICE,
+  ON_ONE_LOGIN,
+} from '../scenes/goalAgentFixtures'
+import { GOAL_ROUND_RUN, PAUSED_ROUND_RUN } from '../scenes/goalRoundFixtures'
 import {
   Acted,
   FixtureRefusal,
@@ -28,9 +41,10 @@ const LOOP_ROUTE = '/api/v1/projects/{projectId}/goal-loop'
 const DIFF_ROUTE = 'POST /api/v1/projects/{projectId}/git/diff-summary'
 const GO_ON_ROUTE = 'POST /api/v1/goal-loops/{loopId}/go-on'
 const SIGN_OFF_ROUTE = 'POST /api/v1/goal-loops/{loopId}/sign-off'
+const BUDGET_ROUTE = 'POST /api/v1/goal-loops/{loopId}/budget'
+const AGENTS_ROUTE = 'POST /api/v1/goal-loops/{loopId}/agents'
 const NOW = () => FAKE_GOAL_LOOP_NOW
 const noop = () => {}
-const MODEL: RunModel = { tool: undefined, tag: 'API', model: 'Opus 5.5', effort: undefined }
 
 /** One state of the web scene of the same id, on a phone. */
 export type GoalLoopNativeState = {
@@ -69,8 +83,15 @@ const TOO_LARGE: FixtureRoutes[string] = (_params, _query, body) => {
 }
 
 const REVIEW: SceneStep = { press: 'Review' }
+const CHANGE: SceneStep = { press: 'Change' }
+const more = (name: string): SceneStep => ({ press: `More for ${name}` })
+const MOVE_UP: SceneStep = { press: 'Move up' }
+const limitOf = (name: string): SceneStep => ({ press: `Spending limit of ${name}` })
+/** Closes the chooser an added agent opens with. */
+const BESIDE_SHEET: SceneStep = { press: 'Dismiss sheet' }
+const LIMIT = 'Spending limit in dollars'
 
-/** The states of the web scenes `goal-loop`, `goal-loop-round` and `goal-loop-sign-off`, by scene and id. */
+/** The states of the web scenes `goal-loop`, `goal-loop-round`, `goal-loop-sign-off` and `goal-loop-agents`, by scene and id. */
 export const GOAL_LOOP_NATIVE_STATES: Readonly<
   Record<string, Readonly<Record<string, GoalLoopNativeState>>>
 > = {
@@ -83,6 +104,7 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     working: { answer: at('working') },
     machine: { answer: at('machine') },
     'agent-away': { answer: at('agent-away') },
+    'handed-on': { answer: at('handed-on') },
     limit: { answer: at('limit') },
     'next-try': { answer: at('next-try') },
     'no-agent': { answer: at('no-agent') },
@@ -91,6 +113,7 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     'stop-asked': { answer: at('working'), steps: [{ press: 'Stop the loop' }] },
     between: { answer: at('between') },
     needs: { answer: at('needs') },
+    'needs-paused': { answer: at('needs-paused') },
     'not-brought-in': { answer: at('not-brought-in') },
     'host-fault': { answer: at('host-fault') },
     'not-started': { answer: at('not-started') },
@@ -102,6 +125,12 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     },
     'not-confirmed': { answer: at('not-confirmed') },
     budget: { answer: at('budget') },
+    'budget-added': {
+      answer: at('budget'),
+      steps: [{ press: 'Add $250' }],
+      routes: { [BUDGET_ROUTE]: ON_ITS_WAY },
+    },
+    'budget-between': { answer: at('budget-between') },
     reached: { answer: at('reached') },
     'new-loop': { answer: at('reached'), steps: [{ press: 'New loop' }] },
     stopped: { answer: at('stopped') },
@@ -128,6 +157,11 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     },
     path: { answer: at('needs'), steps: [{ press: 'Accept symbol names' }] },
     void: { answer: at('needs'), steps: [{ press: 'Read JSON imports' }] },
+    paused: { answer: at('budget'), steps: [{ press: 'Follow callbacks stored' }] },
+    'several-agents': {
+      answer: at('handed-on'),
+      steps: [{ press: 'Follow dynamic imports' }],
+    },
   },
   'goal-loop-sign-off': {
     open: { answer: at('needs'), steps: [REVIEW] },
@@ -143,6 +177,11 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     },
     'too-large': { answer: at('needs'), steps: [REVIEW], routes: { [DIFF_ROUTE]: TOO_LARGE } },
     reject: { answer: at('needs'), steps: [REVIEW, { press: 'Reject' }] },
+    'beside-paused': { answer: at('needs-paused'), steps: [REVIEW] },
+    'reject-beside-paused': {
+      answer: at('needs-paused'),
+      steps: [REVIEW, { press: 'Reject' }],
+    },
     'pasted-answer': { answer: at('needs-pasted'), steps: [REVIEW] },
     'not-brought-in': { answer: at('not-brought-in'), steps: [REVIEW] },
     approved: {
@@ -161,38 +200,114 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
       },
     },
   },
+  'goal-loop-agents': {
+    line: { answer: at('agents') },
+    list: { answer: at('agents'), steps: [CHANGE] },
+    one: { answer: at('building'), steps: [CHANGE] },
+    menu: { answer: at('agents'), steps: [CHANGE, more(AGY)] },
+    chooser: { answer: at('agents'), steps: [CHANGE, { press: 'Codex · GPT-5.3 Codex' }] },
+    changed: {
+      answer: at('agents'),
+      steps: [CHANGE, more(CURSOR), MOVE_UP, more(CURSOR), MOVE_UP],
+    },
+    saved: {
+      answer: at('agents'),
+      steps: [CHANGE, more(CURSOR), MOVE_UP, { press: 'Save' }],
+      routes: { [AGENTS_ROUTE]: ON_ITS_WAY },
+    },
+    'unsaved-line': {
+      answer: at('agents'),
+      steps: [CHANGE, more(CURSOR), MOVE_UP, { press: 'Close' }],
+    },
+    refused: {
+      answer: at('agents'),
+      steps: [CHANGE, more(CODEX), MOVE_UP, { press: 'Save' }],
+      routes: { [AGENTS_ROUTE]: NO_LIST_PRICE },
+    },
+    limit: {
+      answer: at('agents'),
+      steps: [CHANGE, limitOf(CODEX), { fill: LIMIT, value: '30' }],
+    },
+    turns: { answer: at('agents'), steps: [CHANGE, more(CODEX), { press: 'Turns per step' }] },
+    'limit-missing': {
+      answer: ON_ONE_LOGIN,
+      steps: [CHANGE, limitOf(CODEX_MINI), { press: 'No limit' }],
+    },
+    'limit-used': { answer: LIMIT_USED, steps: [CHANGE] },
+    'for-paused': { answer: at('agents-away'), steps: [CHANGE, more(CURSOR), MOVE_UP] },
+    'all-away': { answer: at('agents-away'), steps: [CHANGE] },
+    ended: { answer: at('stopped'), steps: [CHANGE, { press: 'Add agent' }] },
+    'start-several': {
+      answer: at('none'),
+      steps: [
+        { press: 'Add agent' },
+        BESIDE_SHEET,
+        limitOf('Claude Code'),
+        { press: 'Cancel' },
+        { press: 'Add agent' },
+        limitOf('Cursor'),
+        { fill: LIMIT, value: '100' },
+        { press: 'Set' },
+        BESIDE_SHEET,
+        { fill: 'Budget (required)', value: '500' },
+      ],
+    },
+  },
 }
 
 const TITLES: Readonly<Record<string, string>> = {
   'goal-loop': 'Loop tab',
   'goal-loop-round': 'Loop tab: a round',
   'goal-loop-sign-off': 'Loop tab: the sign-off',
+  'goal-loop-agents': 'Loop tab: its agents',
 }
 
 function Loop({ answer, steps = [], routes = {} }: GoalLoopNativeState) {
   const diffOf: FixtureRoutes[string] = (_params, _query, body) =>
     fakeGoalLoopDiffOf(answer().loop, body as { baseRef: string; headRef: string })
   return (
-    <OnFixtures routes={{ [LOOP_ROUTE]: answer, [DIFF_ROUTE]: diffOf, ...routes }}>
-      <Acted steps={steps}>
-        <View style={{ height: Dimensions.get('window').height }}>
-          <OverlayProvider>
-            <LoopView
-              projectId={FAKE_PROJECT_ID}
-              now={NOW}
-              renderModelChip={() => (
-                <View testID="app-model-chip">
-                  <RunModelChip model={MODEL} />
-                </View>
-              )}
-              onOpenRun={noop}
-              onAsk={noop}
-            />
-          </OverlayProvider>
-        </View>
-      </Acted>
+    <OnFixtures
+      routes={{ [LOOP_ROUTE]: answer, [DIFF_ROUTE]: diffOf, ...GOAL_AGENT_CLI_ROUTES, ...routes }}
+    >
+      <CliConfigsProvider>
+        <Acted steps={steps}>
+          <View style={{ height: Dimensions.get('window').height }}>
+            <OverlayProvider>
+              <LoopView
+                projectId={FAKE_PROJECT_ID}
+                now={NOW}
+                renderModelChip={(slot) => (
+                  <View testID="app-model-chip" style={{ maxWidth: '100%' }}>
+                    <ModelChip {...goalAgentChipProps(slot)} />
+                  </View>
+                )}
+                onOpenRun={noop}
+                onAsk={noop}
+              />
+            </OverlayProvider>
+          </View>
+        </Acted>
+      </CliConfigsProvider>
     </OnFixtures>
   )
+}
+
+/** The page's own ground, which the app draws behind it. */
+function OnPage({ children }: { children: ReactNode }) {
+  const { theme } = useNativeTheme()
+  return (
+    <View
+      style={{ minHeight: Dimensions.get('window').height, backgroundColor: theme.surface.base }}
+    >
+      {children}
+    </View>
+  )
+}
+
+/** The run of the round that stands still, as its loop's budget is used up. */
+const PAUSED_ROUTES: FixtureRoutes = {
+  [LOOP_ROUTE]: at('budget'),
+  [`/api/v1/process-runs/${PAUSED_ROUND_RUN.id}`]: () => PAUSED_ROUND_RUN,
 }
 
 const RUN_ROUTES: FixtureRoutes = {
@@ -202,9 +317,9 @@ const RUN_ROUTES: FixtureRoutes = {
 }
 
 /**
- * The Loop tab on a phone, `?view=goal-loop|goal-loop-round|goal-loop-sign-off&state=` one of
- * the web scene's of the same id, and the Loop chip where a round's run is shown:
- * `?view=goal-round-run&state=list|page`.
+ * The Loop tab on a phone, `?view=goal-loop|goal-loop-round|goal-loop-sign-off|goal-loop-agents&state=`
+ * one of the web scene's of the same id, and the Loop chip where a round's run is shown:
+ * `?view=goal-round-run&state=list|page|paused`.
  */
 export const GOAL_LOOP_VIEWS: readonly NativeView[] = [
   ...Object.entries(GOAL_LOOP_NATIVE_STATES).map(([id, states]) => ({
@@ -217,14 +332,21 @@ export const GOAL_LOOP_VIEWS: readonly NativeView[] = [
   {
     id: 'goal-round-run',
     title: 'A round of a goal loop: its row and its page',
-    render: (address) => (
-      <OnFixtures routes={RUN_ROUTES}>
-        {address.get('state') === 'page' ? (
-          <ProcessPipeline runId={GOAL_ROUND_RUN.id} onOpenLoop={noop} />
-        ) : (
-          <ProcessRunsView projectId={FAKE_PROJECT_ID} onSelectRun={noop} onOpenSettings={noop} />
-        )}
-      </OnFixtures>
-    ),
+    render: (address) =>
+      address.get('state') === 'paused' ? (
+        <OnFixtures routes={PAUSED_ROUTES}>
+          <OnPage>
+            <ProcessPipeline runId={PAUSED_ROUND_RUN.id} onOpenLoop={noop} />
+          </OnPage>
+        </OnFixtures>
+      ) : (
+        <OnFixtures routes={RUN_ROUTES}>
+          {address.get('state') === 'page' ? (
+            <ProcessPipeline runId={GOAL_ROUND_RUN.id} onOpenLoop={noop} />
+          ) : (
+            <ProcessRunsView projectId={FAKE_PROJECT_ID} onSelectRun={noop} onOpenSettings={noop} />
+          )}
+        </OnFixtures>
+      ),
   },
 ]

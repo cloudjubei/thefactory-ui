@@ -9,12 +9,12 @@ import {
   type CliAuthWarning,
 } from '../../headless/utils/cliRunner'
 import { modelChipLabel, modelChipProviderLabel } from '../../headless/utils/modelChip'
-import { MODEL_CHIP_OFF } from '../../headless/utils/modelChipConstants'
+import { MODEL_CHIP_LOGIN, MODEL_CHIP_OFF } from '../../headless/utils/modelChipConstants'
 import type { ModelChipOff } from '../../headless/utils/modelChipTypes'
 import { effortDefaultLabel, effortLevelLabel } from '../../headless/utils/modelEffort'
 import { EFFORT_SWITCH_LABEL } from '../../headless/utils/modelEffortConstants'
 import type { ModelEffortSwitch } from '../../headless/utils/modelEffortTypes'
-import { nativePalette, nativeRadii, nativeSpace } from '../../tokens/native'
+import { nativeAlpha, nativePalette, nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import BottomSheet from '../primitives/BottomSheet'
 
@@ -60,6 +60,11 @@ export interface ModelChipProps {
   cliModels?: ModelInfo[]
   /** Select which CLI model backs the chat. */
   onPickCliModel?: (modelId: string) => void
+  /** The stored logins of the active CLI; a list under its models once there are several. */
+  cliLogins?: { id: string; label: string }[]
+  activeCliLogin?: string
+  /** Select the login the chosen work runs on. */
+  onPickCliLogin?: (credentialId: string) => void
   /** Recently-selected CLI agent+model picks; rendered as a quick-pick list in the CLI panel. */
   recentCliModels?: ActivityCliModel[]
   /** Apply a recents entry as the CLI selection. */
@@ -78,6 +83,8 @@ export interface ModelChipProps {
   effort?: ModelEffortSwitch
   /** A model for a job that may run on none: adds Off beside API and CLI. */
   off?: ModelChipOff
+  /** Stands with its picker open at first. */
+  defaultOpen?: boolean
 }
 
 const PROVIDER_DOTS: Record<string, string> = {
@@ -165,6 +172,60 @@ function PickerItem({
   )
 }
 
+function FieldLabel({ children }: { children: string }) {
+  const { theme } = useNativeTheme()
+  return (
+    <Text
+      style={{
+        fontSize: 10,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+        color: theme.text.secondary,
+        paddingHorizontal: nativeSpace[3],
+        paddingBottom: nativeSpace[1],
+      }}
+    >
+      {children}
+    </Text>
+  )
+}
+
+function ChoiceItem({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string
+  selected: boolean
+  onPress: () => void
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <Pressable
+      accessibilityRole="menuitem"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: nativeSpace[4],
+        minHeight: 44,
+        paddingVertical: nativeSpace[2],
+        paddingHorizontal: nativeSpace[3],
+        borderRadius: nativeRadii[3],
+        backgroundColor: pressed
+          ? theme.surface.hover
+          : selected
+            ? theme.surface.muted
+            : 'transparent',
+      })}
+    >
+      <Text style={{ flex: 1, fontSize: 13, color: theme.text.primary }}>{label}</Text>
+      {selected && <Text style={{ fontSize: 14, color: theme.accent.primary }}>✓</Text>}
+    </Pressable>
+  )
+}
+
 function EffortRow({ effort }: { effort: ModelEffortSwitch }) {
   const { theme } = useNativeTheme()
   const options = [undefined, ...effort.levels]
@@ -244,6 +305,9 @@ export function ModelChip({
   onPickCli,
   cliModels,
   onPickCliModel,
+  cliLogins,
+  activeCliLogin,
+  onPickCliLogin,
   recentCliModels,
   onPickRecentCli,
   cliDisabled,
@@ -253,9 +317,10 @@ export function ModelChip({
   note,
   effort,
   off,
+  defaultOpen = false,
 }: ModelChipProps) {
   const { theme, status: tones } = useNativeTheme()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [pricesByKey, setPricesByKey] = useState<
     Record<string, ModelPriceRecord | null | undefined>
   >({})
@@ -277,7 +342,8 @@ export function ModelChip({
   })
   const title = label.title
   const dotColor = providerDot(provider ?? activeConfig?.provider)
-  const isChatMode = mode === 'chat'
+  const isDark = theme.colorScheme === 'dark'
+  const ramp = { activity: nativePalette.blue, chat: nativePalette.teal, agentRun: undefined }[mode]
 
   useEffect(() => {
     if (!open) return
@@ -343,17 +409,14 @@ export function ModelChip({
         borderWidth: 1,
         borderColor: needsReauth
           ? nativePalette.red[500]
-          : mode === 'activity'
-            ? nativePalette.blue[600]
-            : isChatMode
-              ? nativePalette.teal[600]
-              : theme.border.default,
-        backgroundColor:
-          mode === 'activity'
-            ? nativePalette.blue[100]
-            : isChatMode
-              ? nativePalette.teal[100]
-              : theme.surface.muted,
+          : ramp
+            ? ramp[isDark ? 700 : 600]
+            : theme.border.default,
+        backgroundColor: ramp
+          ? isDark
+            ? nativeAlpha(ramp[800], 0.6)
+            : ramp[100]
+          : theme.surface.muted,
       }}
     >
       {cliEnabled && !offSelected && (
@@ -362,7 +425,9 @@ export function ModelChip({
             paddingHorizontal: nativeSpace[2],
             paddingVertical: 1,
             borderRadius: nativeRadii[1],
-            backgroundColor: useCli ? `${nativePalette.purple[500]}33` : theme.surface.hover,
+            backgroundColor: useCli
+              ? nativeAlpha(nativePalette.purple[500], isDark ? 0.45 : 0.2)
+              : theme.surface.hover,
           }}
         >
           <Text
@@ -370,7 +435,7 @@ export function ModelChip({
               fontSize: 8,
               fontWeight: '700',
               letterSpacing: 0.5,
-              color: useCli ? nativePalette.purple[500] : theme.text.secondary,
+              color: useCli ? nativePalette.purple[isDark ? 100 : 500] : theme.text.secondary,
             }}
           >
             {useCli ? 'CLI' : 'API'}
@@ -680,50 +745,15 @@ export function ModelChip({
                   marginVertical: nativeSpace[2],
                 }}
               />
-              <Text
-                style={{
-                  fontSize: 10,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  color: theme.text.secondary,
-                  paddingHorizontal: nativeSpace[3],
-                  paddingBottom: nativeSpace[1],
-                }}
-              >
-                Model
-              </Text>
-              {(cliModels ?? []).map((m) => {
-                const isActive = m.id === model
-                return (
-                  <Pressable
-                    key={m.id}
-                    accessibilityRole="menuitem"
-                    accessibilityState={{ selected: isActive }}
-                    onPress={() => onPickCliModel?.(m.id)}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: nativeSpace[4],
-                      minHeight: 44,
-                      paddingVertical: nativeSpace[2],
-                      paddingHorizontal: nativeSpace[3],
-                      borderRadius: nativeRadii[3],
-                      backgroundColor: pressed
-                        ? theme.surface.hover
-                        : isActive
-                          ? theme.surface.muted
-                          : 'transparent',
-                    })}
-                  >
-                    <Text style={{ flex: 1, fontSize: 13, color: theme.text.primary }}>
-                      {m.label}
-                    </Text>
-                    {isActive && (
-                      <Text style={{ fontSize: 14, color: theme.accent.primary }}>✓</Text>
-                    )}
-                  </Pressable>
-                )
-              })}
+              <FieldLabel>Model</FieldLabel>
+              {(cliModels ?? []).map((m) => (
+                <ChoiceItem
+                  key={m.id}
+                  label={m.label}
+                  selected={m.id === model}
+                  onPress={() => onPickCliModel?.(m.id)}
+                />
+              ))}
               {(cliModels ?? []).length === 0 && (
                 <Text
                   style={{
@@ -735,6 +765,19 @@ export function ModelChip({
                 >
                   No models reported.
                 </Text>
+              )}
+              {onPickCliLogin && cliLogins && cliLogins.length > 1 && (
+                <View style={{ paddingTop: nativeSpace[2] }}>
+                  <FieldLabel>{MODEL_CHIP_LOGIN}</FieldLabel>
+                  {cliLogins.map((login) => (
+                    <ChoiceItem
+                      key={login.id}
+                      label={login.label}
+                      selected={login.id === activeCliLogin}
+                      onPress={() => onPickCliLogin(login.id)}
+                    />
+                  ))}
+                </View>
               )}
               {effort && effort.levels.length > 0 && <EffortRow effort={effort} />}
 

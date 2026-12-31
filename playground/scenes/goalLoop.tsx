@@ -1,4 +1,5 @@
 import { LoopView } from 'thefactory-ui/web'
+import { CliConfigsProvider } from 'thefactory-ui/headless'
 import type { GoalLoopAnswer } from 'thefactory-tools/types'
 import {
   fakeGoalLoopDiffOf,
@@ -8,13 +9,26 @@ import {
 import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { Scene, SceneState } from '../showcase/types'
-import { Chip } from './deployment'
+import { ModelChip } from '../../src/web/compound/ModelChip'
+import {
+  AGY,
+  CODEX,
+  CODEX_MINI,
+  CURSOR,
+  GOAL_AGENT_CLI_ROUTES,
+  goalAgentChipProps,
+  LIMIT_USED,
+  NO_LIST_PRICE,
+  ON_ONE_LOGIN,
+} from './goalAgentFixtures'
 import { Acted, FixtureRefusal, OnFixtures, type FixtureRoutes, type SceneStep } from './onFixtures'
 
 const LOOP_ROUTE = '/api/v1/projects/{projectId}/goal-loop'
 const DIFF_ROUTE = 'POST /api/v1/projects/{projectId}/git/diff-summary'
 const GO_ON_ROUTE = 'POST /api/v1/goal-loops/{loopId}/go-on'
 const SIGN_OFF_ROUTE = 'POST /api/v1/goal-loops/{loopId}/sign-off'
+const BUDGET_ROUTE = 'POST /api/v1/goal-loops/{loopId}/budget'
+const AGENTS_ROUTE = 'POST /api/v1/goal-loops/{loopId}/agents'
 const NOW = () => FAKE_GOAL_LOOP_NOW
 const noop = () => {}
 
@@ -31,16 +45,24 @@ function Loop({
   const diffOf: FixtureRoutes[string] = (_params, _query, body) =>
     fakeGoalLoopDiffOf(answer().loop, body as { baseRef: string; headRef: string })
   return (
-    <OnFixtures routes={{ [LOOP_ROUTE]: answer, [DIFF_ROUTE]: diffOf, ...routes }}>
-      <Acted steps={steps}>
-        <LoopView
-          projectId={FAKE_PROJECT_ID}
-          now={NOW}
-          renderModelChip={() => <Chip />}
-          onOpenRun={noop}
-          onAsk={noop}
-        />
-      </Acted>
+    <OnFixtures
+      routes={{ [LOOP_ROUTE]: answer, [DIFF_ROUTE]: diffOf, ...GOAL_AGENT_CLI_ROUTES, ...routes }}
+    >
+      <CliConfigsProvider>
+        <Acted steps={steps}>
+          <LoopView
+            projectId={FAKE_PROJECT_ID}
+            now={NOW}
+            renderModelChip={(slot) => (
+              <span data-testid="app-model-chip" className="inline-flex max-w-full *:min-w-0">
+                <ModelChip {...goalAgentChipProps(slot)} />
+              </span>
+            )}
+            onOpenRun={noop}
+            onAsk={noop}
+          />
+        </Acted>
+      </CliConfigsProvider>
     </OnFixtures>
   )
 }
@@ -51,6 +73,9 @@ const at = (scene: FakeGoalLoopSceneId) => () =>
 const NOT_READ = () => {
   throw new FixtureRefusal(503, { error: 'The backend is starting.' })
 }
+
+const CHANGE: SceneStep = { press: 'Change' }
+const more = (name: string): SceneStep => ({ press: `More for ${name}` })
 
 const ON_ITS_WAY = () => new Promise<never>(() => {})
 
@@ -172,10 +197,17 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('agent-away')} />,
       },
       {
+        id: 'handed-on',
+        title: 'Another agent goes on',
+        description:
+          'The first agent came to its limit in the middle of the round: the next one goes on with it, and both are named.',
+        render: () => <Loop answer={at('handed-on')} />,
+      },
+      {
         id: 'limit',
         title: 'At the agent’s limit',
         description:
-          'The round went void, and the loop goes on by itself at the moment the plan named: nothing is asked.',
+          'The round is paused at its step, and goes on by itself at the moment the plan named: nothing is asked.',
         render: () => <Loop answer={at('limit')} />,
       },
       {
@@ -188,7 +220,8 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       {
         id: 'no-agent',
         title: 'No agent can work',
-        description: 'None comes back by itself: each one’s reason, and Go on.',
+        description:
+          'None comes back by itself: each one’s reason, where the round is paused, and Go on.',
         render: () => <Loop answer={at('no-agent')} />,
       },
       {
@@ -223,6 +256,13 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('needs')} />,
       },
       {
+        id: 'needs-paused',
+        title: 'Needs you, beside a paused round',
+        description:
+          'The budget was used up in the middle of a round: what was kept is signed off meanwhile, and the round goes on after it.',
+        render: () => <Loop answer={at('needs-paused')} />,
+      },
+      {
         id: 'not-brought-in',
         title: 'Nothing was brought in',
         description:
@@ -233,13 +273,13 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         id: 'host-fault',
         title: 'Could not run',
         description:
-          'Something of the host stopped it twice: why, that nothing is lost, and Go on.',
+          'Something of the host stopped it twice: why, where its round is paused, and Go on.',
         render: () => <Loop answer={at('host-fault')} />,
       },
       {
         id: 'not-started',
-        title: 'Could not run, no round to save',
-        description: 'Its agent did not start, twice: nothing kept is lost, and Go on tries again.',
+        title: 'Could not run, its agent did not start',
+        description: 'Twice: the round is paused at its first step, and Go on tries again.',
         render: () => <Loop answer={at('not-started')} />,
       },
       {
@@ -271,8 +311,28 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       {
         id: 'budget',
         title: 'Budget spent',
-        description: 'Not enough for another round: add to the budget and it goes on.',
+        description:
+          'The round is paused, never dropped: where it stopped, and that it goes on from there once budget is added. The list and the chart show it as paused.',
         render: () => <Loop answer={at('budget')} />,
+      },
+      {
+        id: 'budget-added',
+        title: 'Budget added',
+        description:
+          'The same round is at work again at the same step, before the backend answers.',
+        render: () => (
+          <Loop
+            answer={at('budget')}
+            steps={[{ press: 'Add $250' }]}
+            routes={{ [BUDGET_ROUTE]: ON_ITS_WAY }}
+          />
+        ),
+      },
+      {
+        id: 'budget-between',
+        title: 'Budget spent between rounds',
+        description: 'No round is under way: the next one starts once budget is added.',
+        render: () => <Loop answer={at('budget-between')} />,
       },
       {
         id: 'reached',
@@ -290,7 +350,7 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         id: 'stopped',
         title: 'Stopped',
         description:
-          'Stopped by the person: Start again stands where Stop was, with New loop beside it.',
+          'Stopped by the person: the round is paused where it stood. Start again stands where Stop was, with New loop beside it.',
         render: () => <Loop answer={at('stopped')} />,
       },
       {
@@ -342,7 +402,7 @@ export const GOAL_LOOP_SCENES: Scene[] = [
     component: 'LoopView',
     group: 'Project',
     description:
-      'One ended round, opened from the list, the chart or “Since your last look”: its number and why, its steps, what to look at first, its tests, the reviewer’s words and its change.',
+      'One round that ended or is paused, opened from the list, the chart or “Since your last look”: its number and why, its steps, what to look at first, its tests, the reviewer’s words and its change.',
     wide: true,
     states: [
       panelState({
@@ -380,6 +440,20 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         title: 'Void',
         description: 'Its measurement failed, so nothing was decided on it.',
         steps: [{ press: 'Read JSON imports' }],
+      }),
+      panelState({
+        id: 'paused',
+        title: 'Paused',
+        description: 'Why it stands still, its work so far, and from which step it goes on.',
+        steps: [{ press: 'Follow callbacks stored' }],
+        answer: at('budget'),
+      }),
+      panelState({
+        id: 'several-agents',
+        title: 'Several agents worked on it',
+        description: 'Each one with what it used.',
+        steps: [{ press: 'Follow dynamic imports' }],
+        answer: at('handed-on'),
       }),
     ],
   },
@@ -432,6 +506,20 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         steps: [{ press: 'Review' }, { press: 'Reject' }],
       }),
       panelState({
+        id: 'beside-paused',
+        title: 'Beside a paused round',
+        description: 'What either answer means for the round that was built on these changes.',
+        steps: [{ press: 'Review' }],
+        answer: at('needs-paused'),
+      }),
+      panelState({
+        id: 'reject-beside-paused',
+        title: 'Reject beside a paused round',
+        description: 'It says that the paused round ends too, before the reason is picked.',
+        steps: [{ press: 'Review' }, { press: 'Reject' }],
+        answer: at('needs-paused'),
+      }),
+      panelState({
         id: 'pasted-answer',
         title: 'A pasted answer',
         description: 'A change that answers for the tests by name is listed before anything else.',
@@ -459,6 +547,155 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         steps: [{ press: 'Review' }, { press: 'Approve' }],
         routes: { [SIGN_OFF_ROUTE]: NOT_THIS_COMMIT },
       }),
+    ],
+  },
+  {
+    id: 'goal-loop-agents',
+    title: 'Loop tab: its agents',
+    component: 'LoopView',
+    group: 'Project',
+    description:
+      'Who works on the loop, in which order: one line in the header, and the list it opens. Each round goes to the first that can work. The start of a loop shows the same list.',
+    wide: true,
+    states: [
+      {
+        id: 'line',
+        title: 'The line in the header',
+        description: 'The order, who works, who is away until when, and what is used of a limit.',
+        render: () => <Loop answer={at('agents')} />,
+      },
+      panelState({
+        id: 'list',
+        title: 'The list',
+        description: 'Each agent with how it stands and what it used.',
+        steps: [CHANGE],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'one',
+        title: 'One agent',
+        description: 'What happens when it cannot work, and the way to add another.',
+        steps: [CHANGE],
+        answer: at('building'),
+      }),
+      panelState({
+        id: 'menu',
+        title: 'The menu of an agent that is away',
+        description: 'Try again is an act of its own: it counts at once, on the saved list.',
+        steps: [CHANGE, more(AGY)],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'chooser',
+        title: 'Another model',
+        description:
+          'The app’s own launch chooser, with the login where there are several. It says from which round a pick counts.',
+        steps: [CHANGE, { press: 'Codex · GPT-5.3 Codex' }],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'changed',
+        title: 'Order changed',
+        description:
+          'Not saved yet: from which round it counts, and that the round under way keeps its agent. An agent that is away stays away.',
+        steps: [CHANGE, more(CURSOR), { press: 'Move up' }, more(CURSOR), { press: 'Move up' }],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'saved',
+        title: 'Saved',
+        description: 'Shown at once, before the backend has answered.',
+        steps: [CHANGE, more(CURSOR), { press: 'Move up' }, { press: 'Save' }],
+        answer: at('agents'),
+        routes: { [AGENTS_ROUTE]: ON_ITS_WAY },
+      }),
+      panelState({
+        id: 'unsaved-line',
+        title: 'Closed with changes',
+        description: 'They are kept, and the header says that they are not saved.',
+        steps: [CHANGE, more(CURSOR), { press: 'Move up' }, { press: 'Close' }],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'refused',
+        title: 'A save refused',
+        description: 'The reason stands at the agent it is about, and nothing typed is lost.',
+        steps: [CHANGE, more(CODEX), { press: 'Move up' }, { press: 'Save' }],
+        answer: at('agents'),
+        routes: { [AGENTS_ROUTE]: NO_LIST_PRICE },
+      }),
+      panelState({
+        id: 'limit',
+        title: 'A spending limit',
+        description: 'Typed in the agent’s own row. Any amount above nothing is one.',
+        steps: [
+          CHANGE,
+          { press: `Spending limit of ${CODEX}` },
+          { fill: 'Spending limit in dollars', value: '30' },
+        ],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'turns',
+        title: 'Turns per step',
+        description: 'Typed in the agent’s own row.',
+        steps: [CHANGE, more(CODEX), { press: 'Turns per step' }],
+        answer: at('agents'),
+      }),
+      panelState({
+        id: 'limit-missing',
+        title: 'Two on one login',
+        description:
+          'A limit counts every round on a login: the other agent there needs one too, and gets it with one press.',
+        steps: [CHANGE, more(CODEX_MINI), { press: 'Spending limit' }, { press: 'No limit' }],
+        answer: ON_ONE_LOGIN,
+      }),
+      panelState({
+        id: 'limit-used',
+        title: 'A limit used up',
+        description: 'Nothing of it is left, so the next agent takes over.',
+        steps: [CHANGE],
+        answer: LIMIT_USED,
+      }),
+      panelState({
+        id: 'for-paused',
+        title: 'Changed for a paused round',
+        description: 'The list counts for that round already, and says who goes on with it.',
+        steps: [CHANGE, more(CURSOR), { press: 'Move up' }],
+        answer: at('agents-away'),
+      }),
+      panelState({
+        id: 'all-away',
+        title: 'All of them away',
+        description: 'A plan that opens again, a sign-in that is lost, a next try.',
+        steps: [CHANGE],
+        answer: at('agents-away'),
+      }),
+      panelState({
+        id: 'ended',
+        title: 'A loop that was stopped',
+        description: 'The list counts once the loop is started again.',
+        steps: [CHANGE, { press: 'Add agent' }],
+        answer: at('stopped'),
+      }),
+      {
+        id: 'start-several',
+        title: 'A start on three agents',
+        description: 'The same list in the start: limits, and no word of who works.',
+        render: () => (
+          <Loop
+            answer={at('none')}
+            steps={[
+              { press: 'Add agent' },
+              { press: 'Add agent' },
+              { press: 'Spending limit of Cursor' },
+              { fill: 'Spending limit in dollars', value: '100' },
+              { press: 'Set' },
+              { fill: 'Budget (required)', value: '500' },
+            ]}
+          />
+        ),
+      },
     ],
   },
 ]

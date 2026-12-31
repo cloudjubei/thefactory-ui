@@ -1329,6 +1329,7 @@ export type {
   ModelChipLabelInput,
   ModelChipOff,
   ChatChipCliInput,
+  ChatChipCliOverrides,
   ChatChipCliSelection,
   ChatChipApiInput,
   ChatChipApiSide,
@@ -2818,17 +2819,14 @@ export {
 // broker ask of the chat, an API turn's and a CLI run's alike — the approval UI renders.
 export { useChatCliRunner, type UseChatCliRunner } from './hooks/useChatCliRunner'
 export { useActivityChipCli, type ActivityChipCliWiring } from './hooks/useActivityChipCli'
-export {
-  useChatChipCli,
-  type ChatChipCliOverrides,
-  type ChatChipCliWiring,
-} from './hooks/useChatChipCli'
+export { useChatChipCli, type ChatChipCliWiring } from './hooks/useChatChipCli'
 export { useLaunchAgentPick } from './hooks/useLaunchAgentPick'
 export {
   launchAgentPickMetadata,
   launchAgentPickOf,
   launchAgentPickRunner,
   launchAgentPickSuggestionAgent,
+  launchModelChipOverrides,
   pickLaunchApi,
   pickLaunchCli,
   pickLaunchEffort,
@@ -2837,6 +2835,7 @@ export {
 export { NO_LAUNCH_AGENT_PICK } from './utils/launchAgentPickConstants'
 export type {
   LaunchAgentAsked,
+  LaunchAgentOwnPick,
   LaunchAgentPick,
   LaunchAgentPickMetadata,
   LaunchModelChipSlot,
@@ -7896,6 +7895,8 @@ export * from './hooks/useDeploymentNeedsYouCount'
 // A project's goal loop: rounds towards one approved goal, kept only when they measure better.
 export * from './utils/goalLoopFormat'
 export * from './utils/goalLoopView'
+export * from './utils/goalLoopAgents'
+export * from './utils/goalLoopPaused'
 export * from './utils/goalLoopWork'
 export * from './utils/goalLoopChart'
 export * from './utils/goalLoopActions'
@@ -7903,6 +7904,7 @@ export * from './utils/goalLoopViewConstants'
 export type * from './utils/goalLoopViewTypes'
 export { GoalLoopStore } from './hooks/goalLoopStore'
 export * from './hooks/useGoalLoop'
+export * from './hooks/useGoalAgentList'
 export * from './hooks/useGoalLoopNavState'
 export {
   appPointingModesOf,

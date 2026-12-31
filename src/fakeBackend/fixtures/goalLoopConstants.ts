@@ -10,6 +10,9 @@ export const FAKE_GOAL_LOOP_SCENES = [
   'working',
   'machine',
   'agent-away',
+  'agents',
+  'agents-away',
+  'handed-on',
   'limit',
   'next-try',
   'no-agent',
@@ -18,8 +21,10 @@ export const FAKE_GOAL_LOOP_SCENES = [
   'between',
   'needs',
   'needs-pasted',
+  'needs-paused',
   'not-brought-in',
   'budget',
+  'budget-between',
   'reached',
   'stopped',
   'ended',
@@ -37,7 +42,7 @@ export const FAKE_GOAL_LOOP_START_SCENE = 'needs'
 export const FAKE_GOAL_LOOP_TICK_MS = 3_000
 
 /** The turns each step of a sample round gets, and how long one of them takes. */
-export const FAKE_GOAL_TURN_LIMIT = 50
+export const FAKE_GOAL_TURN_LIMIT = 200
 export const FAKE_GOAL_TURN_MS = 40_000
 
 /** What the sample agent says and calls, turn by turn, over and over. */
@@ -70,8 +75,17 @@ export const FAKE_GOAL_ID = 'fake-goal-breaks'
 export const FAKE_GOAL_PLACE_ID = 'fake-goal-place'
 export const FAKE_GOAL_LOOP_ID = 'fake-loop-breaks'
 
-/** The most one round of the sample goal may spend: the least a budget has to hold. */
-export const FAKE_GOAL_ROUND_USD = 40
+/** What an agent's CLI is called, as the tools call it. */
+export const FAKE_CLI_NAMES: Readonly<Record<string, string>> = {
+  'claude-code': 'Claude Code',
+  'cursor-agent': 'Cursor',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+}
+
+/** The model that chooses between models as it runs, and one without a list price: no loop takes either. */
+export const FAKE_CLI_ROUTING_MODEL = 'auto'
+export const FAKE_CLI_UNPRICED_MODEL = 'composer-preview'
 
 /** The file of the sample goal's counted tests. */
 export const FAKE_GOAL_TEST_FILE = 'test/samples/whatBreaks.test.ts'
@@ -134,6 +148,11 @@ export const FAKE_GOAL_LOOP_TEXT = {
   planUsed: 'its plan is used up for now',
   signInLost: 'its sign-in is lost',
   apiAgent: (model: string) => `API · ${model}`,
+  cliAgent: (cli: string, model: string) => `${cli} · ${model}`,
+  limitUsed: (usd: number) => `its limit of $${usd} is used up`,
+  spent: 'the money it may use is used up',
+  builtOnRejected: 'built on kept changes you rejected',
+  builtOnNotConfirmed: 'built on kept changes that did not hold',
   agentIs: (name: string, why: string) => `${name}: ${why}`,
   noAgent: (whys: readonly string[]) =>
     `No agent can work: ${whys.join('; ')}. Put one right and go on, or change the list.`,
@@ -150,7 +169,10 @@ export const FAKE_GOAL_LOOP_TEXT = {
   watchedFile: (path: string) => `A shared file changed: ${path}`,
   documentation: (path: string) => `Documentation changed: ${path}`,
   waitSignOff: (batch: number) => `Batch ${batch} is measured and waits for your sign-off.`,
-  waitBudget: 'not enough for another round',
+  waitBudget: 'The budget is used up. The next round starts once you add to it.',
+  waitBudgetAt: (round: number, step: string) =>
+    `The budget is used up. Round ${round} is kept at ${step}, and goes on from there once you add to it.`,
+  waitKept: (round: number, step: string) => `Round ${round} is kept at ${step}.`,
   waitOverlap: (paths: readonly string[]) =>
     `Nothing was brought in: your uncommitted work is in the same files: ${paths.join(', ')}. Commit or move it, then approve again.`,
   waitHostFault: (why: string) => `It could not go on, twice in a row: ${why}`,
@@ -170,7 +192,6 @@ export const FAKE_GOAL_LOOP_TEXT = {
   signOffAfter: (kept: number, rounds: number) =>
     `Sign-off after ${kept} kept rounds, or ${rounds} in all`,
   stopsAfter: (rounds: number) => `Stops after ${rounds} rounds without a keep`,
-  roundAtMost: (usd: number) => `At most $${usd} a round`,
   roundTitle: (name: string, round: number) => `${name} · Round ${round}`,
 } as const
 
@@ -189,8 +210,27 @@ export const FAKE_GOAL_LOOP_REFUSED = {
   group: 'Goals for groups come later: first one loop has to prove itself on one project.',
   goalMissing: 'There is no approved goal with this id.',
   loopMissing: 'There is no loop with this id.',
-  budget: (roundUsd: number) => `The budget has to cover at least one round: $${roundUsd} or more.`,
+  budget: 'The budget has to be more than $0.',
   raise: 'The budget can only be raised by more than $0.',
+  noAgents: 'A loop needs at least one agent.',
+  agentAt: (at: number, why: string) => `Agent ${at} of the list: ${why}`,
+  agentTwice: (name: string) =>
+    `${name} is in the list twice. Each agent stands in it once: the same model on the same account.`,
+  agentCap: (name: string) => `The limit of ${name} has to be more than $0.`,
+  agentShareMissing: (name: string, other: string) =>
+    `${name} needs a limit of its own: ${other} is on the same account and has one, and such a limit counts every round on that account.`,
+  agentsMoved:
+    'The agents of this loop are no longer the ones this was asked for. Read the list again, then ask again.',
+  agentMissing: 'There is no agent at this place of the list.',
+  agentLimitUsed: (name: string, usd: number) =>
+    `${name} cannot be tried again: its limit of $${usd} is used up. Give it a higher one first.`,
+  noListPrice: (model: string, choices: readonly string[]) =>
+    `${model} has no list price, so the budget could not hold it. Pick one that has, for example ${choices.join(', ')}.`,
+  modelRoutesItself: (model: string, choices: readonly string[]) =>
+    `${model} chooses between models as it runs, so the budget could not hold it. Pick a named model, for example ${choices.join(', ')}.`,
+  pickModel: 'Pick a model: this agent does not say beforehand which one it would use.',
+  loginUnnamed: (agent: string, logins: readonly { id: string; name: string }[]) =>
+    `${agent} can work on more than one login: ${logins.map(({ id, name }) => `“${name}” (${id})`).join(', ')}. Name the one that is meant, by its id as \`cliCredentialId\`.`,
   otherCommit:
     'This is not the commit that was measured last. Read the sign-off again before you decide.',
   notAtSignOff: 'This loop is not waiting for a sign-off.',

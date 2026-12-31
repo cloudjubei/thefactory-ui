@@ -149,6 +149,7 @@ describe('showcase registry', () => {
       'working',
       'machine',
       'agent-away',
+      'handed-on',
       'limit',
       'next-try',
       'no-agent',

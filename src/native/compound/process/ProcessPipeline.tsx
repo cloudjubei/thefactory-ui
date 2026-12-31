@@ -255,6 +255,9 @@ import StepPreview from './pipeline/StepPreview'
 import StepScreen, { type StepPanelTarget } from './pipeline/StepScreen'
 import { RunModelChip, VerdictBadge, type SaveFileHandler } from '../chat/signoff'
 import CostChip from '../chips/CostChip'
+import { GOAL_LOOP_COPY, GOAL_ROUND_RESULTS } from '../../../headless/utils/goalLoopViewConstants'
+import { useGoalRoundPause } from '../../../headless/hooks/useGoalLoopNavState'
+import GoalLoopLink from '../goalLoop/GoalLoopLink'
 import LoopChip from '../chips/LoopChip'
 import ProjectChip from '../chips/ProjectChip'
 import ToneBadge from '../chips/ToneBadge'
@@ -600,6 +603,7 @@ function ProcessPipelineAt({
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
   const runTitle = useRunTitle(run)
+  const pauseLine = useGoalRoundPause(run)
   const namedLanding = useProcessRunNamedLanding(run)
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
@@ -811,7 +815,7 @@ function ProcessPipelineAt({
     (!nestedStopId || !!nested.run)
   const stopCauseHeld = stopCause.view?.state !== 'offer' ? stopCause.view : undefined
   const managerStatus = stopHolder === 'manager' ? managerView?.status : undefined
-  const stripEntries = processRunStripEntries(run, stopHolder)
+  const stripEntries = processRunStripEntries(run, stopHolder, pauseLine !== undefined)
   const chooseAtTop = () => scrollRef.current?.scrollTo({ y: needsYouY.current, animated: true })
   const flush = { marginHorizontal: 0, marginTop: 0 }
   const variantLanes =
@@ -927,6 +931,7 @@ function ProcessPipelineAt({
             contentContainerStyle={{ paddingBottom: nativeSpace[5] }}
           >
             <RunHead
+              pauseLine={pauseLine}
               {...(group ? { group } : {})}
               run={run}
               {...(runTitle ? { title: runTitle } : {})}
@@ -1450,7 +1455,13 @@ function ProcessPipelineAt({
 
               <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
 
-              <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
+              <RunEnding
+                run={run}
+                onSendBack={sendBack}
+                onRevive={revive}
+                {...(onOpenLoop ? { onOpenLoop } : {})}
+                pauseLine={pauseLine}
+              />
               {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
             </>
 
@@ -1651,6 +1662,7 @@ function RunHead({
   manager,
   chat,
   onOpenLoop,
+  pauseLine,
 }: {
   run: ProcessRun
   /** The run's title as the header says it; the run's own when left out. */
@@ -1685,16 +1697,21 @@ function RunHead({
   chat?: RunChatButtonProps
   /** Opens the goal loop the run is a round of. */
   onOpenLoop?: () => void
+  /** That the loop's round the run is stands still, and when it goes on. */
+  pauseLine?: string | undefined
 }) {
   const { theme, status } = useNativeTheme()
   const [menuOpen, setMenuOpen] = useState(false)
-  const badge = processRunBadge(run, now, stopHolder, group)
+  const badge = pauseLine ? GOAL_ROUND_RESULTS.paused : processRunBadge(run, now, stopHolder, group)
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)
   const storyRef = runStoryRef(run)
   const modelView = model?.view ?? processRunModelChipView(run)
-  const steps = useMemo(() => processRunStripEntries(run, stopHolder), [run, stopHolder])
+  const steps = useMemo(
+    () => processRunStripEntries(run, stopHolder, pauseLine !== undefined),
+    [run, stopHolder, pauseLine],
+  )
   const ofLoop = run.goalRound !== undefined
   const stoppable =
     !ofLoop && (run.status === 'running' || run.status === 'pending' || run.status === 'parked')
@@ -3014,20 +3031,35 @@ export function WaitingCard({
 
 /**
  * Native peer of web's `RunEnding`: a person's decision in their words — with
- * the way to send a request for changes back for them — or the error.
+ * the way to send a request for changes back for them — or the error, or that
+ * the loop's round it is stands still, with the way to its loop.
  */
 function RunEnding({
   run,
   onSendBack,
   onRevive,
+  onOpenLoop,
+  pauseLine,
 }: {
   run: ProcessRun
   onSendBack: () => Promise<void>
   onRevive: () => Promise<void>
+  onOpenLoop?: () => void
+  pauseLine: string | undefined
 }) {
   const { theme } = useNativeTheme()
   const ending = processRunPersonEnding(run)
   const line = ending?.line ?? run.error
+  if (pauseLine) {
+    return (
+      <View
+        style={{ paddingHorizontal: nativeSpace[4], gap: nativeSpace[1], alignItems: 'flex-start' }}
+      >
+        <Text style={{ fontSize: 13, color: theme.text.primary }}>{pauseLine}</Text>
+        {onOpenLoop ? <GoalLoopLink label={GOAL_LOOP_COPY.open} onPress={onOpenLoop} /> : null}
+      </View>
+    )
+  }
   if (!line) return null
   return (
     <View

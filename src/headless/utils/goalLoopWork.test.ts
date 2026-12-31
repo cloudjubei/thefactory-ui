@@ -639,13 +639,6 @@ describe('no agent to work', () => {
       mood: 'waits',
       rows: [
         {
-          name: 'Round 4',
-          state: 'void',
-          stateLabel: 'Void',
-          time: '1h 00m',
-          detail: 'Void. It counts for no limit but the budget.',
-        },
-        {
           name: 'Agent’s limit reached',
           state: 'wait',
           stateLabel: 'Waiting',
@@ -671,7 +664,7 @@ describe('no agent to work', () => {
       time: '18m',
       detail: `The agent did not say when it opens again. The loop tries again at ${time}.`,
     })
-    expect(waits({ until, failure: 'provider-error' }).rows[1]).toMatchObject({
+    expect(waits({ until, failure: 'provider-error' }).rows[0]).toMatchObject({
       name: 'Agent’s provider is down',
       detail: `The loop tries again at ${time}.`,
     })
@@ -685,7 +678,7 @@ describe('no agent to work', () => {
       failure: 'quota-exceeded',
     })
     expect(past.line).toBe('Agent’s limit reached, goes on in a moment')
-    expect(past.rows[1]).toEqual({
+    expect(past.rows[0]).toEqual({
       name: 'Agent’s limit reached',
       state: 'wait',
       stateLabel: 'Waiting',
@@ -695,7 +688,7 @@ describe('no agent to work', () => {
     })
     const tries = waits({ since: ago(20), until: NOW, failure: 'rate-limited' })
     expect(tries.line).toBe('Agent’s limit reached, tries again in a moment')
-    expect(tries.rows[1]).toEqual({
+    expect(tries.rows[0]).toEqual({
       name: 'Agent’s limit reached',
       state: 'wait',
       stateLabel: 'Waiting',
@@ -703,13 +696,13 @@ describe('no agent to work', () => {
       detail: 'The loop tries again in a moment.',
     })
     const soon = waits({ until: NOW + 0.2 * MIN, isTold: true, failure: 'quota-exceeded' })
-    expect(soon.rows[1]!.time).toBe('under 1m left')
+    expect(soon.rows[0]!.time).toBe('under 1m left')
   })
 
   it('speaks for all of several agents', () => {
     const agents = [GOAL_AGENT, { ...GOAL_AGENT, name: 'Claude Code · opus' }]
     const shown = waits({ until, isTold: true, failure: 'quota-exceeded' }, { agents })
-    expect(shown.rows[1]).toMatchObject({
+    expect(shown.rows[0]).toMatchObject({
       name: 'No agent can work yet',
       detail: `The first agent can work again at ${goalTime(until)}. The loop goes on by itself.`,
     })
@@ -721,7 +714,7 @@ describe('no agent to work', () => {
     ]
     const shown = waits({}, { agents })
     expect(shown).toMatchObject({ line: 'No agent can work', mood: 'asks', you: 'Now' })
-    expect(shown.rows[1]).toEqual({
+    expect(shown.rows[0]).toEqual({
       name: 'No agent can work',
       state: 'hold',
       stateLabel: 'Needs you',

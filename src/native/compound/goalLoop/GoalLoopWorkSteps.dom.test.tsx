@@ -102,13 +102,13 @@ describe('GoalLoopWorkSteps (native)', () => {
     return screen.findByText(on)
   })
 
-  it('tells what was taken off, what waits by itself and what waits for the person apart', () => {
+  it('tells what is paused, what waits by itself and what waits for the person apart', () => {
     show(
-      row('Round 16', 'void'),
+      { ...row('Round 16', 'wait', { pill: 'Paused' }), stateLabel: 'Paused' },
       row('Agent’s limit reached', 'wait'),
       row('Your sign-off', 'hold'),
     )
-    expect(screen.getByLabelText('Round 16, Void')).toBeTruthy()
+    expect(screen.getByLabelText('Round 16, Paused')).toBeTruthy()
     expect(screen.getByLabelText('Agent’s limit reached, Waiting')).toBeTruthy()
     expect(screen.getByLabelText('Your sign-off, Needs you')).toBeTruthy()
     const colour = (words: string) => getComputedStyle(screen.getByText(words)).color

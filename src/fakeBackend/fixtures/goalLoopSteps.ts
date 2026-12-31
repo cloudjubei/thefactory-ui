@@ -91,6 +91,31 @@ export function fakeGoalSteps(
   }))
 }
 
+/**
+ * The steps of a round that goes on at `step` since `since`: what it used before
+ * is the time its agents were at it, most of it the build's.
+ */
+export function fakeGoalStepsGoingOn(
+  names: readonly StepName[],
+  step: StepName,
+  { startedAt, since, usedUsd }: { startedAt: number; since: number; usedUsd: number },
+): GoalWorkStepView[] {
+  const at = names.indexOf(step)
+  const usdOf = (name: StepName) => ((TAKES_MS[name] ?? 0) / MIN) * (USD_A_MINUTE[name] ?? 0)
+  const others = names.slice(1, at).reduce((sum, name) => sum + usdOf(name), 0)
+  const buildMs = (Math.max(0, usedUsd - others) / (USD_A_MINUTE.Build ?? 1)) * MIN
+  let endedAt = startedAt
+  return names.map((name, i) => {
+    const usual = withUsual(usualOf(name, 'all'))
+    if (i > at) return { name, state: 'next', ...usual }
+    if (i === at)
+      return { name, state: 'now', startedAt: i === 0 ? since - buildMs : since, ...usual }
+    const begunAt = endedAt
+    endedAt += i === 0 ? buildMs : (TAKES_MS[name] ?? 0)
+    return { name, state: 'done', startedAt: begunAt, endedAt, ...usual }
+  })
+}
+
 /** The kept rounds measured together, all of it done by `endedAt`. */
 export function fakeGoalStepsMeasuredBy(endedAt: number): GoalWorkStepView[] {
   const done = (name: StepName, from: number, to: number): GoalWorkStepView => ({

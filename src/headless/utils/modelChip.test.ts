@@ -228,6 +228,14 @@ describe('chatChipCliSelection', () => {
     })
   })
 
+  it('works on the login an agent keeps for itself, over the chat’s and the picked one', () => {
+    const chat = { tool: 'codex', credentialId: 'chat-login' }
+    const own = { ...clis, cliRunner: chat, overrideCli: 'codex', overrideLogin: 'own-login' }
+    expect(chatChipCliSelection(own).credentialId).toBe('own-login')
+    const { overrideLogin: _own, ...without } = own
+    expect(chatChipCliSelection(without).credentialId).toBe('chat-login')
+  })
+
   it('picks Antigravity at the server default Hydrogen model', () => {
     expect(
       chatChipCliSelection({
@@ -294,5 +302,18 @@ describe('chatChipApiSide', () => {
     const { onOverrideApi: _onOverrideApi, ...withoutReport } = input
     chatChipApiSide(withoutReport, true).onPick('run-cfg')
     expect(calls).toEqual(['run:run-cfg'])
+  })
+
+  it('offers an agent that keeps its own model every stored one, and a pick changes that agent alone', () => {
+    const { calls, input } = wiring()
+    const own = { picked: 'recent-cfg', onPick: (id: string) => calls.push(`own:${id}`) }
+    const side = chatChipApiSide({ ...input, own }, true)
+    expect(side.activeConfig).toBe(recent)
+    expect(side.recents).toBe(all)
+    side.onPick('run-cfg')
+    expect(calls).toEqual(['own:run-cfg'])
+    expect(chatChipApiSide({ ...input, own: { ...own, picked: 'gone' } }, true).activeConfig).toBe(
+      null,
+    )
   })
 })

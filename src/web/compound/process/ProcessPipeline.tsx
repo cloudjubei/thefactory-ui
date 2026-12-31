@@ -240,6 +240,8 @@ import UnsentStopWords from './UnsentStopWords'
 import RunManagerBar from './RunManagerBar'
 import RunFullAutoAnswers from './RunFullAutoAnswers'
 import { processManagerBudgetView } from '../../../headless/utils/processManagerBudgetView'
+import { GOAL_LOOP_COPY, GOAL_ROUND_RESULTS } from '../../../headless/utils/goalLoopViewConstants'
+import { useGoalRoundPause } from '../../../headless/hooks/useGoalLoopNavState'
 import { useProcessRunManagerHolder } from '../../../headless/hooks/useProcessRunManagerHolder'
 import { useRunManagerLimits } from '../../../headless/hooks/useRunManagerLimits'
 import { useOptionalProjectsGroups } from '../../../headless/contexts/ProjectsGroupsContext'
@@ -598,6 +600,7 @@ function ProcessPipelineAt({
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
   const runTitle = useRunTitle(run)
+  const pauseLine = useGoalRoundPause(run)
   const namedLanding = useProcessRunNamedLanding(run)
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
@@ -777,7 +780,7 @@ function ProcessPipelineAt({
     (!nestedStopId || !!nested.run)
   const stopCauseHeld = stopCause.view?.state !== 'offer' ? stopCause.view : undefined
   const managerStatus = stopHolder === 'manager' ? managerView?.status : undefined
-  const stripEntries = processRunStripEntries(run, stopHolder)
+  const stripEntries = processRunStripEntries(run, stopHolder, pauseLine !== undefined)
   const variantLanes =
     variantRoot && !run.variant ? processVariantLanes(run, variantEvidence.groups, now) : undefined
   const variantReport = variantRoot
@@ -894,6 +897,7 @@ function ProcessPipelineAt({
         >
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <RunHead
+              pauseLine={pauseLine}
               {...(group ? { group } : {})}
               now={now}
               run={run}
@@ -1372,7 +1376,13 @@ function ProcessPipelineAt({
 
               <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
 
-              <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
+              <RunEnding
+                run={run}
+                onSendBack={sendBack}
+                onRevive={revive}
+                {...(onOpenLoop ? { onOpenLoop } : {})}
+                pauseLine={pauseLine}
+              />
               {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
             </>
 
@@ -1533,6 +1543,7 @@ export function RunHead({
   reportText,
   chat,
   onOpenLoop,
+  pauseLine,
 }: {
   run: ProcessRun
   /** The run's title as the header says it; the run's own when left out. */
@@ -1567,15 +1578,20 @@ export function RunHead({
   chat?: RunChatButtonProps
   /** Opens the goal loop the run is a round of. */
   onOpenLoop?: () => void
+  /** That the loop's round the run is stands still, and when it goes on. */
+  pauseLine?: string | undefined
 }) {
   const slots = useRunSlotsChrome(run.id)
-  const badge = processRunBadge(run, now, stopHolder, group)
+  const badge = pauseLine ? GOAL_ROUND_RESULTS.paused : processRunBadge(run, now, stopHolder, group)
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)
   const storyRef = runStoryRef(run)
   const modelView = model?.view ?? processRunModelChipView(run)
-  const steps = useMemo(() => processRunStripEntries(run, stopHolder), [run, stopHolder])
+  const steps = useMemo(
+    () => processRunStripEntries(run, stopHolder, pauseLine !== undefined),
+    [run, stopHolder, pauseLine],
+  )
   const ofLoop = run.goalRound !== undefined
   const stoppable =
     !ofLoop && (run.status === 'running' || run.status === 'pending' || run.status === 'parked')
@@ -2443,18 +2459,39 @@ function ParkBlockAt({
 /**
  * How a finished run ended: a person's decision in their words — with the way to
  * send a request for changes back for them — or the error a run that broke left.
+ * The run of a loop's round that stands still says so instead, and leads to its loop.
  */
 function RunEnding({
   run,
   onSendBack,
   onRevive,
+  onOpenLoop,
+  pauseLine,
 }: {
   run: ProcessRun
   onSendBack: () => Promise<void>
   onRevive: () => Promise<void>
+  onOpenLoop?: () => void
+  pauseLine: string | undefined
 }) {
   const ending = processRunPersonEnding(run)
   const line = ending?.line ?? run.error
+  if (pauseLine) {
+    return (
+      <div className="flex flex-col items-start gap-1 px-4 pb-3 text-[13px]">
+        <span>{pauseLine}</span>
+        {onOpenLoop ? (
+          <button
+            type="button"
+            onClick={onOpenLoop}
+            className="font-medium text-(--accent-primary) hover:underline"
+          >
+            {GOAL_LOOP_COPY.open}
+          </button>
+        ) : null}
+      </div>
+    )
+  }
   if (!line) return null
   return (
     <div className="flex flex-col items-start gap-2 px-4 pb-3">

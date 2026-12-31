@@ -10,12 +10,18 @@ import {
   type CliAuthWarning,
 } from '../../headless/utils/cliRunner'
 import { modelChipLabel } from '../../headless/utils/modelChip'
-import { MODEL_CHIP_OFF, MODEL_CHIP_PRICE_UNKNOWN } from '../../headless/utils/modelChipConstants'
+import {
+  MODEL_CHIP_LOGIN,
+  MODEL_CHIP_OFF,
+  MODEL_CHIP_PICK_LOGIN,
+  MODEL_CHIP_PRICE_UNKNOWN,
+} from '../../headless/utils/modelChipConstants'
 import type { ModelChipOff } from '../../headless/utils/modelChipTypes'
 import { effortDefaultLabel, effortLevelLabel } from '../../headless/utils/modelEffort'
 import { EFFORT_SWITCH_LABEL } from '../../headless/utils/modelEffortConstants'
 import type { ModelEffortSwitch } from '../../headless/utils/modelEffortTypes'
 import type { UsageModalModelPrice } from '../../headless/utils/usageBreakdownTypes'
+import { useMenuKeys } from '../hooks/useMenuKeys'
 
 export type ModelChipConfig = {
   id: string
@@ -52,6 +58,11 @@ export type ModelChipProps = {
   cliModels?: ModelInfo[]
   /** Select which CLI model backs the chat. */
   onPickCliModel?: (modelId: string) => void
+  /** The stored logins of the active CLI; a dropdown under its model once there are several. */
+  cliLogins?: { id: string; label: string }[]
+  activeCliLogin?: string
+  /** Select the login the chosen work runs on. */
+  onPickCliLogin?: (credentialId: string) => void
   /** Recently-selected CLI agent+model picks; rendered as a quick-pick list in the CLI panel. */
   recentCliModels?: ActivityCliModel[]
   /** Apply a recents entry as the CLI selection. */
@@ -205,6 +216,48 @@ function EffortRow({ effort }: { effort: ModelEffortSwitch }) {
   )
 }
 
+const FIELD_LABEL_CLASS =
+  'mb-1 block text-[10px] uppercase tracking-wide text-[var(--text-secondary)]'
+const FIELD_CLASS =
+  'w-full rounded-md border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2 py-1 text-[12px] text-[var(--text-primary)]'
+
+function LoginRow({
+  logins,
+  value,
+  onPick,
+}: {
+  logins: readonly { id: string; label: string }[]
+  value: string | undefined
+  onPick: (credentialId: string) => void
+}) {
+  return (
+    <div className="px-2 pt-2 pb-1">
+      <label className={FIELD_LABEL_CLASS}>
+        {MODEL_CHIP_LOGIN}
+        <select
+          className={`${FIELD_CLASS} mt-1 normal-case tracking-normal`}
+          value={value ?? ''}
+          onChange={(e) => {
+            if (e.target.value) onPick(e.target.value)
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {value === undefined ? (
+            <option value="" disabled>
+              {MODEL_CHIP_PICK_LOGIN}
+            </option>
+          ) : null}
+          {logins.map((login) => (
+            <option key={login.id} value={login.id}>
+              {login.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
+}
+
 type PriceRecord = {
   inputPerMTokensUSD: number
   outputPerMTokensUSD: number
@@ -227,6 +280,9 @@ function Picker({
   cliModels,
   selectedCliModelId,
   onPickCliModel,
+  cliLogins,
+  activeCliLogin,
+  onPickCliLogin,
   recentCliModels,
   onPickRecentCli,
   cliDisabled,
@@ -252,6 +308,9 @@ function Picker({
   cliModels?: ModelInfo[]
   selectedCliModelId?: string
   onPickCliModel?: (modelId: string) => void
+  cliLogins?: { id: string; label: string }[]
+  activeCliLogin?: string
+  onPickCliLogin?: (credentialId: string) => void
   recentCliModels?: ActivityCliModel[]
   onPickRecentCli?: (model: ActivityCliModel) => void
   cliDisabled?: boolean
@@ -270,7 +329,6 @@ function Picker({
     minWidth: number
     side: 'top' | 'bottom'
   } | null>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
   const [pricesByKey, setPricesByKey] = useState<Record<string, PriceRecord | null | undefined>>({})
 
   useLayoutEffect(() => {
@@ -301,6 +359,7 @@ function Picker({
   }, [anchorEl])
 
   useOutsideClick([panelRef], onClose)
+  const onMenuKeyDown = useMenuKeys(panelRef, anchorEl, coords !== null)
 
   useEffect(() => {
     let cancelled = false
@@ -343,38 +402,14 @@ function Picker({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!panelRef.current) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onClose()
-        return
-      }
-      if (useCli || offSelected) return
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        setActiveIndex((i) => (i + 1) % Math.max(1, recents.length + 1))
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        e.preventDefault()
-        setActiveIndex(
-          (i) => (i - 1 + Math.max(1, recents.length + 1)) % Math.max(1, recents.length + 1),
-        )
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        if (activeIndex < recents.length) {
-          const cfg = recents[activeIndex]
-          if (cfg) {
-            onPickConfigId(cfg.id)
-          }
-          onClose()
-        } else {
-          onOpenSettings()
-          onClose()
-        }
-      }
+      if (!panelRef.current || e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [activeIndex, onClose, recents, onPickConfigId, onOpenSettings, useCli, offSelected])
+  }, [onClose])
 
   if (!coords) return null
 
@@ -390,6 +425,7 @@ function Picker({
         minWidth: Math.max(180, coords.minWidth + 8),
         position: 'absolute',
       }}
+      onKeyDown={onMenuKeyDown}
       onClick={(e) => {
         e.stopPropagation()
       }}
@@ -542,11 +578,9 @@ function Picker({
             </div>
           )}
           <div className="px-2 pt-2 pb-1">
-            <label className="mb-1 block text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
-              Model
-            </label>
+            <label className={FIELD_LABEL_CLASS}>Model</label>
             <select
-              className="w-full rounded-md border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2 py-1 text-[12px] text-[var(--text-primary)]"
+              className={FIELD_CLASS}
               value={selectedCliModelId ?? ''}
               disabled={!cliModels || cliModels.length === 0}
               onChange={(e) => {
@@ -569,6 +603,9 @@ function Picker({
               ))}
             </select>
           </div>
+          {onPickCliLogin && cliLogins && cliLogins.length > 1 && (
+            <LoginRow logins={cliLogins} value={activeCliLogin} onPick={onPickCliLogin} />
+          )}
           {effort && effort.levels.length > 0 && <EffortRow effort={effort} />}
           {authWarning?.needsReauth && (
             <button
@@ -601,7 +638,7 @@ function Picker({
       )}
       {!offSelected &&
         !useCli &&
-        recents.map((cfg, i) => {
+        recents.map((cfg) => {
           const isActive = cfg.id === selectedConfigId
           const dot = providerDotClasses(cfg.provider)
           const priceKey = cfg.provider && cfg.model ? `${cfg.provider}::${cfg.model}` : undefined
@@ -627,7 +664,6 @@ function Picker({
                 onPickConfigId(cfg.id)
                 onClose()
               }}
-              onMouseEnter={() => setActiveIndex(i)}
             >
               <span
                 className={['inline-block w-1.5 h-1.5 rounded-full mr-2', dot].join(' ')}
@@ -657,7 +693,6 @@ function Picker({
             onOpenSettings()
             onClose()
           }}
-          onMouseEnter={() => setActiveIndex(recents.length)}
         >
           <span className="standard-picker__label">Manage LLM Configurations…</span>
         </button>
@@ -686,6 +721,9 @@ export function ModelChip({
   onPickCli,
   cliModels,
   onPickCliModel,
+  cliLogins,
+  activeCliLogin,
+  onPickCliLogin,
   recentCliModels,
   onPickRecentCli,
   cliDisabled,
@@ -750,6 +788,19 @@ export function ModelChip({
       title={title}
       aria-label={title}
       role={editable ? 'button' : 'note'}
+      {...(editable
+        ? {
+            tabIndex: 0,
+            'aria-haspopup': 'menu' as const,
+            'aria-expanded': open,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
+              e.stopPropagation()
+              setOpen((o) => !o)
+            },
+          }
+        : {})}
       onClick={(e) => {
         if (!editable) return
         e.stopPropagation()
@@ -825,6 +876,9 @@ export function ModelChip({
           cliModels={cliModels}
           selectedCliModelId={model}
           onPickCliModel={onPickCliModel}
+          cliLogins={cliLogins}
+          activeCliLogin={activeCliLogin}
+          onPickCliLogin={onPickCliLogin}
           recentCliModels={recentCliModels}
           onPickRecentCli={onPickRecentCli}
           cliDisabled={cliDisabled}

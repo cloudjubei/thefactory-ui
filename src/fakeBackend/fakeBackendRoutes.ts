@@ -25,12 +25,16 @@ import type {
   RaiseGoalLoopBudgetResponse,
   ReviveGoalLoopData,
   ReviveGoalLoopResponse,
+  SetGoalLoopAgentsData,
+  SetGoalLoopAgentsResponse,
   SignOffGoalLoopData,
   SignOffGoalLoopResponse,
   StartGoalLoopData,
   StartGoalLoopResponse,
   StopGoalLoopData,
   StopGoalLoopResponse,
+  TryGoalLoopAgentAgainData,
+  TryGoalLoopAgentAgainResponse,
   AnswerRunThroughIssueData,
   AddToGroupQueueData,
   AddToGroupQueueResponse,
@@ -1361,6 +1365,16 @@ function goalLoopRoutes(loops: FakeGoalLoops): FakeRoute[] {
       '/api/v1/goal-loops/{loopId}/budget',
       ({ params, body, refuse }) =>
         loops.raise(params.loopId ?? '', body as RaiseGoalLoopBudgetData['body'], refuse),
+    ),
+    write<SetGoalLoopAgentsData, SetGoalLoopAgentsResponse>(
+      '/api/v1/goal-loops/{loopId}/agents',
+      ({ params, body, refuse }) =>
+        loops.setAgents(params.loopId ?? '', body as SetGoalLoopAgentsData['body'], refuse),
+    ),
+    write<TryGoalLoopAgentAgainData, TryGoalLoopAgentAgainResponse>(
+      '/api/v1/goal-loops/{loopId}/agents/try-again',
+      ({ params, body, refuse }) =>
+        loops.tryAgain(params.loopId ?? '', body as TryGoalLoopAgentAgainData['body'], refuse),
     ),
     write<SignOffGoalLoopData, SignOffGoalLoopResponse>(
       '/api/v1/goal-loops/{loopId}/sign-off',

@@ -88,6 +88,7 @@ function Decision({
   if (rejecting) {
     return (
       <div className="flex flex-col items-start gap-2 text-[13px]">
+        {signOff.paused ? <span>{signOff.paused.ifRejected}</span> : null}
         <span className="text-[12px]">{WORDS.whyReject}</span>
         {GOAL_LOOP_REJECT_REASONS.map((reason) => (
           <button
@@ -176,6 +177,11 @@ export default function GoalSignOffPanelView({
           </li>
         ))}
       </ul>
+      {signOff.paused ? (
+        <GoalLoopFact title={signOff.paused.title}>
+          <p className="m-0 leading-normal">{signOff.paused.text}</p>
+        </GoalLoopFact>
+      ) : null}
       {signOff.first ? <GoalLookFirst {...signOff.first} /> : null}
       <div className="divide-y divide-(--border-subtle) border-y border-(--border-subtle)">
         {rounds.map((round) => (

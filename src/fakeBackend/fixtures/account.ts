@@ -153,6 +153,20 @@ export const FAKE_CLI_AUTH_CACHES: RedactedCliAuthCacheEntry[] = [
     ...FAKE_STAMP,
     fileNames: [],
   },
+  {
+    id: 'cli-4',
+    name: 'Fake Antigravity',
+    cli: 'antigravity',
+    ...FAKE_STAMP,
+    fileNames: [],
+  },
+  {
+    id: 'cli-5',
+    name: 'Second Codex',
+    cli: 'codex',
+    ...FAKE_STAMP,
+    fileNames: [],
+  },
 ]
 
 export const FAKE_CLI_STATE: CliConfigsActiveState = {
@@ -162,6 +176,8 @@ export const FAKE_CLI_STATE: CliConfigsActiveState = {
   defaultModel: {
     'claude-code': 'claude-sonnet-5-5',
     antigravity: 'gemini-4-hydrogen-medium',
+    codex: 'gpt-5.3-codex',
+    'cursor-agent': 'composer-2.5',
   },
 }
 

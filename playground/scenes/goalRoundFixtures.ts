@@ -9,3 +9,12 @@ export const GOAL_ROUND_RUN: ProcessRun = fakeGoalRoundRun(
   { ...loop!, live: { ...loop!.live!, step: 'Build' } },
   FAKE_GOAL_LOOP_NOW,
 )!
+
+/** The sample loop with its budget used up at the review of its round. */
+export const PAUSED_ROUND_LOOP = () => fakeGoalLoopScene('budget', { now: FAKE_GOAL_LOOP_NOW })
+
+/** The run of that paused round: recorded as cancelled until it goes on. */
+export const PAUSED_ROUND_RUN: ProcessRun = fakeGoalRoundRun(
+  PAUSED_ROUND_LOOP().loop!,
+  FAKE_GOAL_LOOP_NOW,
+)!

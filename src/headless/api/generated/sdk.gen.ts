@@ -2237,6 +2237,9 @@ import type {
   TrustSiteData,
   TrustSiteErrors,
   TrustSiteResponses,
+  TryGoalLoopAgentAgainData,
+  TryGoalLoopAgentAgainErrors,
+  TryGoalLoopAgentAgainResponses,
   UndoGroupSupervisorActionData,
   UndoGroupSupervisorActionErrors,
   UndoGroupSupervisorActionResponses,
@@ -5669,7 +5672,7 @@ export const approveGoal = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start a loop on an approved goal, on the agent named as for a process run. Refused without a budget for one round at least, on a model without a list price or one not known beforehand, and beside any loop still going: one runs at a time over the whole Overseer.
+ * Start a loop on an approved goal, with its agents in the order they are to be used: one, or more that take over when the ones before cannot work. All is checked before anything starts. Refused without a budget above $0, beside any loop still going (one runs at a time over the whole Overseer), and for a list that `POST /goal-loops/:loopId/agents` refuses; `agentAt` says which agent it is about. An only agent may leave its login to the person’s pick.
  */
 export const startGoalLoop = <ThrowOnError extends boolean = false>(
   options: Options<StartGoalLoopData, ThrowOnError>,
@@ -5686,7 +5689,7 @@ export const startGoalLoop = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Stop a loop: its round is dropped, what was kept stays, and it can be started again. Answered once the end is on record; the round’s agents may take a few minutes more to end.
+ * Stop a loop. What was kept stays, its round stands still with its work kept, and both go on when it is started again. Answered once the end is on record; the round’s agents may take a few minutes more to end.
  */
 export const stopGoalLoop = <ThrowOnError extends boolean = false>(
   options: Options<StopGoalLoopData, ThrowOnError>,
@@ -5703,7 +5706,7 @@ export const stopGoalLoop = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start an ended loop again where it stood. Refused beside a loop that is still going, anywhere.
+ * Start an ended loop again where it stood, its round at the step it was stopped at too. An agent that is away stays away until its time is up. Refused beside a loop that is still going, anywhere.
  */
 export const reviveGoalLoop = <ThrowOnError extends boolean = false>(
   options: Options<ReviveGoalLoopData, ThrowOnError>,
@@ -5720,7 +5723,7 @@ export const reviveGoalLoop = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Carry on a loop that waits because its host failed twice in a row, because none of its agents could work, or because its kept rounds did not hold on the project as it is now.
+ * Carry on a loop that waits because its host failed twice in a row, because none of its agents could work, or because its kept rounds did not hold on the project as it is now. A round that stood still goes on; one built on kept rounds that did not hold is given up with them.
  */
 export const goOnGoalLoop = <ThrowOnError extends boolean = false>(
   options: Options<GoOnGoalLoopData, ThrowOnError>,
@@ -5737,7 +5740,7 @@ export const goOnGoalLoop = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Raise a loop’s budget. One that waits for it goes on once a whole round fits in what is left.
+ * Raise a loop’s budget by any amount. One that waits for it goes on at once, with the round that stood still at the step it stood at; one at work is held to the new budget from its next turn on.
  */
 export const raiseGoalLoopBudget = <ThrowOnError extends boolean = false>(
   options: Options<RaiseGoalLoopBudgetData, ThrowOnError>,
@@ -5758,7 +5761,7 @@ export const raiseGoalLoopBudget = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Give a loop its agents in the order they are to be used, whether it works, waits or has ended; an ended one stays so until it is started again. From the next round on each round goes to the first that can work: one under way keeps its agent. Nobody is away in a saved list, and a loop that waited for an agent goes on. Refused (400) when the list is empty, names an agent twice, one without a list price or a login, or a share that covers no round; 409 when the loop has other agents than were last read, or a stored API model is another by now.
+ * Give a loop its agents in the order they are to be used, whether it works, waits or has ended; an ended one stays so until it is started again. From the next round on each round goes to the first that can work: one under way keeps its agent as long as that can work, and goes on with the next one from where it stood when it cannot. An agent that is away and still in the list — the same model on the same account, whatever its place, limit, turns or effort — stays away until its time is up. A loop that waits for an agent goes on only when one of the saved list can work now, else it waits on with the reasons of this list. Refused (400) when the list is empty, names an agent twice, one without a list price or a login, or a share that covers no round, or no share beside one on the same CLI login; 409 when the loop has other agents than were last read, or a stored API model is another by now. `agentAt` says which agent a refusal is about.
  */
 export const setGoalLoopAgents = <ThrowOnError extends boolean = false>(
   options: Options<SetGoalLoopAgentsData, ThrowOnError>,
@@ -5771,6 +5774,27 @@ export const setGoalLoopAgents = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/goal-loops/{loopId}/agents',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Have one agent of a loop’s list that is away tried again now, before its time is up; the others stay as they are. A loop that waited for an agent goes on; one at work can give it its next round; one that ended stays so. Nothing changes when it is not away. Refused (409) when the loop has other agents than were last read, or the agent’s own limit is used up; 400 when there is none at that place.
+ */
+export const tryGoalLoopAgentAgain = <ThrowOnError extends boolean = false>(
+  options: Options<TryGoalLoopAgentAgainData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    TryGoalLoopAgentAgainResponses,
+    TryGoalLoopAgentAgainErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/goal-loops/{loopId}/agents/try-again',
     ...options,
     headers: {
       'Content-Type': 'application/json',

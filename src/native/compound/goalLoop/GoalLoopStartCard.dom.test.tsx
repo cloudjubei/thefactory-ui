@@ -20,6 +20,7 @@ vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) 
 
 import type { UseGoalLoop } from '../../../headless'
 import { nativeLightTheme } from '../../../tokens/native'
+import { OverlayProvider } from '../../primitives/Overlay'
 import GoalLoopStartCard from './GoalLoopStartCard'
 import { colourOnPage } from './goalLoopTestMocks'
 
@@ -42,13 +43,25 @@ function show(over: Partial<Start> = {}): Start {
     choose: vi.fn(),
     budget: '250',
     setBudget: vi.fn(),
-    modelChip: {} as Start['modelChip'],
+    agents: {
+      rows: [],
+      add: vi.fn(),
+      move: vi.fn(),
+      step: vi.fn(),
+      choose: vi.fn(),
+      takeLimit: vi.fn(),
+      settle: vi.fn(),
+    },
     canStart: true,
     go: vi.fn(async () => true),
     back: vi.fn(),
     ...over,
   }
-  render(<GoalLoopStartCard start={start} />)
+  render(
+    <OverlayProvider>
+      <GoalLoopStartCard start={start} />
+    </OverlayProvider>,
+  )
   return start
 }
 
@@ -77,6 +90,17 @@ describe('GoalLoopStartCard (native)', () => {
     expect(ready.go).toHaveBeenCalledTimes(1)
   })
 
+  it('names the list by what its order means once there are several, and says what a budget must cover', () => {
+    const calm = show()
+    expect(screen.getByText('Agent')).toBeTruthy()
+    cleanup()
+
+    const rule = 'Each round goes to the first that can work.'
+    show({ agents: { ...calm.agents, rule }, budgetHint: 'Type an amount above $0.' })
+    expect(screen.getByText(`Agents. ${rule}`)).toBeTruthy()
+    expect(screen.getByText('Type an amount above $0.')).toBeTruthy()
+  })
+
   it('marks the chosen goal, and only that one', () => {
     show()
     const [chosen, other] = [goalNamed('Goal one'), goalNamed('Goal two')]
@@ -88,6 +112,7 @@ describe('GoalLoopStartCard (native)', () => {
 
   it('changes nothing of a start that is on its way', () => {
     const busy = show({ busy: true, canStart: false })
+    expect(getComputedStyle(screen.getByText('Add agent')).pointerEvents).toBe('none')
     fireEvent.click(goalNamed('Goal two'))
     expect(busy.choose).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

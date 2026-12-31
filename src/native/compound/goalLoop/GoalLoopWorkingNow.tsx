@@ -62,6 +62,11 @@ export default function GoalLoopWorkingNow({ work, quiet, onOpenRun }: GoalLoopW
           {work.title}
         </GoalLoopText>
         {work.tried ? <GoalLoopText tone="secondary">{work.tried}</GoalLoopText> : null}
+        {work.by ? (
+          <GoalLoopText size={12} tone="muted">
+            {work.by}
+          </GoalLoopText>
+        ) : null}
       </View>
       <GoalLoopWorkSteps rows={work.rows} />
       {work.you ? (

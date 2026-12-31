@@ -4,7 +4,7 @@ import type {
   GoalLiveToolWords,
   GoalLoopTone,
   GoalLoopToneKey,
-  GoalRoundResult,
+  GoalRoundShown,
   GoalWorkMood,
   GoalWorkRowState,
 } from './goalLoopViewTypes'
@@ -36,6 +36,15 @@ export const GOAL_LOOP_BUDGET_PATTERN = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.
 /** The comma of a decimal keypad that has no point: at most two digits, the cents, stand after it. */
 export const GOAL_LOOP_BUDGET_CENTS_COMMA = /(\d),(\d{0,2})$/
 
+/** What the backend sets before the reason it refuses one agent of several for: the reason stands at that agent. */
+export const GOAL_AGENT_REFUSED_AT = /^Agent \d+ of the list: /
+
+/** A number of turns as a person types it. */
+export const GOAL_AGENT_TURNS_PATTERN = /^\s*(\d{1,5})\s*$/
+
+/** The limit field's example, in dollars. */
+export const GOAL_AGENT_LIMIT_PLACEHOLDER = '100'
+
 /** The budget field's example, in dollars. */
 export const GOAL_LOOP_BUDGET_PLACEHOLDER = '250'
 
@@ -64,20 +73,23 @@ export const GOAL_LOOP_TONES: Record<GoalLoopToneKey, GoalLoopTone> = {
 }
 
 export const GOAL_ROUND_RESULTS: Record<
-  GoalRoundResult,
+  GoalRoundShown,
   { label: string; tone: ProcessStatusTone }
 > = {
   kept: { label: 'Kept', tone: 'done' },
   dropped: { label: 'Dropped', tone: 'queued' },
   void: { label: 'Void', tone: 'stuck' },
+  paused: { label: 'Paused', tone: 'queued' },
 }
+
+/** The order in which the counts of rounds are said. */
+export const GOAL_ROUNDS_IN_ORDER: readonly GoalRoundShown[] = ['kept', 'dropped', 'void', 'paused']
 
 /** What the mark of each step in “Working now” says. */
 export const GOAL_WORK_STATE_LABELS: Record<GoalWorkRowState, string> = {
   done: 'Done',
   now: 'Running',
   next: 'Not started',
-  void: 'Void',
   wait: 'Waiting',
   hold: 'Needs you',
 }
@@ -157,6 +169,9 @@ export const GOAL_LOOP_CHART_DAY_GAP = 48
 export const GOAL_LOOP_CHART_HOUR_GAP = 48
 export const GOAL_LOOP_CHART_END_GAP = 14
 
+/** The least room between the mark of a paused round and the one before it. */
+export const GOAL_LOOP_CHART_PAUSE_GAP = 9
+
 /** From the plot's right edge to its words, and from a mark that stands on that edge. */
 export const GOAL_LOOP_CHART_END_ROOM = 8
 export const GOAL_LOOP_CHART_END_ROOM_AT_MARK = 14
@@ -168,6 +183,7 @@ export const GOAL_LOOP_COPY = {
   mainLoop: 'Main loop',
   chip: 'Loop',
   back: 'Back to the loop',
+  open: 'Open the Loop tab',
   since: (day: string) => `since ${day}`,
   ask: 'Ask about this loop',
   loadFailed: 'Could not read the loop.',
@@ -179,12 +195,11 @@ export const GOAL_LOOP_COPY = {
   stop: {
     button: 'Stop the loop',
     askWithRound:
-      'Stop the loop? The round in progress is dropped. Everything kept stays, and you can start again.',
+      'Stop the loop? The round in progress is kept, like everything before it. Start again, and it goes on where it stood.',
     ask: 'Stop the loop? Everything kept stays, and you can start again.',
     confirm: 'Stop',
     cancel: 'Keep going',
     again: 'Start again',
-    roundWhy: 'stopped by you',
     line: 'Stopped by you',
   },
 
@@ -302,7 +317,6 @@ export const GOAL_LOOP_COPY = {
       enoughGain: (tests: string) => `${tests}. Run 1 found enough of a gain to go on.`,
       installOnce: 'Later rounds use it again.',
       installFirst: 'Installs the container first.',
-      voidRound: 'Void. It counts for no limit but the budget.',
       keptStays: 'Everything kept stays.',
       testsChanged: (tests: string) =>
         `No longer the tests you approved: ${tests}. Everything kept stays.`,
@@ -348,6 +362,7 @@ export const GOAL_LOOP_COPY = {
       left: (time: string) => `${time} left`,
       share: (waited: string, whole: string) => `${waited} of ${whole}`,
       reason: (name: string, why: string) => `${name}: ${why}.`,
+      while: (name: string, detail: string) => `${name}. ${detail}`,
       uses: (tool: string, on?: string) => (on ? `Uses ${tool}: ${on}` : `Uses ${tool}`),
       does: (verb: string, on: string) => `${verb} ${on}`,
     },
@@ -370,11 +385,114 @@ export const GOAL_LOOP_COPY = {
     },
   },
 
+  agents: {
+    title: 'Agents',
+    one: 'Agent',
+    rule: 'Each round goes to the first that can work.',
+    titled: (title: string, rule: string) => `${title}. ${rule}`,
+    alone: 'If it cannot work, the loop waits. Add another, and that one takes over.',
+    aloneAtStart: 'It takes over when the first cannot work.',
+    add: 'Add agent',
+    change: 'Change',
+    others: (count: number) => `and ${count} more`,
+    unsaved: 'Not saved',
+    show: (name: string) => `Agent ${name}. Show the agents`,
+    showHint: 'Show the agents',
+    api: 'API',
+    named: (via: string, model: string) => `${via} · ${model}`,
+    entry: (name: string, status: string) => `${name}: ${status}`,
+
+    status: {
+      now: (round: number) => `Works on round ${round}`,
+      usedUp: 'Limit used up',
+      awayUntil: (at: string) => `Away until ${at}`,
+      awayTries: (at: string) => `Away, next try at ${at}`,
+      away: 'Away',
+      gaveUp: (round: number) => `Came no further with round ${round}`,
+      ready: 'Ready',
+      unused: 'Not used yet',
+    },
+    until: (at: string) => `until ${at}`,
+    effort: (level: string) => `${level} effort`,
+    turns: (count: number) => `at most ${count} turns per step`,
+
+    money: {
+      used: (usd: string) => `${usd} used`,
+      of: (usd: string) => `of ${usd}`,
+      limit: 'limit',
+      none: 'No limit',
+      noneUnder: 'no limit',
+      label: (name: string) => `Spending limit of ${name}`,
+      hint: 'Set a spending limit',
+    },
+
+    move: (name: string, n: number, count: number) => `Move ${name}. Number ${n} of ${count}`,
+    moveHint: 'Drag, or press the arrow keys',
+
+    menu: {
+      label: (name: string) => `More for ${name}`,
+      up: 'Move up',
+      down: 'Move down',
+      limit: 'Spending limit',
+      noLimit: 'None',
+      turns: 'Turns per step',
+      atMost: (count: number) => `At most ${count}`,
+      tryAgain: 'Try again',
+      remove: 'Remove',
+    },
+
+    number: {
+      limit: 'Spending limit in dollars',
+      limitBefore: 'At most $',
+      turns: 'Turns per step',
+      turnsBefore: 'At most',
+      turnsAfter: 'turns per step',
+      set: 'Set',
+      noLimit: 'No limit',
+      cancel: 'Cancel',
+      limitHint: 'Then the next agent takes over.',
+      limitBlank: 'Type an amount, or choose “No limit”.',
+      turnsHint: 'A whole number, 1 or more.',
+      limitShared: 'Counts every round on this login, for all its agents.',
+    },
+
+    trouble: {
+      twiceCli: (n: number) => `Already in the list as number ${n}. Pick another model or login.`,
+      twiceApi: (n: number) => `Already in the list as number ${n}. Pick another model.`,
+      limitMissing: (n: number) =>
+        `Needs a limit too: it uses the same login as number ${n}, and that limit counts every round on the login.`,
+      limitTooLow: 'Type an amount above $0.',
+      use: (usd: string) => `Use ${usd} here too`,
+    },
+
+    foot: {
+      saved: 'Saved.',
+      unsaved: 'Not saved yet.',
+      refused: 'Not saved.',
+      fix: 'Fix the marked agent first.',
+      moved: 'The list was changed elsewhere meanwhile. Save puts yours in its place.',
+      save: 'Save',
+      undo: 'Undo changes',
+      counts: (round: number) => `Counts from round ${round} on.`,
+      stays: (round: number, name: string) =>
+        `Round ${round} stays with ${name} as long as that can work.`,
+      goesOnWith: (round: number, name: string) =>
+        `Round ${round} goes on with ${name} if that can work, else with the first that can.`,
+      goesOn: (round: number) => `Round ${round} goes on with the first that can work.`,
+      onceStarted: 'Counts once you start the loop again.',
+      atOnce: 'The loop goes on at once with the first that can work.',
+      onceBack: 'The loop goes on as soon as one of them can work.',
+      nextRound: (round: number) =>
+        `Round ${round} ends, its work kept, and the next round starts at once.`,
+    },
+  },
+
   rounds: {
     title: 'Rounds',
     none: 'None yet.',
     noneBefore: 'None yet. Round 1 starts by itself once the starting point is read.',
     done: (done: number, kept: number) => `${done} done · ${kept} kept`,
+    donePaused: (done: string, paused: number) => `${done} · ${paused} paused`,
     all: 'All',
     kept: 'Kept',
     line: (n: number, why: string) => `Round ${n} · ${why}`,
@@ -396,22 +514,51 @@ export const GOAL_LOOP_COPY = {
     goOn: 'Go on',
     notMeasured: 'The last round could not be measured, twice',
     couldNotRun: 'The loop could not go on, twice',
-    faultBody: (why: string) => `${why} The round’s work is safe and nothing was decided.`,
-    faultBodyNoWork: (why: string) => `${why} Nothing kept was lost.`,
+    faultBody: (why: string, kept: string) => `${why} ${kept}`,
+    nothingLost: 'Nothing kept was lost.',
     noAgent: 'No agent can work',
-    noAgentBody: (whys: string, agents: number) =>
-      `${whys} Fix ${agents === 1 ? 'it' : 'one of them'}, then press Go on. Nothing kept was lost.`,
+    noAgentBody: (whys: string, agents: number, kept: string) =>
+      `${whys} Fix ${agents === 1 ? 'it' : 'one of them'}, then press Go on. ${kept}`,
     checkoutBehind: 'Your checkout did not follow',
     moved: 'The kept changes no longer hold',
     movedBody: (why: string) =>
       `The project changed since they were measured: ${why}. Going on drops these changes and starts from the project as it is now.`,
     budget: 'The budget is spent',
-    budgetBody: (spent: string, budget: string) =>
-      `${spent} of ${budget}, not enough for another round. The loop waits.`,
+    budgetBody: (spent: string, budget: string, next: string) => `${spent} of ${budget}. ${next}`,
+    nextRound: 'The next round starts once you add budget.',
     add: (usd: string) => `Add ${usd}`,
     reached: (value: string) => `Target reached: ${value}`,
     reachedBody: 'The loop stopped by itself. Everything it kept is signed off.',
     newLoop: 'New loop',
+  },
+
+  paused: {
+    pill: 'Paused',
+    budgetSpent: 'The budget is spent',
+    at: (step: string) => `paused at ${step}`,
+    line: (round: string, step: string) => `${round} is paused at ${step}`,
+    lineOn: (line: string, when: string) => `${line}. It goes on from there ${when}.`,
+    lineKept: (line: string) => `${line}. Its work is kept.`,
+    stopped: (round: string, step: string, when?: string) =>
+      `${round} stopped at ${step} and goes on from there${when ? ` ${when}` : ''}.`,
+    here: (when: string) => `It goes on from here ${when}.`,
+    there: (step: string, when: string) => `Stopped at ${step}. It goes on from there ${when}.`,
+    note: (step: string, when: string) => `Its work is kept. It goes on from ${step} ${when}.`,
+    kept: 'Its work is kept.',
+    endsToo: (round: string) =>
+      `${round} was built on them and ends too. Its work stays on record.`,
+    endsHere:
+      'It was built on changes that no longer hold, and ends with them. Its work stays on record.',
+    ended: 'It ended with the changes it was built on. Its work stays on record.',
+    when: {
+      budget: 'once you add budget',
+      agent: 'once an agent can work',
+      goOn: 'once you press Go on',
+      again: 'once you start the loop again',
+      soon: 'in a moment',
+      afterSignOff: (rest?: string) =>
+        rest ? `after your sign-off, ${rest}` : 'after your sign-off',
+    },
   },
 
   round: {
@@ -419,9 +566,16 @@ export const GOAL_LOOP_COPY = {
     later: 'Later round',
     close: 'Close',
     notMeasured: 'Not measured',
+    notMeasuredYet: 'Not measured yet',
+    agents: (count: number) => `${counted(count, 'agent')} worked on it`,
+    agentUsed: (name: string, cost: string) => `${name}: ${cost}`,
+    agentsInOrder: (names: readonly string[]) => names.join(', then '),
     why: 'Why',
     notReached: 'not reached',
     failed: 'failed',
+    notFinished: 'not finished',
+    paused: 'paused',
+    toCome: 'still to come',
     repaired: (count: number) => `${counted(count, 'test')} repaired`,
     broken: (count: number) => `${counted(count, 'test')} broken`,
     lookFirst: 'Look at first',
@@ -450,6 +604,10 @@ export const GOAL_LOOP_COPY = {
     notKept: (count: number) => `${counted(count, 'round')} not kept`,
     notKeptLine: (tried: string, why: string) => `${tried}: ${why}`,
     ignored: (count: number) => `${counted(count, 'test')} not compared`,
+    paused: (needs: string) =>
+      `It was built on these changes. Approve, and it goes on from there${needs}. Reject, and it ends; its work stays on record.`,
+    pausedRejected: (round: string) =>
+      `${round} was built on these changes and ends too. Its work stays on record.`,
     approve: 'Approve',
     reject: 'Reject',
     whyReject: 'Why? The next rounds will know.',
@@ -466,6 +624,7 @@ export const GOAL_LOOP_COPY = {
     noGoal: 'No approved goal yet. Ask for one in this project’s chat.',
     agent: 'Agent',
     budget: 'Budget (required)',
+    budgetTooLow: 'Type an amount above $0.',
     button: 'Start loop',
     starting: 'Starting…',
     back: 'Back',

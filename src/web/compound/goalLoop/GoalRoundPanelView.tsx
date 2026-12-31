@@ -17,6 +17,7 @@ const DOT: Record<GoalRoundPanel['steps'][number]['state'], string> = {
   done: 'bg-(--status-done-bg)',
   bad: 'bg-(--status-stuck-bg)',
   now: 'bg-(--status-running-bg)',
+  paused: 'bg-(--text-secondary)',
   off: 'border-[1.5px] border-(--border-strong)',
 }
 
@@ -47,7 +48,7 @@ function StepTo({
   )
 }
 
-/** One ended round, over the page: its result and why, the steps it took, and what it shows for itself. */
+/** One round that ended or stands still, over the page: how it stands and why, the steps it took, and what it shows for itself. */
 export default function GoalRoundPanelView({
   round,
   openRound,

@@ -1,6 +1,7 @@
 // The agent a launch card's chip picks for one run: the API, a CLI and its
 // login, a model, an effort — carried on the decision, never written back to the chat.
 
+import type { ChatChipCliOverrides } from './modelChipTypes'
 import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
 import type {
   LaunchAgentAsked,
@@ -106,4 +107,25 @@ export function launchModelChipSlotOf(
   if (asked.runner === 'api') return { ...slot, api: true }
   if (!asked.cliTool) return slot
   return { ...slot, cli: asked.cliTool, model: asked.cliModel }
+}
+
+/** What a launch slot hands the app's model chip: it chooses for that agent, never for the chat it is read through. Pure. */
+export function launchModelChipOverrides(slot: LaunchModelChipSlot): ChatChipCliOverrides & {
+  note?: string
+  defaultOpen?: boolean
+} {
+  return {
+    overrideModel: slot.model,
+    onOverrideModel: slot.onPick,
+    overrideCli: slot.cli,
+    onOverrideCli: slot.onPickCli,
+    overrideApi: slot.api,
+    onOverrideApi: slot.onPickApi,
+    overrideEffort: slot.effort,
+    onOverrideEffort: slot.onPickEffort,
+    ...(slot.login ? { overrideLogin: slot.login } : {}),
+    ...(slot.apiModel ? { overrideApiModel: slot.apiModel } : {}),
+    ...(slot.note ? { note: slot.note } : {}),
+    ...(slot.startsOpen ? { defaultOpen: true } : {}),
+  }
 }

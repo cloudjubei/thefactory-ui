@@ -6399,6 +6399,7 @@ export type ProjectRegistryMetadata = {
   }
   hasApp?: boolean
   appDir?: string
+  staysOnThisMachine?: boolean
   isUiApp?: boolean
   workspaceIncludes?: Array<string>
   processDefaultCaps?: {
@@ -6489,6 +6490,7 @@ export type ProjectRegistryEntry = {
     }
     hasApp?: boolean
     appDir?: string
+    staysOnThisMachine?: boolean
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
     processDefaultCaps?: {
@@ -7503,7 +7505,13 @@ export type VerificationCheckResult = {
 }
 
 export type VerificationUncheckedReason = {
-  kind: 'policy-off' | 'nothing-declared' | 'no-applicable-checks' | 'all-skipped' | 'only-optional'
+  kind:
+    | 'policy-off'
+    | 'nothing-declared'
+    | 'no-applicable-checks'
+    | 'all-skipped'
+    | 'only-optional'
+    | 'host-not-allowed'
   summary: string
   extensions?: Array<string>
 }
@@ -7518,6 +7526,7 @@ export type RunVerification = {
       | 'no-applicable-checks'
       | 'all-skipped'
       | 'only-optional'
+      | 'host-not-allowed'
     summary: string
     extensions?: Array<string>
   }
@@ -8353,6 +8362,7 @@ export type CliRun = {
         | 'no-applicable-checks'
         | 'all-skipped'
         | 'only-optional'
+        | 'host-not-allowed'
       summary: string
       extensions?: Array<string>
     }
@@ -8692,6 +8702,7 @@ export type CliRunSummary = {
         | 'no-applicable-checks'
         | 'all-skipped'
         | 'only-optional'
+        | 'host-not-allowed'
       summary: string
       extensions?: Array<string>
     }
@@ -9615,6 +9626,7 @@ export type CliRunApproveResult = {
           | 'no-applicable-checks'
           | 'all-skipped'
           | 'only-optional'
+          | 'host-not-allowed'
         summary: string
         extensions?: Array<string>
       }
@@ -18681,7 +18693,6 @@ export type GoalEnvironment = {
 }
 
 export type GoalLimits = {
-  roundUsd: number
   keptPerBatch: number
   roundsPerBatch: number
   noKeep: number
@@ -18734,6 +18745,7 @@ export type GoalAgentAway = {
   since: number
   until?: number
   isTold?: true
+  setting?: string
 }
 
 export type GoalLoopAgent = {
@@ -18744,6 +18756,7 @@ export type GoalLoopAgent = {
     since: number
     until?: number
     isTold?: true
+    setting?: string
   }
 }
 
@@ -18751,6 +18764,7 @@ export type GoalLoopWait = {
   kind: 'sign-off' | 'budget' | 'host-fault' | 'not-confirmed'
   text: string
   since: number
+  changedAt?: number
   forAgent?: true
   until?: number
   isTold?: true
@@ -18820,6 +18834,52 @@ export type GoalRoundAgent = {
   turnLimit: ProcessTurnLimit
 }
 
+export type GoalRoundShare = {
+  agent: GoalRoundAgent
+  spentUsd: number
+  estimatedUsd?: number
+}
+
+export type GoalRoundCause =
+  | 'gain'
+  | 'no-gain'
+  | 'gain-too-small'
+  | 'damage'
+  | 'path'
+  | 'build'
+  | 'checks'
+  | 'review'
+  | 'question'
+  | 'spent'
+  | 'turns'
+  | 'no-change'
+  | 'stopped'
+  | 'rejected'
+  | 'unmeasured'
+  | 'agent'
+  | 'host-fault'
+
+export type GoalRoundPauseCause =
+  | 'build'
+  | 'question'
+  | 'spent'
+  | 'turns'
+  | 'stopped'
+  | 'agent'
+  | 'host-fault'
+
+export type GoalRoundGivenUp = {
+  agent: GoalRoundAgent
+  cause: GoalRoundPauseCause
+  why: string
+}
+
+export type GoalRoundPause = {
+  cause: GoalRoundPauseCause
+  why: string
+  since: number
+}
+
 export type GoalRoundStepName = 'Build' | 'Checks' | 'Review' | 'Measure' | 'Verdict'
 
 export type GoalStepTime = {
@@ -18857,24 +18917,6 @@ export type GoalShownItem = {
   text: string
 }
 
-export type GoalRoundCause =
-  | 'gain'
-  | 'no-gain'
-  | 'gain-too-small'
-  | 'damage'
-  | 'path'
-  | 'build'
-  | 'checks'
-  | 'review'
-  | 'question'
-  | 'spent'
-  | 'turns'
-  | 'no-change'
-  | 'stopped'
-  | 'unmeasured'
-  | 'agent'
-  | 'host-fault'
-
 export type GoalCountedState = 'repaired' | 'failing' | 'passing' | 'unstable' | 'missing'
 
 export type GoalLostTest = {
@@ -18907,8 +18949,12 @@ export type GoalRoundEnd = {
     | 'account-disabled'
     | 'model-unavailable'
     | 'provider-error'
-  listSavedSince?: true
   why: string
+}
+
+export type SpendReading = {
+  usd: number
+  estimatedUsd?: number
 }
 
 export type GoalRound = {
@@ -18928,6 +18974,14 @@ export type GoalRound = {
     model?: string
     effort?: string
     turnLimit: ProcessTurnLimit
+  }
+  earlier?: Array<GoalRoundShare>
+  agentCapUsd?: number
+  givenUp?: Array<GoalRoundGivenUp>
+  paused?: {
+    cause: GoalRoundPauseCause
+    why: string
+    since: number
   }
   commit?: string
   tried?: string
@@ -18974,12 +19028,16 @@ export type GoalRound = {
       | 'account-disabled'
       | 'model-unavailable'
       | 'provider-error'
-    listSavedSince?: true
     why: string
   }
   spentUsd: number
   estimatedUsd?: number
-  runState?: 'started' | 'ended'
+  untold?: string
+  spentBefore?: {
+    usd: number
+    estimatedUsd?: number
+  }
+  runState?: 'started' | 'ended' | 'goes-on'
 }
 
 export type GoalConfirmation = {
@@ -19069,6 +19127,7 @@ export type GoalLoop = {
     kind: 'sign-off' | 'budget' | 'host-fault' | 'not-confirmed'
     text: string
     since: number
+    changedAt?: number
     forAgent?: true
     until?: number
     isTold?: true
@@ -19120,11 +19179,13 @@ export type GoalRoundStart = {
   title: string
   brief: string
   budgetUsd: number
+  commit?: string
 }
 
 export type GoalRoundContinue = {
   runId: string
   agent: GoalRoundAgent
+  budgetUsd: number
 }
 
 export type GoalRoundNotStarted = {
@@ -19211,6 +19272,29 @@ export type GoalKnownValues = {
   values: Array<string>
 }
 
+export type GoalRoundHalt = {
+  cause: GoalRoundPauseCause
+  failure?:
+    | 'auth-expired'
+    | 'rate-limited'
+    | 'quota-exceeded'
+    | 'account-disabled'
+    | 'model-unavailable'
+    | 'provider-error'
+  givesUp?: true
+  why: string
+}
+
+export type GoalRoundStanding =
+  | 'going'
+  | 'ended-well'
+  | {
+      end: GoalRoundEnd
+    }
+  | {
+      halt: GoalRoundHalt
+    }
+
 export type GoalAgentListed = {
   runner: 'api' | 'cli'
   cli?: string
@@ -19227,12 +19311,47 @@ export type GoalAgentListed = {
   spendCapUsd?: number
 }
 
+export type GoalAgentPicked = {
+  runner: 'api' | 'cli'
+  cli?: string
+  authCredentialId?: string
+  apiKeyCredentialId?: string
+  llmConfigId?: string
+  provider?: string
+  model?: string
+  effort?: string
+  spendCapUsd?: number
+}
+
+export type GoalAgentProblem = {
+  agentAt: number
+  kind: 'twice' | 'limit-too-low' | 'limit-missing'
+  besideAt?: number
+  text: string
+}
+
+export type GoalAgentsRefused = {
+  text: string
+  agentAt?: number
+}
+
+export type GoalAgentTryAgain = {
+  agentAt: number
+  lastRead: Array<GoalAgentListed>
+}
+
 export type GoalRoundRef = {
   goalId: string
   goalVersion: number
   goalHash: string
   loopId: string
   round: number
+}
+
+export type GoalRunSpending = {
+  usd: number
+  estimatedUsd?: number
+  untold?: string
 }
 
 export type GoalContainerReady = {
@@ -19254,6 +19373,12 @@ export type GoalContainerResult = {
   oomKills?: number
 }
 
+export type GoalRoundShareView = {
+  agent: ProcessRunModel
+  costUsd: number
+  estimatedUsd?: number
+}
+
 export type GoalRoundView = {
   n: number
   batch: number
@@ -19273,6 +19398,7 @@ export type GoalRoundView = {
     | 'turns'
     | 'no-change'
     | 'stopped'
+    | 'rejected'
     | 'unmeasured'
     | 'agent'
     | 'host-fault'
@@ -19282,13 +19408,19 @@ export type GoalRoundView = {
   startedAt: number
   endedAt?: number
   agent: ProcessRunModel
+  earlier?: Array<GoalRoundShareView>
+  paused?: {
+    cause: GoalRoundPauseCause
+    why: string
+    since: number
+  }
   costUsd: number
   estimatedUsd?: number
   before: number
   after?: number
   steps: Array<{
     name: GoalRoundStepName
-    state: 'done' | 'off' | 'bad' | 'now'
+    state: 'done' | 'off' | 'bad' | 'now' | 'paused'
   }>
   repaired: Array<string>
   lost: Array<GoalLostTest>
@@ -19337,11 +19469,6 @@ export type GoalAgentView = {
 export type GoalLiveTool = {
   name: string
   on?: string
-}
-
-export type SpendReading = {
-  usd: number
-  estimatedUsd?: number
 }
 
 export type GoalLoopLive = {
@@ -19459,6 +19586,7 @@ export type GoalLoopSignOffView = {
   after: number
   rounds: Array<number>
   dropped: Array<number>
+  paused?: number
   confirmation: {
     devSha: string
     commit: string
@@ -19532,6 +19660,7 @@ export type GoalLoopView = {
     estimatedUsd?: number
     tried?: string
     runId: string
+    agentAt?: number
   }
   waits?: GoalLoopWait & {
     signOff?: {
@@ -19540,6 +19669,7 @@ export type GoalLoopView = {
       after: number
       rounds: Array<number>
       dropped: Array<number>
+      paused?: number
       confirmation: {
         devSha: string
         commit: string
@@ -19557,6 +19687,7 @@ export type GoalLoopView = {
       ignored: Array<string>
       limits: Array<string>
     }
+    round?: number
   }
   look?: {
     at: number
@@ -19630,6 +19761,7 @@ export type GoalLoopAnswer = {
       estimatedUsd?: number
       tried?: string
       runId: string
+      agentAt?: number
     }
     waits?: GoalLoopWait & {
       signOff?: {
@@ -19638,6 +19770,7 @@ export type GoalLoopAnswer = {
         after: number
         rounds: Array<number>
         dropped: Array<number>
+        paused?: number
         confirmation: {
           devSha: string
           commit: string
@@ -19655,6 +19788,7 @@ export type GoalLoopAnswer = {
         ignored: Array<string>
         limits: Array<string>
       }
+      round?: number
     }
     look?: {
       at: number
@@ -34234,6 +34368,7 @@ export type ProjectSpecCreateInput = {
     }
     hasApp?: boolean
     appDir?: string
+    staysOnThisMachine?: boolean
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
     processDefaultCaps?: {
@@ -34366,6 +34501,7 @@ export type ProjectSpecEditInput = {
     }
     hasApp?: boolean
     appDir?: string
+    staysOnThisMachine?: boolean
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
     processDefaultCaps?: {
@@ -35356,32 +35492,6 @@ export type ProjectCheckMirrorPlan = {
   expansions: Array<ProjectCheckMirrorExpansion>
 }
 
-export type ProjectCheckSiblingSnapshot = {
-  path: string
-  root: string
-  branch?: string
-  sha: string
-  uncommittedLeftOut?: boolean
-}
-
-export type ProjectPackageSpecKind = 'path' | 'workspace' | 'registry'
-
-export type ProjectPackageLocalLink = {
-  packageName: string
-  kind: ProjectPackageSpecKind
-  toRoot: string
-}
-
-export type ProjectCheckHostTreeOptions = {
-  branch?: string
-  isolate?: boolean
-  envFiles?: Array<string>
-  siblingSnapshots?: Array<ProjectCheckSiblingSnapshot>
-  installFromLockfile?: boolean
-  signal?: unknown
-  packageLinks?: Array<ProjectPackageLocalLink>
-}
-
 export type ProjectCheckBaselineCache = unknown
 
 export type ProjectCheckBaselineCacheEntry = {
@@ -35830,6 +35940,14 @@ export type ProjectCheckSnapshotNotMade = {
 }
 
 export type ProjectCheckSnapshotCommit = {
+  branch?: string
+  sha: string
+  uncommittedLeftOut?: boolean
+}
+
+export type ProjectCheckSiblingSnapshot = {
+  path: string
+  root: string
   branch?: string
   sha: string
   uncommittedLeftOut?: boolean
@@ -37057,6 +37175,8 @@ export type ProjectPackageDependencyField =
   | 'optionalDependencies'
   | 'peerDependencies'
 
+export type ProjectPackageSpecKind = 'path' | 'workspace' | 'registry'
+
 export type ProjectPackageManifestFacts = {
   projectId: string
   root?: string
@@ -37073,6 +37193,12 @@ export type ProjectPackageLink = {
   kind: ProjectPackageSpecKind
   field: ProjectPackageDependencyField
   toRoot?: string
+}
+
+export type ProjectPackageLocalLink = {
+  packageName: string
+  kind: ProjectPackageSpecKind
+  toRoot: string
 }
 
 export type LinkedLocalPackageOutcome =
@@ -59811,6 +59937,23 @@ export type ProcessSettledQuestion = {
   entryId: string
   answer: ProcessEntryOverride
   park: ProcessPark
+}
+
+export type ProcessRoundContinuation = {
+  agent: {
+    [key: string]: unknown
+  }
+  isSameAgent: boolean
+  turnLimit: ProcessTurnLimit
+  spendUsdCap: number
+  handover?: {
+    said?: Array<string>
+    wrote?: Array<string>
+    tools?: Array<ProcessHandoverToolResult>
+    leftOpen?: Array<string>
+    running?: Array<string>
+  }
+  because: string
 }
 
 export type ProcessGroupLegRef = {
@@ -83011,25 +83154,38 @@ export type StartGoalLoopData = {
      */
     goalId: string
     /**
-     * The loop’s whole budget in USD, at list value: at least what the goal allows one round.
+     * The loop’s whole budget in USD, at list value, above 0: it works until that is used up.
      */
     spendCapUsd: number
-    runner?: 'api' | 'cli'
-    cliTool?: string
     /**
-     * The CLI’s model; the person’s default for that CLI when left out. A short name is stored as the exact model the CLI says it means now, and refused when it does not say.
+     * The whole list, in the order the agents are to be used: each round goes to the first that can work.
      */
-    cliModel?: string
-    cliCredentialId?: string
-    /**
-     * The stored API model; the one agent runs use when left out.
-     */
-    llmConfigId?: string
-    effort?: string
-    turnLimit?: {
-      limitTurns: boolean
-      maxTurns: number
-    }
+    agents: Array<{
+      runner: 'api' | 'cli'
+      cliTool?: string
+      /**
+       * The CLI’s model; the person’s default for that CLI when left out. A short name is stored as the exact model the CLI says it means now, and refused when it does not say.
+       */
+      cliModel?: string
+      cliCredentialId?: string
+      /**
+       * The stored API model; the one agent runs use when left out.
+       */
+      llmConfigId?: string
+      effort?: string
+      turnLimit?: {
+        limitTurns: boolean
+        maxTurns: number
+      }
+      /**
+       * The model the person was shown for `llmConfigId`: refused once the stored one names another.
+       */
+      llmModel?: string
+      /**
+       * The most its share may use of the loop in USD, at list value: above 0. With `cli` every round of the loop on that CLI and login counts, whatever the model; with `api` the rounds on that stored model. No limit but the budget when left out.
+       */
+      spendCapUsd?: number
+    }>
     /**
      * The app the person decided on. Required: it is their act, never an agent’s.
      */
@@ -83054,6 +83210,10 @@ export type StartGoalLoopErrors = {
      * What the schema found wrong with the request, when it did.
      */
     message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
   }
   /**
    * Default Response
@@ -83074,6 +83234,14 @@ export type StartGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
   }
   /**
    * Default Response
@@ -83394,7 +83562,7 @@ export type RaiseGoalLoopBudgetResponse =
 export type SetGoalLoopAgentsData = {
   body: {
     /**
-     * The whole list, in the order the agents are to be used.
+     * The whole list, in the order the agents are to be used: each round goes to the first that can work.
      */
     agents: Array<{
       runner: 'api' | 'cli'
@@ -83418,7 +83586,7 @@ export type SetGoalLoopAgentsData = {
        */
       llmModel?: string
       /**
-       * The most its share may use of the loop in USD, at list value: at least what the goal allows one round. With `cli` every round of the loop on that CLI and login counts, whatever the model; with `api` the rounds on that stored model. No limit but the budget when left out.
+       * The most its share may use of the loop in USD, at list value: above 0. With `cli` every round of the loop on that CLI and login counts, whatever the model; with `api` the rounds on that stored model. No limit but the budget when left out.
        */
       spendCapUsd?: number
     }>
@@ -83452,6 +83620,10 @@ export type SetGoalLoopAgentsErrors = {
      * What the schema found wrong with the request, when it did.
      */
     message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
   }
   /**
    * Default Response
@@ -83472,6 +83644,14 @@ export type SetGoalLoopAgentsErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
   }
   /**
    * Default Response
@@ -83495,6 +83675,100 @@ export type SetGoalLoopAgentsResponses = {
 }
 
 export type SetGoalLoopAgentsResponse = SetGoalLoopAgentsResponses[keyof SetGoalLoopAgentsResponses]
+
+export type TryGoalLoopAgentAgainData = {
+  body: {
+    /**
+     * Which agent of `lastRead`, by its place in it, counted from 0.
+     */
+    agentAt: number
+    /**
+     * `loop.agents` as it was last read; what the read says besides is ignored. Refused (409) once the loop has others.
+     */
+    lastRead: Array<GoalAgentListed>
+    /**
+     * The app the person decided on. Required: it is their act, never an agent’s.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    loopId: string
+  }
+  query?: never
+  url: '/api/v1/goal-loops/{loopId}/agents/try-again'
+}
+
+export type TryGoalLoopAgentAgainErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
+    /**
+     * The agent it is about, by its place in the list that was sent, counted from 0. Absent when it is about none of them.
+     */
+    agentAt?: number
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type TryGoalLoopAgentAgainError =
+  TryGoalLoopAgentAgainErrors[keyof TryGoalLoopAgentAgainErrors]
+
+export type TryGoalLoopAgentAgainResponses = {
+  /**
+   * Default Response
+   */
+  200: GoalLoopAnswer
+}
+
+export type TryGoalLoopAgentAgainResponse =
+  TryGoalLoopAgentAgainResponses[keyof TryGoalLoopAgentAgainResponses]
 
 export type SignOffGoalLoopData = {
   body: {

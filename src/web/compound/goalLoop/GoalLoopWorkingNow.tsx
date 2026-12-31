@@ -51,6 +51,7 @@ export default function GoalLoopWorkingNow({
       <div className="flex flex-col px-4 pb-2">
         <b className="text-[14px] font-bold">{work.title}</b>
         {work.tried ? <span className="text-(--text-secondary)">{work.tried}</span> : null}
+        {work.by ? <span className="text-[12px] text-(--text-muted)">{work.by}</span> : null}
       </div>
       <GoalLoopWorkSteps rows={work.rows} />
       {work.you ? (

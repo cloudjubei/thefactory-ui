@@ -295,12 +295,22 @@ describe('fakeBackendRoutes', () => {
     expect(act('budget', { byUsd: 250 }).status).toBe(200)
     expect(show('host-fault').status).toBe(200)
     expect(act('go-on').status).toBe(200)
+    expect(show('agents').status).toBe(200)
+    const lastRead = read().agents
+    expect(act('agents/try-again', { agentAt: 0, lastRead }).status).toBe(200)
+    const agents = [{ runner: 'cli', cliTool: 'cursor-agent', cliModel: 'auto' }]
+    expect(act('agents', { agents, lastRead })).toMatchObject({
+      status: 400,
+      body: { agentAt: 0, error: expect.stringContaining('Agent 1 of the list: auto') },
+    })
+    expect(act('agents', { agents: [{ runner: 'api' }], lastRead }).status).toBe(200)
     expect(show('none').status).toBe(200)
     expect(read()).toBeUndefined()
     expect(
       answer('POST', '/api/v1/goal-loops', {
         projectId: FAKE_PROJECT_ID,
         goalId: 'fake-goal-breaks',
+        agents: [{ runner: 'api' }],
         spendCapUsd: 250,
         decidedVia: 'web',
       }).status,
@@ -880,7 +890,8 @@ describe('fakeBackendRoutes', () => {
 
   it('narrows cli models to the cli asked for', () => {
     const { body } = get('/api/v1/cli-runs/probe/models', 'cli=codex')
-    expect((body as { models: unknown[] }).models).toEqual([])
+    const { models } = body as { models: { cli: string }[] }
+    expect(new Set(models.map(({ cli }) => cli))).toEqual(new Set(['codex']))
   })
 
   it('answers a costs read with the chat it was asked about', () => {

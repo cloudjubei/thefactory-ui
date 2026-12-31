@@ -1,35 +1,41 @@
-import type {
-  GoalAgentView,
-  GoalLoopAnswer,
-  GoalLoopView,
-  ProcessRun,
-} from 'thefactory-tools/types'
+import type { GoalLoopAnswer, GoalLoopView, ProcessRun } from 'thefactory-tools/types'
 import type {
   GitDiffSummary,
   RaiseGoalLoopBudgetData,
+  SetGoalLoopAgentsData,
   SignOffGoalLoopData,
   StartGoalLoopData,
+  TryGoalLoopAgentAgainData,
 } from '../headless/api/generated/types.gen'
 import type { FakeRouteRequest } from './fakeBackendTypes'
+import {
+  canFakeGoalAgentWork,
+  fakeGoalAgents,
+  isFakeGoalListRead,
+  withFakeGoalAgents,
+} from './fixtures/goalLoopAgents'
 import {
   FAKE_GOAL_LOOP_EVENT,
   FAKE_GOAL_LOOP_REFUSED as REFUSED,
   FAKE_GOAL_LOOP_SCENES,
   FAKE_GOAL_LOOP_START_SCENE,
   FAKE_GOAL_LOOP_TEXT as TEXT,
-  FAKE_GOAL_ROUND_USD,
 } from './fixtures/goalLoopConstants'
 import {
   fakeFreshGoalLoop,
-  fakeGoalAgentModel,
   fakeGoalBatchBroughtIn,
   fakeGoalBatchTakenOff,
   fakeGoalLoopDiffOf,
   fakeGoalLoopInstalling,
   fakeGoalLoopOnClock,
+  fakeGoalLoopOutOfBudget,
   fakeGoalLoopScene,
   fakeGoalLoopStopped,
+  fakeGoalLoopWaiting,
   fakeGoalLoopWithRound,
+  fakeGoalPausedRound,
+  fakeGoalRoundGivenUp,
+  fakeGoalRoundGoingOn,
   fakeGoalRoundRun,
   isFakeGoalLoopScene,
   type FakeGoalLoopSceneId,
@@ -117,33 +123,51 @@ export class FakeGoalLoops {
     const goal = goals.find((held) => held.id === body.goalId)
     if (!goal) return refuse(404, REFUSED.goalMissing)
     const budgetUsd = body.spendCapUsd
-    if (!(budgetUsd >= FAKE_GOAL_ROUND_USD)) {
-      return refuse(400, REFUSED.budget(FAKE_GOAL_ROUND_USD))
-    }
+    if (!(budgetUsd > 0)) return refuse(400, REFUSED.budget)
     const { loop } = this._answer
     if (loop && !this._isOver(loop)) return refuse(409, REFUSED.live(loop.name))
+    const agents = this._agentsAsked(body.agents, true, refuse)
     this._stoppedAt = undefined
     const fresh = fakeFreshGoalLoop(
       this._answer.projectId,
       `fake-loop-started-${++this._started}`,
       goal,
-      { now: this._now(), budgetUsd },
+      { now: this._now(), budgetUsd, agents },
     )
     const at = { startedAt: this._now(), now: this._now(), isKnown: false }
-    const { runner, cliTool, cliModel } = body
-    if (runner !== 'cli') return this._put(fakeGoalLoopInstalling(fresh, at))
-    const { turnLimit } = fresh.agents[0]!
-    const agent: GoalAgentView = {
-      runner,
-      ...(cliTool ? { cli: cliTool } : {}),
-      ...(cliModel ? { model: cliModel } : {}),
-      turnLimit,
-      name: [cliTool, cliModel].filter(Boolean).join(' · '),
-      spentUsd: 0,
+    return this._put(fakeGoalLoopInstalling(fresh, at))
+  }
+
+  /** Another list, for the next round: a loop that waited for an agent goes on once one of it can work. */
+  setAgents(
+    loopId: string,
+    { agents: asked, lastRead }: SetGoalLoopAgentsData['body'],
+    refuse: Refuse,
+  ): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    const agents = this._agentsAsked(asked, false, refuse)
+    if (!isFakeGoalListRead(loop, lastRead)) return refuse(409, REFUSED.agentsMoved)
+    return this._put(this._lookForAgent(withFakeGoalAgents(loop, agents, this._now())))
+  }
+
+  /** One agent that is not away any more, whatever its plan says; the list stays as it is. */
+  tryAgain(
+    loopId: string,
+    { agentAt, lastRead }: TryGoalLoopAgentAgainData['body'],
+    refuse: Refuse,
+  ): GoalLoopAnswer {
+    const loop = this._loop(loopId, refuse)
+    if (!isFakeGoalListRead(loop, lastRead)) return refuse(409, REFUSED.agentsMoved)
+    const agent = loop.agents[agentAt]
+    if (!agent) return refuse(400, REFUSED.agentMissing)
+    if (!agent.away) return this._answer
+    if (!agent.away.failure) {
+      const text = REFUSED.agentLimitUsed(agent.name, agent.spendCapUsd ?? 0)
+      return refuse(409, text, { agentAt })
     }
-    return this._put(
-      fakeGoalLoopInstalling({ ...fresh, agent: fakeGoalAgentModel(agent), agents: [agent] }, at),
-    )
+    const { away: _away, ...back } = agent
+    const agents = loop.agents.map((of) => (of === agent ? back : of))
+    return this._put(this._lookForAgent({ ...loop, agents }))
   }
 
   stop(loopId: string, refuse: Refuse): GoalLoopAnswer {
@@ -161,6 +185,7 @@ export class FakeGoalLoops {
     if (before?.waits && before.waits.kind !== 'host-fault') {
       return this._put({
         ...loop,
+        rounds: before.rounds,
         state: before.state,
         line: before.waits.text,
         waits: before.waits,
@@ -173,28 +198,19 @@ export class FakeGoalLoops {
   }
 
   goOn(loopId: string, refuse: Refuse): GoalLoopAnswer {
-    const loop = this._loop(loopId, refuse)
+    const held = this._loop(loopId, refuse)
+    const loop = { ...held, agents: held.agents.map(({ away: _away, ...agent }) => agent) }
     const { waits } = loop
     if (waits?.kind === 'host-fault') {
-      const open = loop.rounds.find((round) => !round.result)
-      if (!open) {
-        const isApproved = waits.text.startsWith(TEXT.waitPartlyBroughtIn(''))
-        return this._put(this._nextRound(loop, isApproved ? undefined : this._openBatch(loop)))
-      }
-      const rounds = loop.rounds.filter((round) => round !== open)
-      return this._put(
-        fakeGoalLoopWithRound(
-          { ...loop, rounds, spentUsd: loop.spentUsd - open.costUsd },
-          open.batch,
-          { startedAt: open.startedAt, now: this._now(), measuredSince: this._now() },
-        ),
-      )
+      const isApproved = waits.text.startsWith(TEXT.waitPartlyBroughtIn(''))
+      return this._put(this._nextRound(loop, isApproved ? undefined : this._openBatch(loop)))
     }
     if (waits?.kind !== 'not-confirmed') return refuse(409, REFUSED.nothingToGoOnFrom)
-    return this._put(this._nextRound(loop))
+    const next = fakeGoalRoundGivenUp(loop, TEXT.builtOnNotConfirmed, this._now())
+    return this._put(this._nextRound(next))
   }
 
-  /** Raise the budget; a loop that waited for it goes on once a whole round fits in what is left. */
+  /** Raise the budget; a loop that waited for it goes on once any of it is left. */
   raise(
     loopId: string,
     { byUsd }: RaiseGoalLoopBudgetData['body'],
@@ -204,8 +220,7 @@ export class FakeGoalLoops {
     if (!(byUsd > 0)) return refuse(400, REFUSED.raise)
     if (this._isOver(loop)) return refuse(409, REFUSED.alreadyEnded)
     const raised = { ...loop, budgetUsd: loop.budgetUsd + byUsd }
-    const goesOn =
-      loop.waits?.kind === 'budget' && raised.budgetUsd - raised.spentUsd >= FAKE_GOAL_ROUND_USD
+    const goesOn = loop.waits?.kind === 'budget' && raised.budgetUsd > raised.spentUsd
     return this._put(goesOn ? this._nextRound(raised) : raised)
   }
 
@@ -216,7 +231,10 @@ export class FakeGoalLoops {
     if (body.commit !== pack.confirmation.commit) return refuse(409, REFUSED.otherCommit)
     if (body.choice === 'reject') {
       const why = TEXT.rejected(body.note?.trim())
-      return this._put(this._nextRound(fakeGoalBatchTakenOff(loop, why)))
+      const off = fakeGoalBatchTakenOff(loop, why)
+      return this._put(
+        this._nextRound(fakeGoalRoundGivenUp(off, TEXT.builtOnRejected, this._now())),
+      )
     }
     const signedOff = fakeGoalBatchBroughtIn(loop)
     if (pack.after > loop.target) return this._put(this._nextRound(signedOff))
@@ -235,7 +253,7 @@ export class FakeGoalLoops {
     return fakeGoalLoopDiffOf(this._answer.loop, refs)
   }
 
-  /** The process run of the round at work. */
+  /** The process run of the round at work, or of the one that stands still. */
   run(): ProcessRun | undefined {
     return this._answer.loop && fakeGoalRoundRun(this._answer.loop, this._now())
   }
@@ -257,11 +275,35 @@ export class FakeGoalLoops {
     return loop.rounds.length > 0 ? this._openBatch(loop) + 1 : 1
   }
 
-  /** The next round at work: in a new batch, unless the open one goes on. */
+  /** The round that stands still at work again, else the next one: in a new batch, unless the open one goes on. */
   private _nextRound(loop: GoalLoopView, batch = this._nextBatch(loop)): GoalLoopView {
-    const agents = loop.agents.map(({ away: _away, ...agent }) => agent)
     const now = this._now()
-    return fakeGoalLoopWithRound({ ...loop, agents }, batch, { startedAt: now, now })
+    const paused = fakeGoalPausedRound(loop)
+    if (paused?.step !== 'Measure') {
+      if (loop.spentUsd >= loop.budgetUsd) return fakeGoalLoopOutOfBudget(loop, now)
+      if (!loop.agents.some((agent) => canFakeGoalAgentWork(agent, now))) {
+        return fakeGoalLoopWaiting(loop, now)
+      }
+    }
+    return paused
+      ? fakeGoalRoundGoingOn(loop, { since: now, now })
+      : fakeGoalLoopWithRound(loop, batch, { startedAt: now, now })
+  }
+
+  private _agentsAsked(
+    asked: SetGoalLoopAgentsData['body']['agents'],
+    isStart: boolean,
+    refuse: Refuse,
+  ) {
+    const made = fakeGoalAgents(asked, isStart)
+    if ('agents' in made) return made.agents
+    const { status, text, agentAt } = made
+    return refuse(status, text, agentAt === undefined ? undefined : { agentAt })
+  }
+
+  /** A loop that waits for an agent goes on once one of its list can work, else it waits on for the list it has now. */
+  private _lookForAgent(loop: GoalLoopView): GoalLoopView {
+    return loop.waits?.forAgent ? this._nextRound(loop, this._openBatch(loop)) : loop
   }
 
   private _put(loop: GoalLoopView): GoalLoopAnswer {

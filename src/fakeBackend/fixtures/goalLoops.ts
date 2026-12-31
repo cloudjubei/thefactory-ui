@@ -3,6 +3,7 @@ import type {
   GoalLoopAnswer,
   GoalLoopSignOffView,
   GoalLoopView,
+  GoalRoundPause,
   GoalRoundStepName,
   GoalRoundView,
   GoalShownItem,
@@ -18,7 +19,6 @@ import {
   FAKE_GOAL_LOOP_SCENES,
   FAKE_GOAL_LOOP_TEXT as TEXT,
   FAKE_GOAL_PLACE_ID,
-  FAKE_GOAL_ROUND_USD,
   FAKE_GOAL_TEST_FILE,
   FAKE_GOAL_TESTS,
   FAKE_GOAL_TURN_LIMIT,
@@ -30,10 +30,12 @@ import {
   fakeGoalStepDetail,
   fakeGoalSteps,
   fakeGoalStepsAt,
+  fakeGoalStepsGoingOn,
   fakeGoalStepsMeasuredBy,
   fakeGoalStepsUsd,
   type FakeGoalTimes,
 } from './goalLoopSteps'
+import { canFakeGoalAgentWork, fakeGoalAgentName, sharesFakeGoalLimit } from './goalLoopAgents'
 import { API_CONFIG } from './models'
 import { FAKE_PROJECT_ID } from './projects'
 
@@ -81,12 +83,42 @@ const API_AGENT: GoalAgentView = {
 
 const CLI_AGENT: GoalAgentView = {
   runner: 'cli',
-  cli: 'claude',
+  cli: 'claude-code',
+  authCredentialId: 'cli-1',
   model: 'claude-opus-5-5',
   turnLimit: TURN_LIMIT,
   name: 'Claude Code · opus-5.5',
   spentUsd: 0,
 }
+
+const onCli = (
+  cli: string,
+  authCredentialId: string,
+  model: string,
+  more: Partial<GoalAgentView> = {},
+): GoalAgentView => {
+  const agent = { runner: 'cli', cli, authCredentialId, model } as const
+  return { ...agent, turnLimit: TURN_LIMIT, name: fakeGoalAgentName(agent), spentUsd: 0, ...more }
+}
+
+/** The list of the sample loop with several agents, in its order. */
+const FOUR_AGENTS: readonly GoalAgentView[] = [
+  onCli('antigravity', 'cli-4', 'gemini-4-hydrogen-medium'),
+  onCli('codex', 'cli-3', 'gpt-5.3-codex'),
+  onCli('cursor-agent', 'cli-2', 'composer-2.5', { spendCapUsd: 100 }),
+  API_AGENT,
+]
+
+/** Which of them worked on a sample round: the first one, but for these. */
+const ROUNDS_OF_OTHERS: Readonly<Record<number, number>> = { 12: 2, 13: 1, 14: 1 }
+
+/** The scenes of a loop with that list. */
+const WITH_FOUR: readonly FakeGoalLoopSceneId[] = ['agents', 'agents-away', 'handed-on']
+
+/** What the first agent used of round 13 before the second went on with it, and how much of that is an estimate. */
+const HANDED_ON = { round: 13, costUsd: 7.9, estimatedUsd: 0.6 }
+/** What it used of round 16, nine minutes of its build. */
+const HANDED_ON_NOW_USD = 3.08
 
 /** The model of an agent, as its rounds and its loop name it. */
 export const fakeGoalAgentModel = ({
@@ -197,35 +229,20 @@ const WITHOUT_A_KEEP: readonly Sample[] = [
   },
 ]
 
-const NOT_STARTED: readonly Sample[] = [10.48, 10.5].map((day) => ({
-  day,
-  result: 'void',
-  tried: '',
-  why: TEXT.agentNotStarted,
-  hours: 0.02,
-  usd: 0,
-  reached: 'Build',
-  failed: true,
-}))
-
-/** A round void for its agent, eighteen minutes before the scene. */
-const cutOff = (why: string): readonly Sample[] => [
-  {
-    day: SEEN_ON_DAY - (18 * MIN) / DAY,
-    result: 'void',
-    tried: '',
-    why: TEXT.agentFailed(why),
-    hours: 38 / 60,
-    usd: 5.2,
-    reached: 'Build',
-    failed: true,
-  },
-]
+/** An agent that could not go on built for so long, and has been away for so long. */
+const CUT_OFF = { forMs: 26 * MIN, agoMs: 18 * MIN }
+/** The budget was used up so far into a round's review, or into its build. */
+const SPENT_AT_REVIEW_MS = 35.8 * MIN
+const SPENT_AT_BUILD_MS = 8 * MIN
 
 /** When the last sample round ended in the scenes that go on from it at once. */
 const LAST_ENDED_ON_DAY: Partial<Record<FakeGoalLoopSceneId, number>> = {
   building: 10.57,
   'agent-away': 10.57,
+  agents: 10.57,
+  'agents-away': 10.54,
+  'handed-on': 10.56,
+  'needs-paused': 10.32,
   working: 10.547,
   machine: 10.553,
   limit: 10.54,
@@ -237,10 +254,6 @@ const LAST_ENDED_ON_DAY: Partial<Record<FakeGoalLoopSceneId, number>> = {
 const AFTER_THE_SAMPLES: Partial<Record<FakeGoalLoopSceneId, readonly Sample[]>> = {
   reached: TO_THE_TARGET,
   ended: WITHOUT_A_KEEP,
-  'not-started': NOT_STARTED,
-  limit: cutOff(TEXT.planUsed),
-  'next-try': cutOff(TEXT.planUsed),
-  'no-agent': cutOff(TEXT.signInLost),
 }
 
 /** What the rounds after the sample ones try, by number; the later ones go round again. */
@@ -312,7 +325,6 @@ const BY_CLI: readonly FakeGoalLoopSceneId[] = ['machine', 'limit', 'next-try', 
 
 /** The scenes whose newest batch waits for its sign-off, or no longer holds: rounds 11 to 15. */
 const WITH_OPEN_BATCH: readonly FakeGoalLoopSceneId[] = [
-  'no-agent',
   'confirm',
   'bring-in',
   'between',
@@ -327,8 +339,7 @@ const WITH_OPEN_BATCH: readonly FakeGoalLoopSceneId[] = [
 function batchOf(scene: FakeGoalLoopSceneId, n: number): number {
   if (n <= 5) return 1
   if (n <= (WITH_OPEN_BATCH.includes(scene) ? 10 : 11)) return 2
-  const isNew = (scene === 'reached' && n > 16) || (scene === 'no-agent' && n > 15)
-  return isNew ? 4 : 3
+  return scene === 'reached' && n > 16 ? 4 : 3
 }
 
 const testId = (name: string): string => `${FAKE_GOAL_TEST_FILE} › ${name}`
@@ -361,25 +372,108 @@ function endedSteps(reached?: GoalRoundStepName, failed = false): GoalRoundView[
   })
 }
 
-/** A loop with its round at work dropped by the person. */
-export function fakeGoalLoopStopped(loop: GoalLoopView, now: number): GoalLoopView {
-  const { live: _live, waits: _waits, work: _work, signOffIn: _signOffIn, ...rest } = loop
+/** The round of a loop that stands still, and the step it goes on from. */
+export function fakeGoalPausedRound({ rounds }: GoalLoopView) {
+  const round = rounds.find(({ paused, result }) => paused && !result)
+  const step = round?.steps.find(({ state }) => state === 'paused')?.name
+  return round && step ? { round, step } : undefined
+}
+
+/** A loop whose round in progress stands still, its work kept; nothing of it is at work. */
+export function fakeGoalRoundPaused(loop: GoalLoopView, paused: GoalRoundPause): GoalLoopView {
+  const { live: _live, work: _work, signOffIn: _signOffIn, ...rest } = loop
   return {
     ...rest,
+    rounds: loop.rounds.map((round) => {
+      if (round.result) return round
+      const steps = round.steps.map((step) =>
+        step.state === 'now' ? { ...step, state: 'paused' as const } : step,
+      )
+      const hasCommit = steps[0]?.state === 'done'
+      return { ...round, paused, steps, ...(hasCommit ? { commit: fakeGoalCommit(round.n) } : {}) }
+    }),
+  }
+}
+
+/** A loop stopped by the person, its round in progress kept where it stands. */
+export function fakeGoalLoopStopped(loop: GoalLoopView, now: number): GoalLoopView {
+  const { waits: _waits, ...rest } = loop
+  const paused = { cause: 'stopped', why: TEXT.stopped, since: now } as const
+  return {
+    ...fakeGoalRoundPaused(rest, paused),
     state: 'stopped',
     line: TEXT.endedStopped,
-    rounds: loop.rounds.map((round) =>
-      round.result
-        ? round
-        : {
-            ...round,
-            result: 'dropped',
-            why: TEXT.stopped,
-            endedAt: now,
-            steps: endedSteps(round.steps.find((step) => step.state === 'now')?.name),
-          },
-    ),
   }
+}
+
+/** A loop whose budget is used up: it waits for more, its round in progress kept where it stands. */
+export function fakeGoalLoopOutOfBudget(loop: GoalLoopView, since: number): GoalLoopView {
+  const next = fakeGoalRoundPaused(loop, { cause: 'spent', why: TEXT.spent, since })
+  const paused = fakeGoalPausedRound(next)
+  const text = paused ? TEXT.waitBudgetAt(paused.round.n, paused.step) : TEXT.waitBudget
+  const waits = { kind: 'budget', text, since } as const
+  return {
+    ...next,
+    state: 'budget',
+    line: text,
+    waits: { ...waits, ...(paused ? { round: paused.round.n } : {}) },
+  }
+}
+
+/** A loop with its paused round over, because the kept changes it was built on are given up. */
+export function fakeGoalRoundGivenUp(loop: GoalLoopView, why: string, now: number): GoalLoopView {
+  const held = fakeGoalPausedRound(loop)
+  if (!held) return loop
+  const { paused: _paused, ...round } = held.round
+  const steps = round.steps.map(({ name, state }): GoalRoundView['steps'][number] => ({
+    name,
+    state: name === 'Verdict' ? 'done' : state === 'paused' ? 'bad' : state,
+  }))
+  const over = { ...round, result: 'void', cause: 'rejected', why, endedAt: now, steps } as const
+  return { ...loop, rounds: loop.rounds.map((of) => (of === held.round ? over : of)) }
+}
+
+const isOfModel = (agent: GoalAgentView, { runner, cli, model }: GoalLoopView['agent']): boolean =>
+  agent.runner === runner && agent.cli === cli && agent.model === model
+
+/** A loop with its paused round at work again since `since`: with its own agent while that can work, else with the next one. */
+export function fakeGoalRoundGoingOn(
+  loop: GoalLoopView,
+  { since, now }: { since: number; now: number },
+): GoalLoopView {
+  const held = fakeGoalPausedRound(loop)
+  if (!held) return loop
+  const { paused: _paused, ...round } = held.round
+  const { waits: _waits, line: _line, ...rest } = loop
+  const own = loop.agents.findIndex((agent) => isOfModel(agent, round.agent))
+  const stays = own >= 0 && canFakeGoalAgentWork(loop.agents[own]!, since)
+  const agentAt = stays ? own : agentToWork(loop, since)
+  const agent = fakeGoalAgentModel(loop.agents[agentAt]!)
+  const before = (round.earlier ?? []).reduce((sum, share) => sum + share.costUsd, 0)
+  const share = { agent: round.agent, costUsd: toCents(round.costUsd - before) }
+  const isHandedOn = !stays && share.costUsd > 0
+  const { startedAt, costUsd: usedUsd } = round
+  const steps = fakeGoalStepsGoingOn(STEP_NAMES, held.step, { startedAt, since, usedUsd })
+  const next = {
+    ...round,
+    agent,
+    ...(isHandedOn ? { earlier: [...(round.earlier ?? []), share] } : {}),
+  }
+  return fakeGoalLoopOnClock(
+    {
+      ...rest,
+      state: 'working',
+      agent,
+      rounds: loop.rounds.map((of) => (of === held.round ? next : of)),
+      signOffIn: signOffInOf(loop.rounds, round.batch),
+      work: { at: 'round', round: round.n, since: startedAt, steps },
+      live: {
+        ...{ round: round.n, step: held.step, detail: TEXT.starting, since },
+        ...{ costUsd: usedUsd, runId: round.runId, agentAt },
+      },
+    },
+    now,
+  )
 }
 
 /** A loop with the kept rounds of its newest batch signed off and in the project. */
@@ -412,7 +506,12 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
     lastDay && i === SAMPLES.length - 1 ? { ...sample, day: lastDay } : sample,
   )
   const samples = [...own, ...(AFTER_THE_SAMPLES[scene] ?? [])]
-  const agent = fakeGoalAgentModel(BY_CLI.includes(scene) ? CLI_AGENT : API_AGENT)
+  const one = BY_CLI.includes(scene) ? CLI_AGENT : API_AGENT
+  const isHandedOn = (n: number) => scene === 'handed-on' && n === HANDED_ON.round
+  const { costUsd, estimatedUsd } = HANDED_ON
+  const share = { agent: fakeGoalAgentModel(FOUR_AGENTS[0]!), costUsd, estimatedUsd }
+  const agentOf = (n: number) =>
+    fakeGoalAgentModel(WITH_FOUR.includes(scene) ? FOUR_AGENTS[ROUNDS_OF_OTHERS[n] ?? 0]! : one)
   const rounds: GoalRoundView[] = []
   let before = START
   for (const [i, sample] of samples.entries()) {
@@ -423,7 +522,8 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
       n,
       batch: batchOf(scene, n),
       runId: `fake-goal-round-${n}`,
-      agent,
+      agent: agentOf(n),
+      ...(isHandedOn(n) ? { earlier: [share], estimatedUsd } : {}),
       result: sample.result,
       tried: sample.tried,
       why: sample.why,
@@ -473,9 +573,12 @@ function signOffInOf(rounds: readonly GoalRoundView[], batch: number): GoalLoopV
 const nextTried = (n: number): string =>
   NEXT_TRIED[(n - SAMPLES.length - 1 + NEXT_TRIED.length * 4) % NEXT_TRIED.length]!
 
-/** The first agent of the list that can work. */
-const agentToWork = ({ agents }: GoalLoopView): GoalAgentView =>
-  agents.find((agent) => !agent.away) ?? agents[0]!
+/** The place of the first agent of the list that can work. */
+const agentToWork = ({ agents }: GoalLoopView, now: number): number =>
+  Math.max(
+    0,
+    agents.findIndex((agent) => canFakeGoalAgentWork(agent, now)),
+  )
 
 /** The earlier times a round is held against: those of the rounds before, or in the first one the reading's. */
 const timesOf = ({ rounds }: GoalLoopView): FakeGoalTimes =>
@@ -485,23 +588,17 @@ const timesOf = ({ rounds }: GoalLoopView): FakeGoalTimes =>
 export function fakeGoalLoopWithRound(
   loop: GoalLoopView,
   batch: number,
-  { startedAt, now, measuredSince }: { startedAt: number; now: number; measuredSince?: number },
+  { startedAt, now }: { startedAt: number; now: number },
 ): GoalLoopView {
   const n = Math.max(0, ...loop.rounds.map((round) => round.n)) + 1
   const runId = `fake-goal-round-${n}`
-  const { waits: _waits, line: _line, ...rest } = loop
+  const { waits: _waits, line: _line, live: _live, ...rest } = loop
   const steps = fakeGoalSteps(STEP_NAMES, startedAt, timesOf(loop))
-  const measured =
-    measuredSince === undefined
-      ? steps
-      : fakeGoalStepsAt(steps, startedAt + LIVE_FOR_MS, timesOf(loop)).steps.map((step) =>
-          step.state === 'now' ? { ...step, startedAt: measuredSince } : step,
-        )
   const round: GoalRoundView = {
     n,
     batch,
     runId,
-    agent: fakeGoalAgentModel(agentToWork(loop)),
+    agent: fakeGoalAgentModel(loop.agents[agentToWork(loop, startedAt)]!),
     tried: '',
     why: '',
     startedAt,
@@ -522,7 +619,7 @@ export function fakeGoalLoopWithRound(
       agent: round.agent,
       rounds: [...loop.rounds, round],
       signOffIn: signOffInOf(loop.rounds, batch),
-      work: { at: 'round', round: n, since: startedAt, steps: measured },
+      work: { at: 'round', round: n, since: startedAt, steps },
     },
     now,
   )
@@ -540,17 +637,26 @@ export function fakeGoalLoopInstalling(
   )
 }
 
+const toCents = (usd: number): number => Math.round(usd * 100) / 100
+
 function roundOnClock(loop: GoalLoopView, work: Work, now: number): GoalLoopView {
   const round = loop.rounds.find(({ n }) => n === work.round)!
   const { steps } = fakeGoalStepsAt(work.steps, now, timesOf(loop))
   const step = steps.find(({ state }) => state === 'now')!
   const costUsd = fakeGoalStepsUsd(steps, now)
-  const agent = fakeGoalAgentAt(agentToWork(loop).name, step, now)
+  const agentAt = loop.live ? loop.live.agentAt : agentToWork(loop, round.startedAt)
+  const atWork = agentAt === undefined ? undefined : loop.agents[agentAt]
+  const agent = fakeGoalAgentAt(atWork?.name ?? fakeGoalAgentName(round.agent), step, now)
   const tried = step.name === 'Build' ? '' : nextTried(round.n)
   const { agent: _agent, ...rest } = work
-  return {
+  const next: GoalLoopView = {
     ...loop,
-    spentUsd: Math.round((loop.spentUsd + costUsd - round.costUsd) * 100) / 100,
+    spentUsd: toCents(loop.spentUsd + costUsd - round.costUsd),
+    agents: loop.agents.map((of) =>
+      atWork && sharesFakeGoalLimit(of, atWork)
+        ? { ...of, spentUsd: toCents(of.spentUsd + costUsd - round.costUsd) }
+        : of,
+    ),
     rounds: loop.rounds.map((r) =>
       r === round ? { ...r, tried, costUsd, steps: fakeGoalRoundStepsOf(steps) } : r,
     ),
@@ -563,8 +669,10 @@ function roundOnClock(loop: GoalLoopView, work: Work, now: number): GoalLoopView
       costUsd,
       ...(tried ? { tried } : {}),
       runId: round.runId,
+      ...(agentAt === undefined ? {} : { agentAt }),
     },
   }
+  return agent && next.spentUsd >= next.budgetUsd ? fakeGoalLoopOutOfBudget(next, now) : next
 }
 
 type Work = NonNullable<GoalLoopView['work']>
@@ -572,15 +680,16 @@ type Work = NonNullable<GoalLoopView['work']>
 /**
  * A loop as it is once the clock reads `now`: its steps, runs and turns go on in
  * their usual times, the starting point leads into round 1, the kept rounds
- * measured together into the sign-off, and the end of a limit into the next
- * round. A loop that waits for anything else stays as it is.
+ * measured together into the sign-off, the end of a limit into the round that
+ * waited for it, and the last of the budget into a wait for more. A loop that
+ * waits for anything else stays as it is.
  */
 export function fakeGoalLoopOnClock(loop: GoalLoopView, now: number): GoalLoopView {
   const { state, work, waits } = loop
   if (state === 'needs' && waits?.until !== undefined && now >= waits.until) {
-    const agents = loop.agents.map(({ away: _away, ...agent }) => agent)
+    if (fakeGoalPausedRound(loop)) return fakeGoalRoundGoingOn(loop, { since: waits.until, now })
     const batch = Math.max(1, ...loop.rounds.map((round) => round.batch))
-    return fakeGoalLoopWithRound({ ...loop, agents }, batch, { startedAt: waits.until, now })
+    return fakeGoalLoopWithRound(loop, batch, { startedAt: waits.until, now })
   }
   if (state !== 'working' || !work || work.machine) return loop
   if (work.at === 'round') return roundOnClock(loop, work, now)
@@ -600,11 +709,15 @@ function atSignOff(loop: GoalLoopView, since: number): GoalLoopView {
   const { signOffIn: _signOffIn, ...rest } = loop
   const signOff = signOffOf(loop.rounds, since)
   const text = TEXT.waitSignOff(signOff.batch)
+  const { paused } = signOff
   return {
     ...rest,
     state: 'needs',
     line: text,
-    waits: { kind: 'sign-off', text, since, signOff },
+    waits: {
+      ...{ kind: 'sign-off', text, since, signOff },
+      ...(paused === undefined ? {} : { round: paused }),
+    },
     work: { at: 'sign-off', since, steps: loop.work?.steps ?? [] },
   }
 }
@@ -614,6 +727,7 @@ function signOffOf(rounds: readonly GoalRoundView[], at: number): GoalLoopSignOf
   const own = rounds.filter((round) => round.batch === batch)
   const keptRounds = own.filter((round) => round.result === 'kept')
   const items = keptRounds.flatMap((round) => round.shownFirst)
+  const paused = rounds.find((round) => round.paused && !round.result)?.n
   const isPasted = (item: GoalShownItem) =>
     item.kind === 'expected-value' || item.kind === 'fixture-name'
   return {
@@ -622,6 +736,7 @@ function signOffOf(rounds: readonly GoalRoundView[], at: number): GoalLoopSignOf
     after: keptRounds[keptRounds.length - 1]!.after!,
     rounds: keptRounds.map((round) => round.n),
     dropped: own.filter((round) => round.result === 'dropped').map((round) => round.n),
+    ...(paused === undefined ? {} : { paused }),
     confirmation: {
       devSha: DEV_COMMIT,
       commit: CONFIRMED_COMMIT,
@@ -665,10 +780,13 @@ export function fakeFreshGoalLoop(
   projectId: string,
   id: string,
   goal: Pick<GoalSummary, 'id' | 'version' | 'name'>,
-  { now, budgetUsd }: { now: number; budgetUsd: number },
+  {
+    now,
+    budgetUsd,
+    agents = [{ ...API_AGENT }],
+  }: { now: number; budgetUsd: number; agents?: GoalAgentView[] },
 ): GoalLoopView {
   const place = goal.id === FAKE_GOAL_PLACE_ID
-  const agent = { ...API_AGENT }
   return {
     id,
     projectId,
@@ -679,27 +797,38 @@ export function fakeFreshGoalLoop(
     measure: MEASURE,
     state: 'working',
     startedAt: now,
-    agent: fakeGoalAgentModel(agent),
-    agents: [agent],
+    agent: fakeGoalAgentModel(agents[0]!),
+    agents,
     target: place ? 4 : TARGET,
     budgetUsd,
     spentUsd: 0,
-    limits: [TEXT.signOffAfter(3, 8), TEXT.stopsAfter(3), TEXT.roundAtMost(FAKE_GOAL_ROUND_USD)],
+    limits: [TEXT.signOffAfter(3, 8), TEXT.stopsAfter(3)],
     rounds: [],
   }
 }
 
-/** Why the sample loop could not go on: in the words of the tools. */
-const FAULT = TEXT.waitHostFault(TEXT.dockerAway)
+/** Why the sample loop does not go on: in the words of the tools. */
 const CHECKOUT_BEHIND = TEXT.waitPartlyBroughtIn(
   'unable to unlink src/graph/affectedSubgraph.ts: Permission denied',
 )
-const NOT_STARTED_FAULT = TEXT.waitHostFault(TEXT.agentNotStarted)
 const MOVED = TEXT.waitNotConfirmed(TEXT.damage(2))
 const MOVED_ROUNDS = TEXT.notConfirmed(TEXT.damage(2))
 
 /** The agents of a scene, with what holds one of them up and until when. */
-function agentsOf(scene: FakeGoalLoopSceneId, now: number, spentUsd: number): GoalAgentView[] {
+function agentsOf(
+  scene: FakeGoalLoopSceneId,
+  now: number,
+  rounds: readonly GoalRoundView[],
+): GoalAgentView[] {
+  const usdOf = (own: readonly GoalRoundView[]) =>
+    toCents(own.reduce((sum, round) => sum + round.costUsd, 0))
+  const spentUsd = usdOf(rounds)
+  const shareOf = (at: number) => {
+    const own = rounds.filter(({ n }) => (ROUNDS_OF_OTHERS[n] ?? 0) === at)
+    const isHandedOn = rounds.some(({ earlier }) => earlier) && at < 2
+    const handedOn = isHandedOn ? HANDED_ON.costUsd * (at === 0 ? 1 : -1) : 0
+    return toCents(usdOf(own) + handedOn)
+  }
   const planned = { failure: 'quota-exceeded', why: TEXT.planUsed } as const
   const opens = { ...planned, until: now + LIMIT_LEFT_MS, isTold: true } as const
   switch (scene) {
@@ -708,6 +837,19 @@ function agentsOf(scene: FakeGoalLoopSceneId, now: number, spentUsd: number): Go
         { ...CLI_AGENT, spentUsd: 0, away: opens },
         { ...API_AGENT, spentUsd },
       ]
+    case 'agents':
+    case 'handed-on':
+    case 'agents-away': {
+      const four = FOUR_AGENTS.map((agent, i) => ({ ...agent, spentUsd: shareOf(i) }))
+      const [first, second, third] = four as [GoalAgentView, GoalAgentView, GoalAgentView]
+      if (scene !== 'agents-away') return [{ ...first, away: opens }, ...four.slice(1)]
+      const signedOut = { failure: 'auth-expired', why: TEXT.signInLost } as const
+      return [
+        { ...first, away: opens },
+        { ...second, away: signedOut },
+        { ...third, away: { ...planned, until: now + 2 * LIMIT_LEFT_MS } },
+      ]
+    }
     case 'limit':
       return [{ ...CLI_AGENT, spentUsd, away: opens }]
     case 'next-try':
@@ -719,12 +861,18 @@ function agentsOf(scene: FakeGoalLoopSceneId, now: number, spentUsd: number): Go
   }
 }
 
-/** The loop waiting for its agent, since its last round went void. */
-function waitingForAgent(loop: GoalLoopView): GoalLoopView {
-  const { name, away } = loop.agents[0]!
-  const { why = '', ...back }: Partial<NonNullable<GoalAgentView['away']>> = away ?? {}
-  const whys = [TEXT.agentIs(name, why)]
-  const text = back.until === undefined ? TEXT.noAgent(whys) : TEXT.noAgentYet(whys)
+/** The loop waiting for its agents, since its round stands still or since when it did already; the list it has `now` makes another wait of it then. */
+export function fakeGoalLoopWaiting(loop: GoalLoopView, now: number): GoalLoopView {
+  const gone = loop.agents.flatMap(({ name, away }) => (away ? [{ name, away }] : []))
+  const whys = gone.map(({ name, away }) => TEXT.agentIs(name, away.why))
+  const [first] = gone
+    .flatMap(({ away: { why: _why, ...back } }) => (back.until === undefined ? [] : [back]))
+    .sort((a, b) => (a.until ?? 0) - (b.until ?? 0))
+  const paused = fakeGoalPausedRound(loop)
+  const kept = paused ? ` ${TEXT.waitKept(paused.round.n, paused.step)}` : ''
+  const text = `${first ? TEXT.noAgentYet(whys) : TEXT.noAgent(whys)}${kept}`
+  const isSame = loop.waits?.forAgent === true
+  const since = paused?.round.paused?.since ?? loop.rounds.at(-1)?.endedAt ?? loop.startedAt
   return {
     ...loop,
     state: 'needs',
@@ -732,9 +880,11 @@ function waitingForAgent(loop: GoalLoopView): GoalLoopView {
     waits: {
       kind: 'host-fault',
       text,
-      since: loop.rounds.at(-1)!.endedAt!,
+      since: isSame ? loop.waits!.since : since,
+      ...(isSame ? { changedAt: now } : {}),
       forAgent: true,
-      ...(back.until === undefined ? {} : back),
+      ...(paused ? { round: paused.round.n } : {}),
+      ...first,
     },
   }
 }
@@ -758,7 +908,7 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
   const startedAt = at(now, BEGAN_ON_DAY)
   const seen = rounds.filter((round) => round.endedAt! <= at(now, LOOKED_ON_DAY))
   const seenKept = seen.filter((round) => round.result === 'kept').pop()!
-  const agents = agentsOf(scene, now, spentUsd)
+  const agents = agentsOf(scene, now, rounds)
   const base: GoalLoopView = {
     ...fakeFreshGoalLoop(projectId, FAKE_GOAL_LOOP_ID, goal, { now: startedAt, budgetUsd: 500 }),
     agents,
@@ -771,6 +921,26 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
   }
   const roundFor = (ms: number) => ({ startedAt: now - ms, now })
   const since = at(now, 10.5)
+  /** Its next round, begun and then at a standstill since a moment ago. */
+  const halted = (
+    from: GoalLoopView,
+    { batch = 3, forMs, agoMs }: { batch?: number; forMs: number; agoMs: number },
+    pause: Pick<GoalRoundPause, 'cause' | 'why'>,
+  ): GoalLoopView => {
+    const pausedAt = now - agoMs
+    const begun = { startedAt: pausedAt - forMs, now: pausedAt }
+    return fakeGoalRoundPaused(fakeGoalLoopWithRound(from, batch, begun), {
+      ...pause,
+      since: pausedAt,
+    })
+  }
+  const faulted = (why: string, forMs: number): GoalLoopView => {
+    const loop = halted(base, { forMs, agoMs: now - since }, { cause: 'host-fault', why })
+    const { round, step } = fakeGoalPausedRound(loop)!
+    const text = `${TEXT.waitHostFault(why)} ${TEXT.waitKept(round.n, step)}`
+    const waits = { kind: 'host-fault', text, since, round: round.n } as const
+    return { ...loop, state: 'needs', line: text, waits }
+  }
   /** The kept rounds measured together, begun this long ago. */
   const together = (agoMs: number): GoalLoopView => {
     const names = ['read-base', 'read-change', 'run-checks'] as const
@@ -783,7 +953,21 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       return fakeGoalLoopWithRound(base, 3, roundFor(LIVE_FOR_MS))
     case 'building':
     case 'agent-away':
+    case 'agents':
       return fakeGoalLoopWithRound(base, 3, roundFor(BUILDS_FOR_MS))
+    case 'handed-on': {
+      const loop = fakeGoalLoopWithRound(base, 3, roundFor(BUILDS_FOR_MS + 9 * MIN))
+      const share = { agent: fakeGoalAgentModel(FOUR_AGENTS[0]!), costUsd: HANDED_ON_NOW_USD }
+      return {
+        ...loop,
+        estimatedUsd: HANDED_ON.estimatedUsd,
+        agents: loop.agents.map((agent, i) => {
+          const usd = i === 0 ? HANDED_ON_NOW_USD : i === 1 ? -HANDED_ON_NOW_USD : 0
+          return { ...agent, spentUsd: toCents(agent.spentUsd + usd) }
+        }),
+        rounds: loop.rounds.map((round) => (round.result ? round : { ...round, earlier: [share] })),
+      }
+    }
     case 'machine': {
       const loop = fakeGoalLoopWithRound(base, 3, roundFor(CHECKS_FOR_MS))
       const { live, work } = loop
@@ -799,8 +983,14 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
     }
     case 'limit':
     case 'next-try':
-    case 'no-agent':
-      return waitingForAgent(base)
+    case 'agents-away':
+    case 'no-agent': {
+      const isNone = scene === 'no-agent'
+      const why = TEXT.agentFailed(isNone ? TEXT.signInLost : TEXT.planUsed)
+      const from = isNone ? fakeGoalBatchBroughtIn(base) : base
+      const place = { ...CUT_OFF, batch: isNone ? 4 : 3 }
+      return fakeGoalLoopWaiting(halted(from, place, { cause: 'agent', why }), now)
+    }
     case 'confirm':
       return together(CONFIRMS_FOR_MS)
     case 'bring-in':
@@ -817,43 +1007,36 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       const text = TEXT.waitOverlap(['src/graph/affectedSubgraph.ts'])
       return { ...asked, line: text, waits: { ...asked.waits!, text } }
     }
-    case 'budget':
-      return {
-        ...fakeGoalBatchBroughtIn(base),
-        state: 'budget',
-        budgetUsd: Math.ceil(spentUsd / 10) * 10,
-        line: TEXT.waitBudget,
-        waits: { kind: 'budget', text: TEXT.waitBudget, since },
-      }
+    case 'needs-paused': {
+      const askedAt = now - ASKED_FOR_MS
+      const spent = { cause: 'spent', why: TEXT.spent } as const
+      const agoMs = now - at(now, 10.345)
+      const loop = halted(base, { forMs: SPENT_AT_BUILD_MS, agoMs }, spent)
+      const work = { at: 'confirm', steps: fakeGoalStepsMeasuredBy(askedAt) } as const
+      return atSignOff({ ...loop, budgetUsd: Math.floor(loop.spentUsd / 10) * 10, work }, askedAt)
+    }
+    case 'budget': {
+      const spent = { cause: 'spent', why: TEXT.spent } as const
+      const place = { batch: 4, forMs: SPENT_AT_REVIEW_MS, agoMs: now - since }
+      const loop = halted(fakeGoalBatchBroughtIn(base), place, spent)
+      const budgetUsd = Math.floor(loop.spentUsd / 10) * 10
+      return fakeGoalLoopOutOfBudget({ ...loop, budgetUsd }, since)
+    }
+    case 'budget-between':
+      return fakeGoalLoopOutOfBudget(
+        { ...fakeGoalBatchBroughtIn(base), budgetUsd: spentUsd },
+        since,
+      )
     case 'reached':
       return { ...fakeGoalBatchBroughtIn(base), state: 'reached', line: TEXT.endedTarget }
     case 'ended':
       return { ...fakeGoalBatchBroughtIn(base), state: 'ended', line: TEXT.endedNoKeep(3) }
     case 'stopped':
       return fakeGoalLoopStopped(fakeGoalLoopWithRound(base, 3, roundFor(LIVE_FOR_MS)), now)
-    case 'host-fault': {
-      const startedAt = at(now, 10.4)
-      const measured = { startedAt, now: startedAt + LIVE_FOR_MS }
-      const {
-        live: _live,
-        work: _work,
-        signOffIn: _signOffIn,
-        ...loop
-      } = fakeGoalLoopWithRound(base, 3, measured)
-      return {
-        ...loop,
-        state: 'needs',
-        line: FAULT,
-        waits: { kind: 'host-fault', text: FAULT, since },
-      }
-    }
+    case 'host-fault':
+      return faulted(TEXT.dockerAway, LIVE_FOR_MS)
     case 'not-started':
-      return {
-        ...base,
-        state: 'needs',
-        line: NOT_STARTED_FAULT,
-        waits: { kind: 'host-fault', text: NOT_STARTED_FAULT, since },
-      }
+      return faulted(TEXT.agentNotStarted, 0)
     case 'checkout-behind':
       return {
         ...fakeGoalBatchBroughtIn(base),
@@ -916,12 +1099,22 @@ const ROUND_STEPS: ProcessRun['plan']['steps'] = [
   { id: 'review', name: 'Review', kind: 'judge' },
 ]
 
-/** The process run of the round at work, marked as a round of its loop, with the round's own time and cost. */
+/** What the run of a round that stands still is read off, as `live` tells of one at work. */
+function pausedLive(loop: GoalLoopView): GoalLoopView['live'] {
+  const held = fakeGoalPausedRound(loop)
+  if (!held) return undefined
+  const { n, costUsd, runId, paused, startedAt } = held.round
+  const since = paused?.since ?? startedAt
+  return { round: n, step: held.step, detail: '', since, costUsd, runId }
+}
+
+/** The process run of the round at work, marked as a round of its loop, with the round's own time and cost. One that stands still is recorded as cancelled until it goes on. */
 export function fakeGoalRoundRun(loop: GoalLoopView, now: number): ProcessRun | undefined {
-  const { live } = loop
+  const live = loop.live ?? pausedLive(loop)
   if (!live) return undefined
+  const isStill = !loop.live
   const startedAt = loop.rounds.find((round) => round.n === live.round)?.startedAt ?? live.since
-  const workMs = Math.max(0, now - startedAt)
+  const workMs = Math.max(0, (isStill ? live.since : now) - startedAt)
   const at = ROUND_STEPS.findIndex((step) => step.name === live.step)
   const done = at < 0 ? ROUND_STEPS.length : at
   return {
@@ -929,15 +1122,20 @@ export function fakeGoalRoundRun(loop: GoalLoopView, now: number): ProcessRun | 
     projectId: loop.projectId,
     scope: { kind: 'project', projectId: loop.projectId },
     title: TEXT.roundTitle(loop.name, live.round),
-    status: at < 0 ? 'succeeded' : 'running',
+    status: at < 0 ? 'succeeded' : isStill ? 'cancelled' : 'running',
+    ...(isStill && at >= 0 ? { error: 'Cancelled.' } : {}),
     loopCounts: {},
-    ...(at < 0 ? {} : { cursor: { stepId: ROUND_STEPS[at]!.id, iteration: 1 } }),
+    ...(at < 0 || isStill ? {} : { cursor: { stepId: ROUND_STEPS[at]!.id, iteration: 1 } }),
     ledger: ROUND_STEPS.slice(0, done + 1).map((step, i) => ({
       id: `${live.runId}-${step.id}`,
       stepId: step.id,
       iteration: 1,
       startedAt,
-      ...(i < done ? { status: 'done', outcome: 'passed' } : { status: 'running' }),
+      ...(i < done
+        ? { status: 'done', outcome: 'passed' }
+        : isStill
+          ? { status: 'done', outcome: 'unchecked', error: 'Cancelled.' }
+          : { status: 'running' }),
     })),
     startedAt,
     updatedAt: live.since,

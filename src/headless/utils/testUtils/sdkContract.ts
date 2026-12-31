@@ -16,7 +16,27 @@ export function sdkOperations(): Map<string, string> {
   return operations
 }
 
+/** A type of the generated client by its name; undefined when it declares none. */
+function declaredType(name: string): ts.TypeNode | undefined {
+  const [text] = new RegExp(`export type ${name} =[\\s\\S]*?\\n(?=\\n)`).exec(
+    read('types.gen.ts'),
+  ) ?? ['']
+  const { statements } = ts.createSourceFile('type.ts', text, ts.ScriptTarget.Latest, true)
+  const [statement] = statements
+  return statement && ts.isTypeAliasDeclaration(statement) ? statement.type : undefined
+}
+
 function problemsOf(type: ts.TypeNode, value: unknown, at: string): string[] {
+  if (ts.isTypeReferenceNode(type)) {
+    const [item] = type.typeArguments ?? []
+    const name = type.typeName.getText()
+    if (name === 'Array' && item) {
+      if (!Array.isArray(value)) return [`${at} is no list`]
+      return value.flatMap((held, i) => problemsOf(item, held, `${at}[${i}]`))
+    }
+    const named = declaredType(name)
+    if (named) return problemsOf(named, value, at)
+  }
   if (ts.isUnionTypeNode(type)) {
     const found = type.types.map((side) => problemsOf(side, value, at))
     return found.some((problems) => problems.length === 0) ? [] : found.flat()

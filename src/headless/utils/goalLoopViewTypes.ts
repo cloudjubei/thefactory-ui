@@ -1,19 +1,23 @@
 import type {
+  GoalAgentPicked,
   GoalLoopAnswer,
   GoalLoopView,
   GoalLostTest,
-  GoalRoundStepName,
+  GoalRoundPause,
   GoalRoundView,
   GoalSummary,
+  ProcessTurnLimit,
 } from 'thefactory-tools/types'
 import type {
   GitDiffSummary,
   RaiseGoalLoopBudgetData,
+  SetGoalLoopAgentsData,
   SignOffGoalLoopData,
   StartGoalLoopData,
   StopGoalLoopData,
+  TryGoalLoopAgentAgainData,
 } from '../api/generated'
-import type { LaunchAgentPickMetadata } from './launchAgentPickTypes'
+import type { ModelChipApiConfig } from './modelChipTypes'
 import type { GitChangeFile } from './processRunChangesTypes'
 import type { ProcessStatusTone } from './processView'
 import type { RunModel } from './runModel'
@@ -34,6 +38,12 @@ export type GoalLoopTone = { label: string; tone: ProcessStatusTone }
 /** How an ended round ended. */
 export type GoalRoundResult = NonNullable<GoalRoundView['result']>
 
+/** How a round that is listed stands: how it ended, or that it stands still with its work kept. */
+export type GoalRoundShown = GoalRoundResult | 'paused'
+
+/** A round nobody judged yet that stands still: it goes on from the step that is paused. */
+export type GoalPausedRound = GoalRoundView & { paused: GoalRoundPause }
+
 /** The goal's number at the person's last look, held still while the page is open. */
 export type GoalLoopLook = NonNullable<GoalLoopView['look']>
 
@@ -41,8 +51,30 @@ export type GoalLoopLook = NonNullable<GoalLoopView['look']>
 export type GoalLoopStart = {
   goalId: string
   spendCapUsd: number
-  /** The agent every round is launched with, in the fields of a process launch; on the API with the stored model shown. */
-  agent: LaunchAgentPickMetadata & { llmConfigId?: string }
+  /** Its agents in their order: each round goes to the first that can work. */
+  agents: readonly GoalAgentDraft[]
+}
+
+/** One agent of a list a person puts together: known by its own `id` wherever it stands. */
+export type GoalAgentDraft = GoalAgentPicked & {
+  id: string
+  /** Absent until somebody chose a number: each step then gets the usual turns. */
+  turnLimit?: ProcessTurnLimit
+}
+
+/** A loop's list as the person changes it, before it is saved. */
+export type GoalAgentsDraft = {
+  rows: readonly GoalAgentDraft[]
+  /** The loop's own list the changes were begun from. */
+  from: readonly GoalAgentDraft[]
+}
+
+/** Why something asked of a list of agents was refused. */
+export type GoalAgentsRefusal = {
+  of: 'start' | 'save' | 'try-again'
+  text: string
+  /** The agent it is about; absent when it is about none of them. */
+  id?: string
 }
 
 /** What the person did to a loop, shown over the backend's last answer until it answers. */
@@ -52,6 +84,8 @@ export type GoalLoopAction =
   | { kind: 'go-on'; loopId: string }
   /** `toUsd`: what the budget is then, so that it is never added twice. */
   | { kind: 'budget'; loopId: string; byUsd: number; toUsd: number }
+  | { kind: 'agents'; loopId: string; rows: readonly GoalAgentDraft[] }
+  | { kind: 'try-again'; loopId: string; agent: GoalAgentPicked }
   | {
       kind: 'sign-off'
       loopId: string
@@ -69,6 +103,15 @@ export type GoalLoopDecidedBody = StopGoalLoopData['body']
 
 /** Body of `POST /goal-loops/:loopId/budget`. */
 export type GoalLoopBudgetBody = RaiseGoalLoopBudgetData['body']
+
+/** Body of `POST /goal-loops/:loopId/agents`. */
+export type GoalLoopAgentsBody = SetGoalLoopAgentsData['body']
+
+/** Body of `POST /goal-loops/:loopId/agents/try-again`. */
+export type GoalLoopTryAgainBody = TryGoalLoopAgentAgainData['body']
+
+/** One agent as a start and a saved list name it. */
+export type GoalAgentAsked = GoalLoopAgentsBody['agents'][number]
 
 /** Body of `POST /goal-loops/:loopId/sign-off`. */
 export type GoalLoopSignOffBody = SignOffGoalLoopData['body']
@@ -90,6 +133,16 @@ export type GoalLoopDiffView = {
   changes: GitChangeFile[]
 }
 
+/** The start of a loop as it is filled in. */
+export type GoalLoopStartForm = {
+  /** The goal that was chosen; absent for the one shown first. */
+  goalId?: string
+  /** The budget as typed. */
+  budget: string
+  /** Absent until the person changed the list: it is their own run agent. */
+  agents?: readonly GoalAgentDraft[]
+}
+
 /** What a client holds of one project's loop. */
 export type GoalLoopState = {
   /** The backend's last answer. */
@@ -108,12 +161,178 @@ export type GoalLoopState = {
   choosing: boolean
   /** By `goalLoopDiffKey`. */
   diffs: Readonly<Record<string, GoalLoopDiffState>>
+  /** The person's changes to the loop's agents; absent while there are none. */
+  agentsDraft: GoalAgentsDraft | undefined
+  agentsRefusal: GoalAgentsRefusal | undefined
+  /** The list was saved, and nothing of it changed since: the first round it counts for. */
+  agentsSaved: number | undefined
+  startForm: GoalLoopStartForm
+}
+
+/** Where an agent of a list stands: at work, away, its limit used up, able to work, or not used so far. */
+export type GoalAgentStanding = 'now' | 'away' | 'used-up' | 'ready' | 'unused'
+
+export type GoalAgentStatus = { standing: GoalAgentStanding; text: string; why?: string }
+
+/** What an agent used of its limit, or its limit alone where nothing is known of the first. */
+export type GoalAgentMoney = {
+  /** The amount that leads: “$12” of “$12 of $100”. */
+  lead?: string
+  text: string
+  /** The line under it: “no limit”. */
+  under?: string
+  hasLimit: boolean
+  /** How much of the limit is used, 0 to 1; no bar when absent. */
+  share?: number
+  /** All of it is used. */
+  isSpent?: true
+}
+
+export type GoalAgentMenuKey = 'up' | 'down' | 'limit' | 'turns' | 'try-again' | 'remove'
+
+export type GoalAgentMenuItem = {
+  key: GoalAgentMenuKey
+  label: string
+  /** The value it stands at: “$100”. */
+  hint?: string
+  isOff?: true
+  isDanger?: true
+}
+
+/** What keeps a list from being sent, at the agent it is about. */
+export type GoalAgentTrouble = {
+  text: string
+  /** The limit that would put it right, and what the button for it says. */
+  use?: { usd: number; label: string }
+}
+
+/** One agent of a list, as every platform draws it. */
+export type GoalAgentRow = {
+  id: string
+  /** Its place, counted from 1. */
+  n: number
+  /** “Codex · gpt-5”. */
+  name: string
+  status?: GoalAgentStatus
+  /** Its login where its CLI has more than one, its effort, and its turns when somebody chose them. */
+  more?: string
+  /** Absent at a start with one agent that has no limit. */
+  money?: GoalAgentMoney
+  /** What the amount's button does, said to a screen reader. */
+  moneyLabel: string
+  /** What the handle that moves it says; absent where there is nothing to move it past. */
+  moveLabel?: string
+  menuLabel: string
+  /** Empty at a start with one agent that is as it came. */
+  menu: GoalAgentMenuItem[]
+  trouble?: GoalAgentTrouble
+}
+
+/** The one number of an agent that is being typed, in its own row. */
+export type GoalAgentNumber = {
+  id: string
+  kind: 'limit' | 'turns'
+  text: string
+  label: string
+  /** What stands before the field, and after it. */
+  before: string
+  after?: string
+  placeholder: string
+  hint?: string
+  /** The hint says what is wrong with it. */
+  isBad: boolean
+  canSet: boolean
+  /** A limit is set that can be taken away. */
+  canClear: boolean
+}
+
+/** What the chooser of one agent reports. */
+export type GoalAgentPick =
+  | { cli: string; login: string | undefined; model: string | undefined }
+  | { model: string }
+  | { login: string }
+  | { effort: string | undefined }
+  | { api: ModelChipApiConfig }
+  /** The API itself, on the model the person's runs use. */
+  | { toApi: ModelChipApiConfig | undefined }
+
+/** What an agent can be made of: the CLIs that are on with their logins and models, and the stored API models. */
+export type GoalAgentChoices = {
+  clis: readonly string[]
+  logins: Readonly<Record<string, readonly { id: string }[]>>
+  models: Readonly<Record<string, string | undefined>>
+  configs: readonly ModelChipApiConfig[]
+}
+
+/** A model as the chip of its agent names it; `undefined` where its CLI names none. */
+export type GoalAgentModelName = (agent: GoalAgentPicked) => string | undefined
+
+/** What a list of agents is read with. */
+export type GoalAgentRowsContext = {
+  /** The loop as shown; absent at a start, where nothing was used and nobody works. */
+  loop?: GoalLoopView | undefined
+  now: number
+  refusal?: GoalAgentsRefusal | undefined
+  /** The login of an agent, where its CLI has more than one. */
+  loginName?: (agent: GoalAgentDraft) => string | undefined
+  modelName?: GoalAgentModelName | undefined
+}
+
+/** One agent of the header's line. */
+export type GoalAgentLineEntry = {
+  id: string
+  /** Its place, counted from 1; absent where it is the only one. */
+  n?: number
+  /** “Codex”. */
+  name: string
+  standing: GoalAgentStanding
+  /** “until 15:05”, “$12 of $100”. */
+  note?: string
+  /** Its whole name and how it stands. */
+  title: string
+}
+
+/** The header's line: the loop's agents in their order, as they are saved. */
+export type GoalAgentsLine = {
+  label: string
+  agents: GoalAgentLineEntry[]
+  /** The one a small screen shows: at work, else the first. */
+  lead: number
+  /** “and 3 more”, beside that one. */
+  others?: string
+  /** “Not saved”, while the person's changes are not. */
+  unsaved?: string
+}
+
+/** What the end of the list is read with. */
+export type GoalAgentsFootContext = {
+  rows: readonly GoalAgentDraft[]
+  now: number
+  /** The list holds changes that are not saved. */
+  isChanged: boolean
+  /** The loop's own list is another than the one the changes were begun from. */
+  isMoved: boolean
+  /** A number stands in one of its rows that cannot be. */
+  isBadNumber?: boolean
+  /** The first round the saved list counts for, once it was saved here. */
+  savedFrom?: number | undefined
+  refusal?: GoalAgentsRefusal | undefined
+  modelName?: GoalAgentModelName | undefined
+}
+
+/** The end of the list: what is not saved yet, or from when the saved list counts. */
+export type GoalAgentsFoot = {
+  state: 'saved' | 'unsaved' | 'refused'
+  lead: string
+  text: string
+  /** Absent once saved. */
+  canSave?: boolean
 }
 
 /** One cell of a round's row. */
 export type GoalRoundRow = {
   n: number
-  result: GoalRoundResult
+  result: GoalRoundShown
   /** “Kept”. */
   resultLabel: string
   tried: string
@@ -131,13 +350,13 @@ export type GoalRoundRow = {
 
 export type GoalRoundRows = {
   rows: GoalRoundRow[]
-  /** “15 done · 8 kept”. */
+  /** “15 done · 8 kept”, and that one is paused. */
   meta: string
   /** “Show all 15” or “Show fewer”; absent when all fit. */
   more?: string
   /** “Last look, 22 h ago”, for the row that has it above. */
   lookLine?: string
-  /** What stands in the list before a round has ended. */
+  /** What stands in the list while there is no round to list. */
   empty?: string
 }
 
@@ -156,8 +375,8 @@ export type GoalLoopSinceView = {
   costUsd: number
   cost: string
   name: string
-  /** The rounds that ended since, oldest first. */
-  lines: { n: number; result: GoalRoundResult; tried: string }[]
+  /** The rounds that ended or were paused since, oldest first. */
+  lines: { n: number; result: GoalRoundShown; tried: string }[]
 }
 
 export type GoalLoopTile = {
@@ -195,8 +414,8 @@ export type GoalLiveToolWords = {
   files?: true
 }
 
-/** A step in “Working now”: done, at work, not begun, taken off, waiting by itself, or waiting for the person. */
-export type GoalWorkRowState = 'done' | 'now' | 'next' | 'void' | 'wait' | 'hold'
+/** A step in “Working now”: done, at work, not begun, waiting by itself, or waiting for the person. */
+export type GoalWorkRowState = 'done' | 'now' | 'next' | 'wait' | 'hold'
 
 /** Whether a loop works, asks the person, or stands still until something else ends. */
 export type GoalWorkMood = 'working' | 'asks' | 'waits'
@@ -208,7 +427,7 @@ export type GoalWorkRow = {
   stateLabel: string
   /** “12m”, “about 4m”, “1h 10m left”; absent when nobody knows. */
   time?: string
-  /** “run 2 of 3 or 4”, “turn 18, at most 50”. */
+  /** “run 2 of 3 or 4”, “turn 18, at most 50”, “Paused”. */
   pill?: string
   detail?: string
   /** The time so far against the last time, or a wait against its whole, 0 to 1; no bar when absent. */
@@ -227,6 +446,8 @@ export type GoalLoopWork = {
   title: string
   /** What the round tries, once its agent said so. */
   tried?: string
+  /** The agents of the round in their order, where several worked on it. */
+  by?: string
   /** The whole of it in one line: the header, the nav row and the list of processes say it. */
   line: string
   mood: GoalWorkMood
@@ -235,7 +456,7 @@ export type GoalLoopWork = {
   you?: string
   /** What the round used so far. */
   cost?: string
-  /** The process of the round at work. */
+  /** The process of the round at work, or of the one that stands still. */
   runId?: string
 }
 
@@ -260,11 +481,11 @@ export type GoalLoopGoalView = {
   fixed: string
 }
 
-/** One kept or dropped point of the chart. */
+/** One round of the chart. */
 export type GoalLoopChartPoint = {
   n: number
   at: number
-  result: GoalRoundResult
+  result: GoalRoundShown
   /** Where its mark stands: its own number, else the level it left. */
   value: number
   /** The kept level after it. */
@@ -287,7 +508,7 @@ export type GoalLoopChart = {
   /** The time from the left edge to the right one. */
   from: number
   until: number
-  legend: { result: GoalRoundResult; text: string }[]
+  legend: { result: GoalRoundShown; text: string }[]
   spoken: string
 }
 
@@ -298,7 +519,7 @@ export type GoalLoopChartLayout = {
   plot: { left: number; right: number; top: number; bottom: number }
   /** The kept steps, as an SVG path; empty until the loop read its start. */
   line: string
-  marks: { n: number; result: GoalRoundResult; x: number; y: number }[]
+  marks: { n: number; result: GoalRoundShown; x: number; y: number }[]
   grid: { y: number; label: string }[]
   days: { x: number; label: string; first: boolean }[]
   targetY: number
@@ -331,7 +552,9 @@ export type GoalRoundEvidence = {
   tried: string
   /** “Round 15 · 3 fewer failing”. */
   line: string
-  /** What to look at first, or that there is nothing. This and the rest are absent for a round that was not measured. */
+  /** Each agent with what it used, where several worked on it. */
+  agents?: { title: string; lines: string[] }
+  /** What to look at first, or that there is nothing. This and the rest are absent for a round that ended without a measurement. */
   first?: { title: string; lines: GoalLookLine[] }
   repaired?: { title: string; tests: GoalTestLine[] }
   lost?: { title: string; tests: GoalTestLine[] }
@@ -342,7 +565,7 @@ export type GoalRoundEvidence = {
 export type GoalRoundPanel = GoalRoundEvidence & {
   kind: 'round'
   title: string
-  result: GoalRoundResult
+  result: GoalRoundShown
   resultLabel: string
   tone: ProcessStatusTone
   /** “What breaks? · 24 Dec, 08:24”. */
@@ -351,7 +574,7 @@ export type GoalRoundPanel = GoalRoundEvidence & {
   /** “15 → 12”, or that it was not measured. */
   number: string
   why: string
-  steps: { name: GoalRoundStepName; state: 'done' | 'off' | 'bad' | 'now'; label: string }[]
+  steps: (GoalRoundView['steps'][number] & { label: string })[]
   duration: string
   costUsd: number
   cost: string
@@ -373,6 +596,8 @@ export type GoalSignOffPanel = {
   headline: string
   /** Something the host has to say about this sign-off: nothing was brought in, and why. */
   notice?: string
+  /** The round that stands still meanwhile, built on what is decided: what either answer means for it. */
+  paused?: { title: string; text: string; ifRejected: string }
   checks: string[]
   first?: { title: string; lines: GoalLookLine[] }
   rounds: GoalSignOffRound[]
@@ -389,7 +614,10 @@ export type GoalSignOffPanel = {
 }
 
 /** Which panel is open. */
-export type GoalLoopPanelRef = { kind: 'round'; n: number } | { kind: 'sign-off' }
+export type GoalLoopPanelRef =
+  | { kind: 'round'; n: number }
+  | { kind: 'sign-off' }
+  | { kind: 'agents' }
 
 export type GoalLoopStartView = {
   goals: (GoalSummary & { chosen: boolean })[]

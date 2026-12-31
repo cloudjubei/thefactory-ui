@@ -25,3 +25,7 @@ export const MODEL_CHIP_OFF = 'Off'
 
 /** The picker's price line for a model whose price is not known. */
 export const MODEL_CHIP_PRICE_UNKNOWN = 'Price unknown'
+
+/** The picker's login field, where an agent keeps a login of its own. */
+export const MODEL_CHIP_LOGIN = 'Login'
+export const MODEL_CHIP_PICK_LOGIN = 'Select a login…'

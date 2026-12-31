@@ -1,5 +1,10 @@
 import { View } from 'react-native'
-import { GOAL_LOOP_COPY, type GoalLoopHeaderView } from '../../../headless'
+import {
+  GOAL_LOOP_COPY,
+  runModelLabel,
+  type GoalAgentsLine as GoalAgentsLineView,
+  type GoalLoopHeaderView,
+} from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChat, IconPlay } from '../../icons'
@@ -7,12 +12,15 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import RunModelChip from '../chat/signoff/RunModelChip'
 import ToneBadge from '../chips/ToneBadge'
+import GoalAgentsLine from './GoalAgentsLine'
 import GoalLoopIconButton from './GoalLoopIconButton'
 import GoalLoopText from './GoalLoopText'
 import GoalLoopTile from './GoalLoopTile'
 
 export interface GoalLoopHeaderProps {
   header: GoalLoopHeaderView
+  /** The loop's agents in one line under it, and what opens their list; the agent's own chip does too. */
+  agents?: { line: GoalAgentsLineView; open: () => void }
   /** Opens the project's chat; no button without it. */
   onAsk?: () => void
   /** Stop asks first: this only opens the question. */
@@ -49,10 +57,11 @@ function NowLine({ now: { text, tone } }: { now: NonNullable<GoalLoopHeaderView[
  * Native peer of web's `GoalLoopHeader`: the loop's name and state, since when it
  * runs, what it does now in one line, its agent, and Stop — which asks under the
  * header before anything ends — or, once it is over without its target, Start
- * again and New loop. It stands above what scrolls.
+ * again and New loop. Under it stand its agents. It stands above what scrolls.
  */
 export default function GoalLoopHeader({
   header,
+  agents,
   onAsk,
   onRequestStop,
   onConfirmStop,
@@ -112,7 +121,17 @@ export default function GoalLoopHeader({
           marginLeft: 42,
         }}
       >
-        <RunModelChip model={header.agent} />
+        <RunModelChip
+          model={header.agent}
+          {...(agents
+            ? {
+                action: {
+                  label: GOAL_LOOP_COPY.agents.show(runModelLabel(header.agent) ?? ''),
+                  onPress: agents.open,
+                },
+              }
+            : {})}
+        />
         {onAsk ? (
           <GoalLoopIconButton label={ask} onPress={onAsk}>
             <IconChat size={16} color={theme.text.secondary} />
@@ -163,6 +182,11 @@ export default function GoalLoopHeader({
       ) : null}
       {error ? (
         <Alert {...(onDismissError ? { onDismiss: onDismissError } : {})}>{error}</Alert>
+      ) : null}
+      {agents ? (
+        <View style={{ marginHorizontal: -nativeSpace[6], marginBottom: -nativeSpace[5] }}>
+          <GoalAgentsLine line={agents.line} onOpen={agents.open} />
+        </View>
       ) : null}
     </View>
   )

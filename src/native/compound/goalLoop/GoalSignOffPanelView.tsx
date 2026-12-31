@@ -112,6 +112,7 @@ function Decision({
   if (rejecting) {
     return (
       <View style={{ gap: nativeSpace[4] }}>
+        {signOff.paused ? <GoalLoopText>{signOff.paused.ifRejected}</GoalLoopText> : null}
         <GoalLoopText size={12}>{WORDS.whyReject}</GoalLoopText>
         {GOAL_LOOP_REJECT_REASONS.map((reason) => (
           <Pressable
@@ -212,6 +213,11 @@ export default function GoalSignOffPanelView({
           </View>
         ))}
       </View>
+      {signOff.paused ? (
+        <GoalLoopFact title={signOff.paused.title}>
+          <GoalLoopText>{signOff.paused.text}</GoalLoopText>
+        </GoalLoopFact>
+      ) : null}
       {signOff.first ? <GoalLookFirst {...signOff.first} /> : null}
       <View style={{ borderTopWidth: 1, borderTopColor: theme.border.subtle }}>
         {rounds.map((round) => (

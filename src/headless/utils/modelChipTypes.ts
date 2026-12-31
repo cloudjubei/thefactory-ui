@@ -1,3 +1,6 @@
+import type { CliReasoningEffort } from '../api'
+import type { LaunchAgentOwnPick } from './launchAgentPickTypes'
+
 /** An LLM config as a model chip reads it. */
 export type ModelChipConfigLike = {
   provider?: string
@@ -50,6 +53,8 @@ export type ChatChipCliInput = {
   overrideCli?: string
   /** The API was picked for a run about to start, over the chat's CLI. */
   overrideApi?: boolean
+  /** The login an agent keeps for itself, over the chat's. */
+  overrideLogin?: string
 }
 
 /** The CLI side a chat's model chip shows. */
@@ -77,6 +82,8 @@ export type ChatChipApiInput<C extends ModelChipApiConfig = ModelChipApiConfig> 
   onPickRunConfig: (id: string) => void
   /** Reports the API for the run the chip chooses for. */
   onOverrideApi?: () => void
+  /** The model an agent keeps for itself, over the one runs work on. */
+  own?: LaunchAgentOwnPick
 }
 
 /** The API side a chat's model chip shows, and what a pick there does. */
@@ -85,4 +92,28 @@ export type ChatChipApiSide<C extends ModelChipApiConfig = ModelChipApiConfig> =
   recents: C[]
   configs: C[]
   onPick: (id: string) => void
+}
+
+/** A chat chip's run picks, when it chooses for a run about to start rather than for the chat. */
+export type ChatChipCliOverrides = {
+  /** Show THIS model instead of the chat's, without changing the chat. */
+  overrideModel?: string | undefined
+  /** Picking a model calls this instead of re-binding the chat's runner. */
+  onOverrideModel?: (modelId: string) => void
+  /** Show THIS CLI instead of the chat's, without changing the chat. */
+  overrideCli?: string | undefined
+  /** Picking a CLI calls this instead of re-binding the chat's runner. */
+  onOverrideCli?: (cli: string, credentialId: string | undefined, model: string | undefined) => void
+  /** The API was picked for the run, over the chat's CLI. */
+  overrideApi?: boolean
+  /** Switching to the API calls this instead of detaching the chat's runner. */
+  onOverrideApi?: () => void
+  /** Show THIS effort instead of the chat's, without changing the chat. */
+  overrideEffort?: string | undefined
+  /** Picking an effort calls this instead of changing the chat's. */
+  onOverrideEffort?: (effort: CliReasoningEffort | undefined) => void
+  /** The login an agent keeps for itself: shown instead of the chat's, with every stored one to pick from. */
+  overrideLogin?: LaunchAgentOwnPick
+  /** The stored API model an agent keeps for itself: a pick then never changes the one the person's runs use. */
+  overrideApiModel?: LaunchAgentOwnPick
 }
