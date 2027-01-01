@@ -85,6 +85,7 @@ import { GROUP_STOP_NOTE_VIEWS } from './groupStopNoteViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
+import { GROUP_SIGN_OFF_DEPLOY_VIEWS } from './groupSignOffDeployViews'
 import { SIGN_OFF_RECORDING_SETTING_VIEWS } from './signOffRecordingSettingViews'
 import { SIGN_OFF_EVIDENCE_VIEWS } from './signOffEvidenceViews'
 import { REPO_UNCHANGED_SIGN_OFF_VIEWS } from './repoUnchangedSignOffViews'
@@ -99,6 +100,7 @@ import { COMMITTED_NOTHING_VIEWS } from './committedNothingViews'
 import { GROUP_PACKAGE_PUBLISH_VIEWS } from './groupPackagePublishViews'
 import { FILE_PREVIEW_VIEWS } from './filePreviewViews'
 import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
+import { GIT_CREDENTIAL_TOKEN_VIEWS } from './gitCredentialTokenViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
 import { FILE_TREE_VIEWS } from './fileTreeViews'
 import { SCRIPT_STEP_VIEWS } from './scriptStepViews'
@@ -106,6 +108,7 @@ import { ONE_SHOT_START_VIEWS } from './oneShotStartViews'
 import { TEMPLATE_VIEW_VIEWS } from './templateViewViews'
 import { PROCESS_STEP_RULES_VIEWS } from './processStepRulesViews'
 import { PROJECT_SERVE_SETTINGS_VIEWS } from './projectServeSettingsViews'
+import { GROUP_REFERENCE_ONLY_VIEWS } from './groupReferenceOnlyViews'
 import { BUILD_LIMIT_AFTER_SAVE_VIEWS } from './buildLimitAfterSaveViews'
 import { PROJECT_CHECK_SETTINGS_VIEWS } from './projectCheckSettingsViews'
 import { RETRY_DEFINITIONS_VIEWS } from './retryDefinitionsViews'
@@ -856,6 +859,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SIGN_OFF_ACTIONS_VIEWS,
   ...SIGN_OFF_DETAILS_VIEWS,
   ...PROJECT_SERVE_SETTINGS_VIEWS,
+  ...GROUP_REFERENCE_ONLY_VIEWS,
   ...BUILD_LIMIT_AFTER_SAVE_VIEWS,
   ...PROJECT_CHECK_SETTINGS_VIEWS,
   ...RETRY_DEFINITIONS_VIEWS,
@@ -887,6 +891,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...GROUP_SIGN_OFF_VIEWS,
+  ...GROUP_SIGN_OFF_DEPLOY_VIEWS,
   ...REPO_UNCHANGED_SIGN_OFF_VIEWS,
   ...SIGN_OFF_RECORDING_SETTING_VIEWS,
   ...SIGN_OFF_EVIDENCE_VIEWS,
@@ -901,6 +906,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_PACKAGE_PUBLISH_VIEWS,
   ...FILE_PREVIEW_VIEWS,
   ...GIT_CREDENTIAL_VIEWS,
+  ...GIT_CREDENTIAL_TOKEN_VIEWS,
   ...FILE_TREE_VIEWS,
   ...SHOWN_FILE_VIEWS,
   ...USAGE_SOURCE_VIEWS,

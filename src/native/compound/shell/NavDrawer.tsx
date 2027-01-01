@@ -29,6 +29,8 @@ import {
 } from '../../../headless/types/settings'
 import { IconChevronDown, IconChevronRight, IconFolder, IconFolderOpen } from '../../icons'
 import NavIndicator from './NavIndicator'
+import { GROUP_REFERENCE_ONLY_COPY } from '../../../headless/utils/groupReferenceOnlyConstants'
+import ToneBadge from '../chips/ToneBadge'
 
 type BadgeColors = Readonly<Record<BadgeColorCategory, BadgeColor>>
 
@@ -42,6 +44,8 @@ export interface NavDrawerItem {
   indicator?: NavRowIndicator
   /** Stable handle for UI-test tooling (Android resource-id / iOS accessibilityIdentifier). */
   testID?: string
+  /** A group member agents read but never change in its group: a Reference only chip by its name. */
+  referenceOnly?: boolean
   onPress: () => void
 }
 
@@ -402,6 +406,9 @@ function Row({
       >
         {item.label}
       </Text>
+      {item.referenceOnly ? (
+        <ToneBadge tone="empty" label={GROUP_REFERENCE_ONLY_COPY.label} />
+      ) : null}
       {item.indicator ? (
         <NavIndicator indicator={item.indicator} badgeColors={badgeColors} look={look} />
       ) : null}

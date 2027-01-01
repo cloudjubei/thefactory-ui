@@ -38,5 +38,8 @@ export const SCRIPT_SOURCE_BADGES: Readonly<Record<ScriptAskSource, ScriptLogBad
   live: { label: 'Live', tone: 'running' },
 }
 
+/** What the badge of the line saying where a carried-on attempt resumed says. */
+export const SCRIPT_RESUMED_BADGE: ScriptLogBadge = { label: 'Resumed', tone: 'running' }
+
 /** The tone of a line of the script's own kind. */
 export const SCRIPT_OWN_KIND_TONE = 'empty' as const

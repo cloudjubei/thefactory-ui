@@ -1,7 +1,13 @@
 import { useEffect, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import { processLaunchDrafts, processRunLaunchGrant, useProjects } from 'thefactory-ui/headless'
+import {
+  FilesProvider,
+  processLaunchDrafts,
+  processRunLaunchGrant,
+  useProjects,
+} from 'thefactory-ui/headless'
 import ProcessRunLaunchPanel from '../../src/native/compound/chat/ProcessRunLaunchPanel'
+import ProcessPipeline from '../../src/native/compound/process/ProcessPipeline'
 import StepScreen from '../../src/native/compound/process/pipeline/StepScreen'
 import ProcessesView from '../../src/native/screens/ProcessesView'
 import { FAKE_PROCESS_LIBRARY } from '../../src/fakeBackend/fixtures/processLibrary'
@@ -77,6 +83,7 @@ function Launch({ state }: { state: string }) {
 }
 
 function ScriptStep({ state }: { state: FakeScriptStepState }) {
+  const resumed = state === 'resumed'
   return (
     <OnFixtures
       routes={{
@@ -90,6 +97,13 @@ function ScriptStep({ state }: { state: FakeScriptStepState }) {
       }}
     >
       <View style={{ flex: 1, width: 390, maxWidth: '100%' }}>
+        {resumed ? (
+          <FilesProvider>
+            <View style={{ height: 320 }}>
+              <ProcessPipeline runId={FAKE_SCRIPT_RUN_ID} />
+            </View>
+          </FilesProvider>
+        ) : null}
         <StepScreen
           target={{ runId: FAKE_SCRIPT_RUN_ID, stepId: FAKE_SCRIPT_STEP_ID }}
           onBack={noop}
@@ -127,12 +141,17 @@ function Library({ state }: { state: string }) {
   )
 }
 
-const SCRIPT_STATES: readonly FakeScriptStepState[] = ['two-sections', 'stopped', 'take-overs']
+const SCRIPT_STATES: readonly FakeScriptStepState[] = [
+  'two-sections',
+  'stopped',
+  'take-overs',
+  'resumed',
+]
 
 /**
  * Script steps and the process library on a phone: the launch card's choice
  * (`?state=script`, `script-missing` or `agent`), a script step's log
- * (`?state=two-sections`, `stopped` or `take-overs`) and the Processes tab of
+ * (`?state=two-sections`, `stopped`, `take-overs` or `resumed`, its pipeline row above) and the Processes tab of
  * a project in a group (`?state=list`, `group-copy`, `project-over-group`,
  * `edit-group-copy` or `edit-shared`).
  */

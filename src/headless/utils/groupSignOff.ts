@@ -53,6 +53,7 @@ import { processParkAnswersView } from './processParkAnswers'
 import { parkPendingAnswerKey, processAnswerPendingLine } from './processRunAnswer'
 import type { ParkAnswerHolds, ParkAnswersView } from './processParkAnswersTypes'
 import { signOffApproveHolds, signOffBaseStandingRow } from './signOffBaseStanding'
+import { groupSignOffDeployment, groupSignOffDeployTick } from './groupSignOffDeploy'
 
 type NameOf = (projectId: string) => string
 
@@ -589,6 +590,14 @@ export function groupSignOffScreen(
   const completeBlocked = completeBlockedLine(data, complete, nameOf)
   const completing = phase === 'completing'
   const mergeMyself = mergeMyselfOf(data, phase, nameOf)
+  const choices =
+    deciding && handoff?.delivery !== 'uncertain'
+      ? decisionChoices(toOpen, opened, completes, Boolean(handoff || completeBlocked))
+      : []
+  const deployTick = choices.some((c) => c.choice === 'approve')
+    ? groupSignOffDeployTick(data.deploys, nameOf)
+    : undefined
+  const deployment = deciding ? undefined : groupSignOffDeployment(data.deploys, nameOf)
   const recording = groupSignOffRecording(
     data,
     phase === 'review-handoff' ? 'submitted' : phase,
@@ -614,10 +623,9 @@ export function groupSignOffScreen(
       : {}),
     ...(handoff ? { reviewHandoff: handoff } : {}),
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
-    choices:
-      deciding && handoff?.delivery !== 'uncertain'
-        ? decisionChoices(toOpen, opened, completes, Boolean(handoff || completeBlocked))
-        : [],
+    choices,
+    ...(deployTick ? { deployTick } : {}),
+    ...(deployment ? { deployment } : {}),
     ...(held ? { answerHolds } : {}),
     ...(complete ? { completes: true as const } : {}),
     ...(completeBlocked ? { completeBlocked } : {}),

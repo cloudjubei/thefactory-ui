@@ -30,6 +30,16 @@ const ANSWERS: Partial<Record<ProcessGroupParkReason, readonly ProcessGroupResum
   'new-project-failed': ['retry-new-project', 'abandon'],
 }
 
+function publishedAs<T extends ProcessGroupNewProjectPublishing>(
+  project: T,
+  choices: readonly ProcessGroupNewProjectPublishing[],
+): T {
+  const choice = choices.find((c) => c.projectId === project.projectId)
+  if (!choice) return project
+  const { visibility, license, npmAccess } = choice
+  return { ...project, visibility, license, npmAccess }
+}
+
 /**
  * The fake backend's group runs: one whose plan creates a new project, its
  * stories at the plan gate, one launched with none whose leg planner planned
@@ -91,8 +101,9 @@ export class FakeGroupRuns {
 
   /**
    * A decision at the plan gate, as the real backend takes it: approving
-   * writes the publishing chosen for the new projects the plan shows, and
-   * refuses one it does not show. The plan stays at its gate.
+   * writes the publishing chosen for the new projects the plan shows — onto
+   * the run too for one it was launched with — and refuses one it does not
+   * show. The plan stays at its gate.
    */
   decide(
     groupRunId: string,
@@ -109,21 +120,15 @@ export class FakeGroupRuns {
         `There is no new project ${unknown.projectId} planned to choose its publishing for.`,
       )
     }
-    const next = {
-      ...plan,
-      newProjects: shown.map((p) => {
-        const choice = body.newProjects!.find((c) => c.projectId === p.projectId)
-        return choice
-          ? {
-              ...p,
-              visibility: choice.visibility,
-              license: choice.license,
-              npmAccess: choice.npmAccess,
-            }
-          : p
-      }),
-    }
+    const next = { ...plan, newProjects: shown.map((p) => publishedAs(p, body.newProjects!)) }
     this._plans.set(groupRunId, next)
+    const run = this._runs.get(groupRunId)
+    if (run?.newProjects) {
+      this._runs.set(groupRunId, {
+        ...run,
+        newProjects: run.newProjects.map((p) => publishedAs(p, body.newProjects!)),
+      })
+    }
     return next
   }
 

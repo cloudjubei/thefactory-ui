@@ -286,9 +286,9 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
    * comes, and goes back to how it was, with why, when it is refused. On a run
    * awaiting review it takes the review over, which the view sets aside at
    * once. Sent once however often it is pressed; nothing is sent unless the
-   * sign-off offers it.
+   * sign-off offers it. `deployLegIds` are deployed once it all merged.
    */
-  complete = async (): Promise<boolean> => {
+  complete = async (deployLegIds?: readonly string[]): Promise<boolean> => {
     const before = this._state.data
     const takesOver = before?.reviewHandoff?.review?.status === 'awaiting-review'
     if (
@@ -313,6 +313,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         completeGroupSignOff(this._groupRunId, {
           decidedVia: this._client(),
           stops: groupSignOffStops(before),
+          ...(deployLegIds?.length ? { deployLegIds } : {}),
         }),
       GROUP_SIGN_OFF_COMPLETE_TEXT.failed,
     )

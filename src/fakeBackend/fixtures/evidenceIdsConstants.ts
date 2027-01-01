@@ -38,6 +38,10 @@ export const FAKE_EVIDENCE_IDS = {
   'run-through-major': 'e7000031-0000-4000-8000-000000000000',
   'run-through-minor': 'e7000032-0000-4000-8000-000000000000',
   'run-through-record': 'e7000033-0000-4000-8000-000000000000',
+  'script-recording-first-segment': 'e7000034-0000-4000-8000-000000000000',
+  'step-log-first-segment': 'e7000035-0000-4000-8000-000000000000',
+  'step-log-resumed': 'e7000036-0000-4000-8000-000000000000',
+  'script-recording-resumed': 'e7000037-0000-4000-8000-000000000000',
 } as const
 
 /** The name of an item the run fixtures file. */

@@ -89,6 +89,24 @@ describe('FakeGroupRuns', () => {
     ).toMatchObject(chosen)
   })
 
+  it('lets the person change the publishing of the new project a run was launched with, on its plan and its run', () => {
+    const fake = new FakeGroupRuns()
+    const id = FAKE_NEW_PROJECT_GROUP_RUN.id
+    expect(fake.plan(id)!.newProjects!.map((p) => p.projectId)).toEqual([
+      FAKE_NEW_PROJECT_GROUP_RUN.newProjects![0]!.projectId,
+    ])
+    const chosen = {
+      projectId: FAKE_NEW_PROJECT_GROUP_RUN.newProjects![0]!.projectId,
+      visibility: 'private',
+      license: 'UNLICENSED',
+      npmAccess: 'none',
+    } as const
+    expect(
+      fake.decide(id, { choice: 'approve', newProjects: [chosen] }, refuse).newProjects![0],
+    ).toMatchObject(chosen)
+    expect(fake.run(id)!.newProjects![0]).toMatchObject(chosen)
+  })
+
   it('creates the new project on Try again, and the legs that wait for nothing start', () => {
     const fake = new FakeGroupRuns()
     const run = fake.resume(

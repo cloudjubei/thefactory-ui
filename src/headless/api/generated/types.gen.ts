@@ -6050,6 +6050,7 @@ export type ProjectsGroup = {
   type: ProjectsGroupType
   active: boolean
   projects: Array<string>
+  referenceOnlyProjects?: Array<string>
   ticketConnection?: {
     connectionId: string
     access: TicketConnectionAccess
@@ -6589,6 +6590,7 @@ export type ChatContextArguments = {
     type: ProjectsGroupType
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -6773,6 +6775,7 @@ export type ChatContextArgumentsGroup = {
     type: ProjectsGroupType
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -6831,6 +6834,7 @@ export type ChatContextArgumentsGroupTopic = {
     type: ProjectsGroupType
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -6889,6 +6893,7 @@ export type ChatContextArgumentsGroupStory = {
     type: ProjectsGroupType
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -7357,6 +7362,7 @@ export type VerificationCheck = {
   kind: VerificationCheckKind
   command?: string
   iterationCommand?: string
+  mergeCommand?: string
   paths?: Array<string>
   configPath?: string
   tier?: 'compile' | 'unit' | 'integration' | 'live' | 'e2e'
@@ -13370,9 +13376,21 @@ export type GitCredentialEntry = {
   refreshToken?: string
   expiresAt?: string
   scopes?: Array<string>
+  tokenConnectionId?: string
   createdAt: string
   updatedAt: string
 }
+
+export type GitCredentialConnectionRefusal = 'connection-gone' | 'connection-no-token'
+
+export type GitCredentialTokenResolution =
+  | {
+      credential: GitCredentialEntry
+    }
+  | {
+      reason: GitCredentialConnectionRefusal
+      error: string
+    }
 
 export type GitCredentialCreateInput = {
   name: string
@@ -13384,6 +13402,7 @@ export type GitCredentialCreateInput = {
   refreshToken?: string
   expiresAt?: string
   scopes?: Array<string>
+  tokenConnectionId?: string
 }
 
 export type ProviderConnectionUseContext = {
@@ -13537,6 +13556,7 @@ export type RedactedGitCredentialEntry = {
   tokenSource?: 'pat' | 'oauth'
   expiresAt?: string
   scopes?: Array<string>
+  tokenConnectionId?: string
   createdAt: string
   updatedAt: string
 } & {
@@ -13953,6 +13973,7 @@ export type DeploymentRemote = {
   remoteUrl: string
   username: string
   token: string
+  account?: string
 }
 
 export type DeploymentClone = {
@@ -18000,6 +18021,7 @@ export type GitPushRefWithCredentialOptions = {
   remoteUrl: string
   username: string
   token: string
+  account?: string
   source: string
   branch: string
   forceWithLease?: {
@@ -18014,6 +18036,7 @@ export type GitFetchWithCredentialOptions = {
   remoteUrl: string
   username: string
   token: string
+  account?: string
   timeoutMs?: number
 }
 
@@ -23815,6 +23838,14 @@ export type ProcessAlreadyBuiltVerdict = {
   links: Array<ProcessManagerEvidenceLink>
 }
 
+export type ProcessManagerBriefingBooking = {
+  title: string
+  reason?: string
+  runId?: string
+  priority: number
+  since: number
+}
+
 export type ProcessManagerBriefingLoad = {
   runsWorking: number
   runCap: number
@@ -23824,6 +23855,7 @@ export type ProcessManagerBriefingLoad = {
   heavyWaiting?: number
   load1?: number
   cores?: number
+  heavyBookings?: Array<ProcessManagerBriefingBooking>
 }
 
 export type ProcessManagerBriefingCheckHolder = {
@@ -23868,6 +23900,7 @@ export type ProcessManagerBriefingEnvironment = {
     heavyWaiting?: number
     load1?: number
     cores?: number
+    heavyBookings?: Array<ProcessManagerBriefingBooking>
   }
   checkLine?: {
     holder?: {
@@ -26518,6 +26551,7 @@ export type ProcessLedgerEntry = {
   status: 'running' | 'done'
   outcome?: 'passed' | 'failed' | 'unchecked' | 'waiting' | 'skipped' | 'errored'
   summary?: string
+  drivenBy?: string
   runRef?: {
     runId: string
     agentRunId?: string
@@ -30742,6 +30776,7 @@ export type ProcessGroupSignOffInput = {
   stops?: {
     [key: string]: number
   }
+  deployLegIds?: Array<string>
   decision?:
     | {
         decidedBy: 'person'
@@ -30977,6 +31012,38 @@ export type ProcessGroupCompleting = {
         }
     afterApproval?: true
   }
+}
+
+export type ProcessGroupLegDeploy = {
+  legId: string
+  projectId: string
+  askedAt: number
+  by: ProcessGroupAnswerer
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  triedAt?: number
+  deploymentRunId?: string
+  error?: string
 }
 
 export type ProcessGroupParkReason =
@@ -31281,6 +31348,7 @@ export type ProcessGroupRun = {
       afterApproval?: true
     }
   }
+  deploys?: Array<ProcessGroupLegDeploy>
   park?: {
     reason: ProcessGroupParkReason
     legId?: string
@@ -35907,6 +35975,7 @@ export type MachineWorkQueueWaiting = {
   label: string
   since: number
   position: number
+  priority?: number
 }
 
 export type ProjectCheckTurnWaiting = {
@@ -35914,6 +35983,7 @@ export type ProjectCheckTurnWaiting = {
   label: string
   since: number
   position: number
+  priority?: number
   owner?: {
     title: string
     reason: string
@@ -35945,6 +36015,7 @@ export type ProjectCheckQueueEntry = {
   expectedMs?: number
   finalProof?: boolean
   runStep?: boolean
+  priority?: number
 }
 
 export type ProjectCheckHostLimits = {
@@ -35968,11 +36039,26 @@ export type ProjectCheckTimeLimits = {
 
 export type ProjectCheckExpectedScope = 'whole' | 'narrowed'
 
+export type MachineWorkQueueBooked = {
+  id: string
+  label: string
+  since: number
+  priority: number
+  owner?: {
+    title: string
+    reason: string
+    runId?: string
+    stepId?: string
+    agentRunId?: string
+  }
+}
+
 export type MachineWorkQueueSnapshot = {
   slots: number
   busy: number
   running: Array<MachineWorkQueueJob>
   waiting: Array<MachineWorkQueueWaiting>
+  bookings?: Array<MachineWorkQueueBooked>
   load?: number
   cores?: number
 }
@@ -36449,6 +36535,7 @@ export type ProjectCheck = {
     kind: VerificationCheckKind
     command?: string
     iterationCommand?: string
+    mergeCommand?: string
     paths?: Array<string>
     configPath?: string
     tier?: 'compile' | 'unit' | 'integration' | 'live' | 'e2e'
@@ -36522,6 +36609,10 @@ export type ProjectCheck = {
   envFile?: string
   resolvesTo?: Array<string>
   iterationRun?: {
+    argv: Array<string>
+    command: string
+  }
+  mergeRun?: {
     argv: Array<string>
     command: string
   }
@@ -37758,11 +37849,19 @@ export type ProjectGroupMembershipChange = {
 
 export type ProjectsGroups = Array<ProjectsGroup>
 
+export type ReferenceOnlyGroup = {
+  id: string
+} & {
+  title?: string
+  referenceOnlyProjects?: Array<string>
+}
+
 export type ProjectsGroupCreateInput = {
   title: string
   type?: 'MAIN' | 'SCOPE'
   active?: boolean
   projects?: Array<string>
+  referenceOnlyProjects?: Array<string>
   ticketConnection?: {
     connectionId: string
     access: TicketConnectionAccess
@@ -37790,6 +37889,7 @@ export type ProjectsGroupEditInput = {
   type?: 'MAIN' | 'SCOPE'
   active?: boolean
   projects?: Array<string>
+  referenceOnlyProjects?: unknown | Array<string>
   ticketConnection?: TicketConnectionBinding | unknown
   signOffOutputs?: Array<SignOffOutputDefinition>
   capabilities?: CapabilitySettings | unknown
@@ -47245,6 +47345,7 @@ export type ScriptAgentLaunch = {
   sessionId: string
   maxTurns: number
   handBackTool: string
+  workspace: string
 }
 
 export type ScriptHandBack = {
@@ -47269,6 +47370,11 @@ export type ScriptLogLine = {
   source?: 'pinned' | 'live'
   costUsd?: number
   [key: string]: unknown
+}
+
+export type ScriptResumedLog = {
+  text: string
+  resumedAt?: string
 }
 
 export type ScriptLogProblem = {
@@ -52529,6 +52635,14 @@ export type ProcessDeveloperHandOver =
       checks: Array<ProjectCheckKind>
     }
 
+export type ProcessDriveRefusal = {
+  reason: 'parked'
+  stepId: string
+  iteration: number
+  parkedStepId?: string
+  message: string
+}
+
 export type ProcessDroppedChangeWho = {
   person: string
   agent: string
@@ -52948,6 +53062,41 @@ export type ProcessGroupDemoChecksInput = {
   tip: string
   base: string
   kinds: Array<ProjectCheckKind>
+}
+
+export type ProcessGroupDeployStart =
+  | {
+      deploymentRunId: string
+    }
+  | {
+      error: string
+    }
+
+export type ProcessGroupDeployAsk = {
+  at: number
+  by: ProcessGroupAnswerer
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
 }
 
 export type ProcessGroupLegCounts = {
@@ -57862,6 +58011,7 @@ export type PushProcessWorkBranchInput = {
   remoteUrl: string
   username: string
   token: string
+  account?: string
   onto?: string
   keepOut?: {
     paths: Array<string>
@@ -59684,6 +59834,7 @@ export type ProcessStepState = {
     status: 'running' | 'done'
     outcome?: 'passed' | 'failed' | 'unchecked' | 'waiting' | 'skipped' | 'errored'
     summary?: string
+    drivenBy?: string
     runRef?: {
       runId: string
       agentRunId?: string
@@ -60380,6 +60531,7 @@ export type ProcessGroupCompleteInput = {
   stops?: {
     [key: string]: number
   }
+  deployLegIds?: Array<string>
 }
 
 export type ProcessGroupCompleteLeg = {
@@ -61523,6 +61675,465 @@ export type CompletionToolResult = {
   result?: unknown
 }
 
+export type MotionPoint = {
+  x: number
+  y: number
+}
+
+export type MotionBox = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type MotionColour = [unknown, unknown, unknown]
+
+export type MotionSection = {
+  fromSec: number
+  toSec: number
+}
+
+export type MotionClip = {
+  file: string
+  sourceUrl: string
+  pageUrl?: string
+  sourceId: string
+  title?: string
+  channel?: string
+  uploadDate?: string
+  fetchedAt: string
+  section?: {
+    fromSec: number
+    toSec: number
+  }
+  maxHeight: number
+  format: {
+    id?: string
+    ext: string
+    codec?: string
+  }
+  fps: number
+  width: number
+  height: number
+  durationSec: number
+}
+
+export type MotionClipInfo = {
+  id?: string
+  title?: string
+  channel?: string
+  uploader?: string
+  upload_date?: string
+  webpage_url?: string
+  original_url?: string
+  filename?: string
+  _filename?: string
+  format_id?: string
+  ext?: string
+  vcodec?: string
+}
+
+export type ReadMotionFramesOptions = {
+  section?: {
+    fromSec: number
+    toSec: number
+  }
+  crop?: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  width?: number
+  dropRepeats?: boolean
+  signal?: unknown
+}
+
+export type MotionFrame = {
+  index: number
+  timeSec: number
+  width: number
+  height: number
+  data: unknown
+}
+
+export type MotionFrameSize = {
+  width: number
+  height: number
+}
+
+export type MotionMatrix = [
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+  unknown,
+]
+
+export type MotionPlanePoint = {
+  image: MotionPoint
+  plane: MotionPoint
+}
+
+export type MotionLensDistortion = {
+  k1: number
+  centre: MotionPoint
+  radius: number
+}
+
+export type MotionPlaneResidual = {
+  image: MotionPoint
+  plane: MotionPoint
+  error: number
+}
+
+export type MotionHeightReference = {
+  base: MotionPoint
+  top: MotionPoint
+  length: number
+}
+
+export type MotionPlane = {
+  imageToPlane: MotionMatrix
+  planeToImage: MotionMatrix
+  distortion?: {
+    k1: number
+    centre: MotionPoint
+    radius: number
+  }
+  residuals: Array<MotionPlaneResidual>
+  rmsError: number
+  maxError: number
+  heightPerPixel?: number
+}
+
+export type CalibrateMotionPlaneOptions = {
+  straightEdges?: Array<Array<MotionPoint>>
+  frameSize?: {
+    width: number
+    height: number
+  }
+  heightReference?: {
+    base: MotionPoint
+    top: MotionPoint
+    length: number
+  }
+}
+
+export type MotionShape = 'circle' | 'blob'
+
+export type MotionObjectSeed = {
+  id: string
+  box?: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  colour?: [unknown, unknown, unknown]
+  shape?: 'circle' | 'blob'
+  near?: {
+    x: number
+    y: number
+  }
+  diameter?: number
+}
+
+export type MotionTrackOptions = {
+  minConfidence?: number
+  refindFrames?: number
+  plane?: {
+    imageToPlane: MotionMatrix
+    planeToImage: MotionMatrix
+    distortion?: {
+      k1: number
+      centre: MotionPoint
+      radius: number
+    }
+    residuals: Array<MotionPlaneResidual>
+    rmsError: number
+    maxError: number
+    heightPerPixel?: number
+  }
+}
+
+export type MotionMarkings = {
+  angleDeg: number
+  offset: number
+  share: number
+}
+
+export type MotionCircleFit = {
+  centre: MotionPoint
+  residual: number
+  share: number
+}
+
+export type MotionOutlineFit = {
+  centre: MotionPoint
+  planeCentre: MotionPoint
+  residual: number
+  share: number
+  tolerance: number
+  points: Array<MotionPoint>
+}
+
+export type MotionTrackSample = {
+  frame: number
+  timeSec: number
+  centre: MotionPoint
+  size: number
+  orientationDeg?: number
+  confidence: number
+  outlineResidual?: number
+  markings?: {
+    angleDeg: number
+    offset: number
+    share: number
+  }
+  lost: boolean
+  outside?: boolean
+}
+
+export type MotionTrack = {
+  id: string
+  samples: Array<MotionTrackSample>
+}
+
+export type MotionSurface = {
+  id: string
+  from: MotionPoint
+  to: MotionPoint
+}
+
+export type MotionCapture = {
+  fps: number
+  source: string
+  playbackFps?: number
+}
+
+export type MotionAnalysisOptions = {
+  smoothingFrames?: number
+  eventFrames?: number
+  timeScale?: number
+  surfaces?: Array<MotionSurface>
+  restSpeed?: number
+  minEventChange?: number
+  minEventShare?: number
+  trustedShare?: number
+  evenTiming?: boolean
+  sizes?: {
+    [key: string]: number
+  }
+  capture?: {
+    fps: number
+    source: string
+    playbackFps?: number
+  }
+  spin?: boolean
+}
+
+export type MotionEventKind =
+  | 'start'
+  | 'impact'
+  | 'contact'
+  | 'rest'
+  | 'left-frame'
+  | 'lost'
+  | 'occluded'
+
+export type MotionEvent = {
+  kind: MotionEventKind
+  timeSec: number
+  position: MotionPoint
+  speedIn?: number
+  speedOut?: number
+  speedRatio?: number
+  headingInDeg?: number
+  headingOutDeg?: number
+  turnDeg?: number
+  otherId?: string
+  surfaceId?: string
+  incidenceDeg?: number
+  reflectionDeg?: number
+  normalRatio?: number
+  tangentRatio?: number
+}
+
+export type MotionSample = {
+  frame: number
+  timeSec: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  speed: number
+  ax: number
+  ay: number
+  confidence: number
+  spinDegPerSec?: number
+}
+
+export type MotionObjectReport = {
+  id: string
+  samples: Array<MotionSample>
+  events: Array<MotionEvent>
+  pathLength: number
+  size: number
+}
+
+export type MotionReport = {
+  smoothing: string
+  timeScale: number
+  capture?: {
+    fps: number
+    source: string
+    playbackFps?: number
+  }
+  objects: Array<MotionObjectReport>
+}
+
+export type MotionProofOptions = {
+  gridStep?: number
+  gridBounds?: {
+    min: MotionPoint
+    max: MotionPoint
+  }
+  stripFrames?: number
+  stripColumns?: number
+  signal?: unknown
+}
+
+export type MotionProofFiles = {
+  video: string
+  strip: string
+}
+
+export type MotionSceneCover = {
+  box: MotionBox
+  colour: MotionColour
+}
+
+export type MotionSlideSpec = {
+  start: MotionPoint
+  headingDeg: number
+  speed: number
+  deceleration: number
+}
+
+export type MotionBounceSpec = {
+  start: MotionPoint
+  velocity: MotionPoint
+  radius: number
+  wall: {
+    from: MotionPoint
+    to: MotionPoint
+  }
+  normalRatio: number
+  tangentRatio: number
+}
+
+export type MotionCollisionSpec = {
+  start: MotionPoint
+  velocity: MotionPoint
+  target: MotionPoint
+  radius: number
+  restitution: number
+}
+
+export type MotionVideoInfo = {
+  width: number
+  height: number
+  fps: number
+  durationSec: number
+  codec: string
+}
+
+export type MotionProbeStream = {
+  codec_type?: string
+  codec_name?: string
+  width?: number
+  height?: number
+  avg_frame_rate?: string
+  r_frame_rate?: string
+  disposition?: {
+    attached_pic?: number
+  }
+  side_data_list?: Array<{
+    rotation?: number
+  }>
+  tags?: {
+    rotate?: string
+  }
+}
+
+export type MotionOverlay = {
+  tracks: Array<MotionTrack>
+  plane: MotionPlane
+  report?: {
+    smoothing: string
+    timeScale: number
+    capture?: {
+      fps: number
+      source: string
+      playbackFps?: number
+    }
+    objects: Array<MotionObjectReport>
+  }
+  gridStep?: number
+  gridBounds?: {
+    min: MotionPoint
+    max: MotionPoint
+  }
+}
+
+export type MotionProofInput = {
+  tracks: Array<MotionTrack>
+  plane: MotionPlane
+  report?: {
+    smoothing: string
+    timeScale: number
+    capture?: {
+      fps: number
+      source: string
+      playbackFps?: number
+    }
+    objects: Array<MotionObjectReport>
+  }
+  frames?: {
+    section?: {
+      fromSec: number
+      toSec: number
+    }
+    crop?: {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    width?: number
+    dropRepeats?: boolean
+    signal?: unknown
+  }
+}
+
+export type MotionReportFiles = {
+  json: string
+  samplesCsv: string
+  eventsCsv: string
+}
+
+export type PositionError = {
+  rmsMm: number
+  maxMm: number
+  count: number
+}
+
 export type VideoProbe = {
   durationSec: number
   width: number
@@ -62056,7 +62667,7 @@ export type VideoModelFile = {
   bytes: number
 }
 
-export type VideoToolId = 'ffmpeg' | 'ffprobe' | 'whisper' | 'models'
+export type VideoToolId = 'ffmpeg' | 'ffprobe' | 'whisper' | 'models' | 'yt-dlp'
 
 export type VideoToolCheck = {
   id: VideoToolId
@@ -62067,6 +62678,7 @@ export type VideoToolCheck = {
 export type VideoToolsReadiness = {
   canDigest: boolean
   canTranscribe: boolean
+  canFetch: boolean
   checks: Array<VideoToolCheck>
 }
 
@@ -62075,7 +62687,7 @@ export type VideoModelDownloadProgress = {
   totalBytes: number
 }
 
-export type VideoInstallableTool = 'ffmpeg' | 'whisper'
+export type VideoInstallableTool = 'ffmpeg' | 'whisper' | 'yt-dlp'
 
 export type VideoProbeStream = {
   codec_type?: string
@@ -62789,6 +63401,7 @@ export type GitCredentialEditInput = {
   refreshToken?: string
   expiresAt?: string
   scopes?: Array<string>
+  tokenConnectionId?: string
 }
 
 export type JsonValue =
@@ -65027,6 +65640,7 @@ export type ListProjectsGroupsResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65102,6 +65716,7 @@ export type CreateProjectsGroupResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65314,6 +65929,7 @@ export type DeleteProjectsGroupResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65391,6 +66007,7 @@ export type GetProjectsGroupResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65477,6 +66094,7 @@ export type UpdateProjectsGroupResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65555,6 +66173,7 @@ export type ReorderProjectInGroupResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -65631,6 +66250,7 @@ export type ReorderProjectsGroupsResponses = {
     type: 'MAIN' | 'SCOPE'
     active: boolean
     projects: Array<string>
+    referenceOnlyProjects?: Array<string>
     ticketConnection?: {
       connectionId: string
       access: TicketConnectionAccess
@@ -72249,6 +72869,10 @@ export type GetProcessRunTicketUpdateResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -72256,6 +72880,10 @@ export type GetProcessRunTicketUpdateResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -72444,6 +73072,10 @@ export type PostProcessRunTicketUpdateResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -72451,6 +73083,10 @@ export type PostProcessRunTicketUpdateResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -72624,6 +73260,10 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -72631,6 +73271,10 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -72732,6 +73376,10 @@ export type GetProcessRunTicketMoveResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -72739,6 +73387,10 @@ export type GetProcessRunTicketMoveResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Jira refused the move: trying it again is offered.
@@ -72809,6 +73461,10 @@ export type RetryProcessRunTicketMoveResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -72816,6 +73472,10 @@ export type RetryProcessRunTicketMoveResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Jira refused the move: trying it again is offered.
@@ -75597,6 +76257,10 @@ export type GetProcessGroupSignOffResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -75604,6 +76268,10 @@ export type GetProcessGroupSignOffResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -76048,6 +76716,72 @@ export type GetProcessGroupSignOffResponses = {
         waitsFor?: Array<string>
       }>
     }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
+    }
   }
 }
 
@@ -76069,6 +76803,10 @@ export type SignOffProcessGroupRunData = {
     stops?: {
       [key: string]: number
     }
+    /**
+     * The legs deployed through their project’s saved deployment once the work merged, by leg id: only legs listed in the view’s `deploys`. A deploy that fails to start keeps its reason on the group run and never undoes the approval or the ticket move.
+     */
+    deployLegIds?: Array<string>
     /**
      * The app the person decided on, recorded on the decision.
      */
@@ -76267,6 +77005,10 @@ export type SignOffProcessGroupRunResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -76274,6 +77016,10 @@ export type SignOffProcessGroupRunResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -76717,6 +77463,72 @@ export type SignOffProcessGroupRunResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -76932,6 +77744,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -76939,6 +77755,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -77382,6 +78202,72 @@ export type DeliverProcessGroupReviewHandoffResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -77666,6 +78552,10 @@ export type CompleteProcessGroupRunData = {
     stops?: {
       [key: string]: number
     }
+    /**
+     * The legs deployed through their project’s saved deployment once the work merged, by leg id: only legs listed in the view’s `deploys`. A deploy that fails to start keeps its reason on the group run and never undoes the approval or the ticket move.
+     */
+    deployLegIds?: Array<string>
   }
   path: {
     groupRunId: string
@@ -78586,6 +79476,10 @@ export type RetryProcessGroupPullRequestsResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -78593,6 +79487,10 @@ export type RetryProcessGroupPullRequestsResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -79036,6 +79934,72 @@ export type RetryProcessGroupPullRequestsResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -79251,6 +80215,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -79258,6 +80226,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -79702,6 +80674,72 @@ export type BringInProcessGroupPushedCommitsResponses = {
         waitsFor?: Array<string>
       }>
     }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
+    }
   }
 }
 
@@ -79819,6 +80857,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -79826,6 +80868,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -80014,6 +81060,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -80021,6 +81071,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -80194,6 +81248,10 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
            */
           from?: string
           /**
+           * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+           */
+          current?: string
+          /**
            * One line: moved, or there already.
            */
           detail?: string
@@ -80201,6 +81259,10 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
            * Why it was not moved.
            */
           error?: string
+          /**
+           * With `error`: the ticket system's own words for why, or why it could not be reached.
+           */
+          reason?: string
         }
         /**
          * The ticket tracker refused the move: trying it again is offered.
@@ -80302,6 +81364,10 @@ export type GetProcessGroupRunTicketMoveResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -80309,6 +81375,10 @@ export type GetProcessGroupRunTicketMoveResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Jira refused the move: trying it again is offered.
@@ -80379,6 +81449,10 @@ export type RetryProcessGroupRunTicketMoveResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -80386,6 +81460,10 @@ export type RetryProcessGroupRunTicketMoveResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Jira refused the move: trying it again is offered.
@@ -80396,6 +81474,72 @@ export type RetryProcessGroupRunTicketMoveResponses = {
 
 export type RetryProcessGroupRunTicketMoveResponse =
   RetryProcessGroupRunTicketMoveResponses[keyof RetryProcessGroupRunTicketMoveResponses]
+
+export type DeployProcessGroupRunData = {
+  body: {
+    /**
+     * The legs to deploy, by leg id: only legs listed in the sign-off’s `deploys`.
+     */
+    legIds: Array<string>
+    /**
+     * The app the person decided on, recorded on each deploy and its deployment.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/deploy'
+}
+
+export type DeployProcessGroupRunErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeployProcessGroupRunError =
+  DeployProcessGroupRunErrors[keyof DeployProcessGroupRunErrors]
+
+export type DeployProcessGroupRunResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    deploys: Array<ProcessGroupLegDeploy>
+  }
+}
+
+export type DeployProcessGroupRunResponse =
+  DeployProcessGroupRunResponses[keyof DeployProcessGroupRunResponses]
 
 export type GetProcessGroupOutputData = {
   body?: never
@@ -80927,6 +82071,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -80934,6 +82082,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -81377,6 +82529,72 @@ export type AttachProcessGroupLegPullRequestResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -81523,6 +82741,10 @@ export type ResolveProcessGroupLegBaseResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -81530,6 +82752,10 @@ export type ResolveProcessGroupLegBaseResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -81973,6 +83199,72 @@ export type ResolveProcessGroupLegBaseResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -82414,6 +83706,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
              */
             from?: string
             /**
+             * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+             */
+            current?: string
+            /**
              * One line: moved, or there already.
              */
             detail?: string
@@ -82421,6 +83717,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
              * Why it was not moved.
              */
             error?: string
+            /**
+             * With `error`: the ticket system's own words for why, or why it could not be reached.
+             */
+            reason?: string
           }
           /**
            * The ticket tracker refused the move: trying it again is offered.
@@ -82864,6 +84164,72 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
          */
         waitsFor?: Array<string>
       }>
+    }
+    /**
+     * The run’s own legs whose project has a saved deployment, each deployable once its work merged through that recipe — the run Deployments starts. Absent when no leg can deploy.
+     */
+    deploys?: {
+      legs: Array<{
+        legId: string
+        projectId: string
+        title: string
+        /**
+         * The branch its work goes into: what the deploy builds once merged.
+         */
+        baseBranch?: string
+        deploy?: {
+          legId: string
+          projectId: string
+          askedAt: number
+          by: ProcessGroupAnswerer
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          triedAt?: number
+          deploymentRunId?: string
+          error?: string
+        }
+        /**
+         * How its deploy stands now; present once one was asked for.
+         */
+        progress?: {
+          /**
+           * `waiting` until the work merged and its start was tried; then `deploying`, `deployed` or `failed`, as its deployment stands.
+           */
+          status: 'waiting' | 'deploying' | 'deployed' | 'failed'
+          /**
+           * Why it failed, short.
+           */
+          reason?: string
+          /**
+           * The deployment run its start began.
+           */
+          deploymentId?: string
+        }
+      }>
+      /**
+       * The work all merged: `deployProcessGroupRun` starts a deploy at once. Before, ask for one with the approval or Complete (`deployLegIds`).
+       */
+      canDeployNow: boolean
     }
   }
 }
@@ -92177,6 +93543,16 @@ export type CreateGitCredentialErrors = {
   /**
    * Default Response
    */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   503: {
     error: string
     code?: string
@@ -92295,6 +93671,16 @@ export type UpdateGitCredentialData = {
 }
 
 export type UpdateGitCredentialErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -104238,6 +105624,7 @@ export type GetVideoSetupResponses = {
   200: {
     canDigest: boolean
     canTranscribe: boolean
+    canFetch: boolean
     checks: Array<VideoToolCheck>
     runningJobs: Array<{
       kind: 'install' | 'models'
@@ -115751,6 +117138,10 @@ export type GetColleagueReviewMergeResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -115758,6 +117149,10 @@ export type GetColleagueReviewMergeResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Why it stopped when no one pull request is to blame.
@@ -115944,6 +117339,10 @@ export type ApproveAndMergeColleagueReviewResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -115951,6 +117350,10 @@ export type ApproveAndMergeColleagueReviewResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Why it stopped when no one pull request is to blame.
@@ -116119,6 +117522,10 @@ export type ResolveColleagueReviewMergeHereResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -116126,6 +117533,10 @@ export type ResolveColleagueReviewMergeHereResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Why it stopped when no one pull request is to blame.
@@ -116318,6 +117729,10 @@ export type AskColleagueReviewDeveloperResponses = {
        */
       from?: string
       /**
+       * The status the ticket is in now, when known: where it moved, where it already was, or where it stayed.
+       */
+      current?: string
+      /**
        * One line: moved, or there already.
        */
       detail?: string
@@ -116325,6 +117740,10 @@ export type AskColleagueReviewDeveloperResponses = {
        * Why it was not moved.
        */
       error?: string
+      /**
+       * With `error`: the ticket system's own words for why, or why it could not be reached.
+       */
+      reason?: string
     }
     /**
      * Why it stopped when no one pull request is to blame.

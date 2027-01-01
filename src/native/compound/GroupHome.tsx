@@ -3,12 +3,16 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { IconFolder } from '../icons'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
+import { GROUP_REFERENCE_ONLY_COPY } from '../../headless'
+import ToneBadge from './chips/ToneBadge'
 
 export interface GroupHomeProjectCard {
   id: string
   title: string
   description?: string
   iconKey?: string
+  /** Agents read it but never change it in this group: a Reference only chip by its title. */
+  referenceOnly?: boolean
 }
 
 export interface GroupHomeProps {
@@ -137,12 +141,22 @@ export default function GroupHome({
                 )}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{ fontSize: 14, fontWeight: '500', color: theme.text.primary }}
-                >
-                  {p.title}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      flexShrink: 1,
+                      fontSize: 14,
+                      fontWeight: '500',
+                      color: theme.text.primary,
+                    }}
+                  >
+                    {p.title}
+                  </Text>
+                  {p.referenceOnly ? (
+                    <ToneBadge tone="empty" label={GROUP_REFERENCE_ONLY_COPY.label} />
+                  ) : null}
+                </View>
                 <Text numberOfLines={1} style={{ fontSize: 11, color: theme.text.muted }}>
                   {p.description ?? p.id}
                 </Text>

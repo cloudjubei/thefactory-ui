@@ -639,6 +639,20 @@ describe('fakeBackendRoutes', () => {
     expect(projects.find((p) => p.id === FAKE_PROJECT_ID)?.metadata?.capabilities).toBeUndefined()
   })
 
+  it('switches which of a group’s projects are reference only, and lists the group with them', () => {
+    const at = `/api/v1/projects-groups/${FAKE_GROUP_ID}`
+    const listed = () =>
+      (get('/api/v1/projects-groups').body as { referenceOnlyProjects?: string[] }[])[0]
+        ?.referenceOnlyProjects
+    expect(listed()).toEqual(['thefactory-overseer-mobile'])
+    expect(patch(at, { referenceOnlyProjects: ['thefactory-ui'] }).status).toBe(200)
+    expect(listed()).toEqual(['thefactory-ui'])
+    expect(patch(at, { referenceOnlyProjects: ['wargames'] }).status).toBe(400)
+    expect(patch('/api/v1/projects-groups/nope', { referenceOnlyProjects: [] }).status).toBe(404)
+    patch(at, { referenceOnlyProjects: ['thefactory-overseer-mobile'] })
+    expect(listed()).toEqual(['thefactory-overseer-mobile'])
+  })
+
   it('answers the run list with the project asked for only', () => {
     const { body } = get('/api/v1/process-runs', 'projectId=overseer-local')
     expect(body).toEqual([])

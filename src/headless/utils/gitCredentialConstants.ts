@@ -49,3 +49,9 @@ export const GIT_CREDENTIAL_PAT_NOTE =
 export const GIT_CREDENTIAL_FIX_TEXT = {
   update: 'Update credentials',
 } as const
+
+/** The short line and button shown when a credential's save failed and the row was put back. */
+export const GIT_CREDENTIAL_SAVE_COPY = {
+  notSaved: (name: string): string => `${name} was not saved.`,
+  tryAgain: 'Try again',
+} as const

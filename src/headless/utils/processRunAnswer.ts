@@ -126,14 +126,15 @@ export function processRunAnswering<T extends ProcessRun>(
 
 /**
  * A stopped run as it reads the moment a person says they finished its step
- * themselves: going on from the later step they chose, its stop gone.
- * `undefined` for a run not stopped at a step of its own. Pure.
+ * themselves — or the step holding the nested run whose stop it shows: going
+ * on from the later step they chose, its stop gone. `undefined` for a run not
+ * stopped at a step. Pure.
  */
 export function optimisticHandFinishedRun<T extends ProcessRun>(
   run: T,
   toStepId: string,
 ): T | undefined {
-  if (run.status !== 'parked' || !run.park?.stepId || run.park.childRunId) return undefined
+  if (run.status !== 'parked' || !run.park?.stepId) return undefined
   return goingOn(run, toStepId)
 }
 

@@ -1,4 +1,9 @@
 import type { GroupStops } from './stopKeyTypes'
+import type {
+  GroupSignOffDeploymentView,
+  GroupSignOffDeploys,
+  GroupSignOffDeployTick,
+} from './groupSignOffDeployTypes'
 import type { TicketUpdateCardFile, TicketUpdateInReviewView } from './ticketUpdateTypes'
 import type { GetProcessGroupSignOffResponse, TicketRecording } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
@@ -171,6 +176,8 @@ export interface GroupSignOffData {
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
   complete?: GroupSignOffComplete
   reviewHandoff?: GroupReviewHandoff
+  /** The run's own legs it can deploy once the work merged; absent when none can. */
+  deploys?: GroupSignOffDeploys
   /** It was cancelled and can be taken back up. */
   canRevive: boolean
 }
@@ -181,6 +188,8 @@ export interface GroupSignOffDecision {
   legId?: string
   note?: string
   requestedProof?: readonly ProofKind[]
+  /** With Approve: the legs deployed through their project's saved deployment once the work merged. */
+  deployLegIds?: readonly string[]
   /** The sign-offs the person saw, held repo by held repo. */
   stops: GroupStops
 }
@@ -393,6 +402,10 @@ export interface GroupSignOffScreen {
   ticketPost?: TicketPostView
   /** What the decision does: which repos get a pull request. */
   plan?: string
+  /** The tick by Approve that deploys the latest build once merged; absent when no repo has a saved deployment. */
+  deployTick?: GroupSignOffDeployTick
+  /** The deploys an approval asked for, under the pull requests. */
+  deployment?: GroupSignOffDeploymentView
   goingLive?: string
   /** The decision's answers; empty but at `deciding`. */
   choices: ProcessParkChoice[]

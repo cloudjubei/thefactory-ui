@@ -2,12 +2,13 @@ import type { ProcessLedgerEntry, ScriptLog, ScriptLogLine } from 'thefactory-to
 import {
   SCRIPT_LOG_ASK_KIND,
   SCRIPT_LOG_LABEL,
+  SCRIPT_LOG_RESUMED_KIND,
   SCRIPT_LOG_TAKE_OVER_KIND,
   SCRIPT_RECORDING_LABEL,
   SCRIPT_STOPPED_SCREENSHOT_LABEL,
   SCRIPT_TAKE_OVER_OUTCOMES,
 } from 'thefactory-tools/constants'
-import { parseScriptLog } from 'thefactory-tools/utils'
+import { parseScriptLog, scriptLabelIs } from 'thefactory-tools/utils'
 
 import { formatCostUSD } from './costDetails'
 import { stepFilingsOf } from './processStepRow'
@@ -15,6 +16,7 @@ import type { EvidenceTile } from './reviewEvidenceViewTypes'
 import {
   SCRIPT_ASK_BADGE,
   SCRIPT_OWN_KIND_TONE,
+  SCRIPT_RESUMED_BADGE,
   SCRIPT_SOURCE_BADGES,
   SCRIPT_STEP_LOG_COPY,
   SCRIPT_TAKE_OVER_BADGE,
@@ -42,6 +44,7 @@ function takeOverBadge(line: ScriptLogLine): ScriptLogBadge {
 function kindBadge(line: ScriptLogLine): ScriptLogBadge {
   if (isAsk(line)) return SCRIPT_ASK_BADGE
   if (isTakeOver(line)) return takeOverBadge(line)
+  if (line.kind === SCRIPT_LOG_RESUMED_KIND) return SCRIPT_RESUMED_BADGE
   return { label: line.kind, tone: SCRIPT_OWN_KIND_TONE }
 }
 
@@ -127,7 +130,12 @@ const filedAs = (
   kind: EvidenceTile['ref']['kind'],
   label: string,
 ): EvidenceTile | undefined =>
-  tiles.find((tile) => tile.ref.kind === kind && tile.ref.label === label)
+  tiles.find(
+    (tile) =>
+      tile.ref.kind === kind &&
+      tile.ref.label !== undefined &&
+      scriptLabelIs(tile.ref.label, label),
+  )
 
 function summaryLine(log: ScriptLog, sections: number): string {
   const asks = log.lines.filter(isAsk)
@@ -138,7 +146,8 @@ function summaryLine(log: ScriptLog, sections: number): string {
 /**
  * What a script step's attempt shows, from what its run filed: the sections
  * of its step log, the recording of the run and, when the script stopped
- * short, the screenshot of where. `tiles` are the run's filings, the step
+ * short, the screenshot of where — under the first attempt's labels or a
+ * resumed segment's. `tiles` are the run's filings, the step
  * log's text read. Pure.
  */
 export function scriptStepLogView(

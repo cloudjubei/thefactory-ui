@@ -69,7 +69,7 @@ export async function deliverGroupReviewHandoff(
 
 export async function decideGroupSignOff(
   groupRunId: string,
-  { requestedProof, stops, ...decision }: GroupSignOffDecisionBody,
+  { requestedProof, stops, deployLegIds, ...decision }: GroupSignOffDecisionBody,
 ): Promise<GroupSignOffData> {
   const { data } = await signOffProcessGroupRun({
     path: { groupRunId },
@@ -77,20 +77,33 @@ export async function decideGroupSignOff(
       ...decision,
       stops: { ...stops },
       ...(requestedProof ? { requestedProof: [...requestedProof] } : {}),
+      ...(deployLegIds?.length ? { deployLegIds: [...deployLegIds] } : {}),
     },
     throwOnError: true,
   })
   return signOffData(data)
 }
 
-/** Complete a group run at the sign-offs the person saw (`stops`): the conflicts resolved first, every pull request merged, the ticket moved. */
+/**
+ * Complete a group run at the sign-offs the person saw (`stops`): the
+ * conflicts resolved first, every pull request merged, the ticket moved, then
+ * `deployLegIds` deployed.
+ */
 export async function completeGroupSignOff(
   groupRunId: string,
-  { decidedVia, stops }: { decidedVia: ProcessDecisionClient; stops: GroupStops },
+  {
+    decidedVia,
+    stops,
+    deployLegIds,
+  }: { decidedVia: ProcessDecisionClient; stops: GroupStops; deployLegIds?: readonly string[] },
 ): Promise<ProcessGroupRun> {
   const { data } = await completeProcessGroupRun({
     path: { groupRunId },
-    body: { decidedVia, stops: { ...stops } },
+    body: {
+      decidedVia,
+      stops: { ...stops },
+      ...(deployLegIds?.length ? { deployLegIds: [...deployLegIds] } : {}),
+    },
     throwOnError: true,
   })
   return data

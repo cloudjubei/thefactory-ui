@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { FilesProvider, processRunLaunchGrant, useProjects } from 'thefactory-ui/headless'
 import { ProcessesView } from 'thefactory-ui/web'
+import { processStepStates } from 'thefactory-tools/utils'
+import { PipelineNode } from '../../src/web/compound/process/ProcessPipeline'
 import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
 import { StepSidePanelView } from '../../src/web/compound/process/pipeline/StepSidePanel'
 import { FAKE_PROCESS_LIBRARY } from '../../src/fakeBackend/fixtures/processLibrary'
@@ -67,8 +69,31 @@ function Launch({ id, asked }: { id: string; asked: Record<string, unknown> }) {
   )
 }
 
-/** The step panel of a script step, reading its run's filings. */
-function ScriptStep({ state }: { state: FakeScriptStepState }) {
+const unresolved = (id: string) => ({ id, code: 'STORY_NOT_FOUND' as const, message: '' })
+
+/** The script step's row on the pipeline: its result line. */
+function ScriptStepRow({ state }: { state: FakeScriptStepState }) {
+  const run = fakeScriptRun(state)
+  const step = processStepStates(run).find((one) => one.step.id === FAKE_SCRIPT_STEP_ID)!
+  return (
+    <ol className="m-0 max-w-[760px] list-none rounded-xl border border-(--border-subtle) bg-(--surface-raised) p-0 py-1.5">
+      <PipelineNode
+        run={run}
+        state={step}
+        now={0}
+        stopHolder={undefined}
+        managerLine={undefined}
+        addedTag={undefined}
+        resolveDependency={unresolved}
+        onDrill={noop}
+        onOpenPanel={noop}
+      />
+    </ol>
+  )
+}
+
+/** The step panel of a script step, reading its run's filings, under its pipeline row when `withRow` says. */
+function ScriptStep({ state, withRow = false }: { state: FakeScriptStepState; withRow?: boolean }) {
   return (
     <OnFixtures
       routes={{
@@ -80,6 +105,13 @@ function ScriptStep({ state }: { state: FakeScriptStepState }) {
         '/api/v1/projects/{projectId}/review-evidence/{evidenceId}/content': () => '',
       }}
     >
+      {withRow ? (
+        <MemoryRouter>
+          <div className="mb-3">
+            <ScriptStepRow state={state} />
+          </div>
+        </MemoryRouter>
+      ) : null}
       <div className="relative h-[880px] max-w-[760px] overflow-hidden rounded-lg border border-(--border-subtle) bg-(--surface-base)">
         <StepSidePanelView
           run={fakeScriptRun(state)}
@@ -171,6 +203,13 @@ export const SCRIPT_STEP_SCENES: Scene[] = [
         description:
           'Two agents took over and handed back, in Settings and Sign out; the run went on to the end.',
         render: () => <ScriptStep state="take-overs" />,
+      },
+      {
+        id: 'resumed',
+        title: 'Resumed after a restart',
+        description:
+          'Story d83d6651. The overseer restarted while the script was in Settings, and the step carried on from its checkpoint. Its result line ends with where it resumed, in the script’s own words: Resumed at step 2 of 3 after a restart. The step log is the second segment’s: a Resumed line tops the Settings section it resumed in, with what the script said of it. A script that names no place says Resumed after a restart.',
+        render: () => <ScriptStep state="resumed" withRow />,
       },
     ],
   },

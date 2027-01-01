@@ -3158,7 +3158,9 @@ export {
   GIT_CREDENTIALS_TITLE,
   GIT_CREDENTIAL_FIX_TEXT,
   GIT_CREDENTIAL_HOST_UNKNOWN,
+  GIT_CREDENTIAL_SAVE_COPY,
 } from './utils/gitCredentialConstants'
+export { pendingGitCredential, withGitCredentialEdit } from './utils/gitCredentialSave'
 export { credentialSettingsOpener, gitOpError, remoteGitOpError } from './utils/gitOpError'
 export { REMOTE_GIT_OP_LABELS } from './utils/gitOpErrorConstants'
 export type { GitOpError } from './utils/gitOpErrorTypes'
@@ -5081,13 +5083,17 @@ export { PROCESS_ANSWER_PENDING_FALLBACK } from './utils/processRunAnswerConstan
 export {
   processHandFinishConfirm,
   processHandFinishFollowTip,
+  processHandFinishPick,
+  processHandFinishPickValue,
   processHandFinishProblem,
+  processHandFinishStart,
   processHandFinishView,
 } from './utils/processHandFinishView'
 export { PROCESS_HAND_FINISH_COPY } from './utils/processHandFinishViewConstants'
 export type {
   ProcessHandFinishDraft,
   ProcessHandFinishView,
+  ProcessHandFinishWhole,
 } from './utils/processHandFinishViewTypes'
 export type {
   ProcessAnswerChoice,
@@ -8083,3 +8089,51 @@ export type {
 export { useCliAgentCardsOpen, type UseCliAgentCardsOpen } from './hooks/useCliAgentCardsOpen'
 export { useBuildElapsed } from './hooks/useBuildElapsed'
 export { useCliPlanKeptOnLeave, useCommitOnLeave } from './hooks/useCommitOnLeave'
+export {
+  groupReferenceOnlyRows,
+  isReferenceOnly,
+  withReferenceOnly,
+} from './utils/groupReferenceOnly'
+export { GROUP_REFERENCE_ONLY_COPY } from './utils/groupReferenceOnlyConstants'
+export type {
+  GroupReferenceOnlyChange,
+  GroupReferenceOnlyRow,
+} from './utils/groupReferenceOnlyTypes'
+export { useGroupReferenceOnly, type UseGroupReferenceOnly } from './hooks/useGroupReferenceOnly'
+export { groupTicketMoveFailedLine, groupTicketMoveRows } from './utils/groupTicketMove'
+export { GROUP_TICKET_MOVE_COPY } from './utils/groupTicketMoveConstants'
+export type { GroupTicketMoveRow, GroupTicketMoveView } from './utils/groupTicketMoveTypes'
+export { useGroupTicketMove, type UseGroupTicketMove } from './hooks/useGroupTicketMove'
+export {
+  groupSignOffDeployTick,
+  groupSignOffDeployment,
+  groupSignOffDeploymentIds,
+  withDeployThen,
+} from './utils/groupSignOffDeploy'
+export { GROUP_SIGN_OFF_DEPLOY_TEXT } from './utils/groupSignOffDeployConstants'
+export type {
+  GroupSignOffDeployRow,
+  GroupSignOffDeploymentView,
+  GroupSignOffDeploys,
+  GroupSignOffDeployStatus,
+  GroupSignOffDeployTick,
+} from './utils/groupSignOffDeployTypes'
+export {
+  gitCredentialConnectionOptions,
+  gitCredentialConnectionState,
+  gitCredentialTokenCreate,
+  gitCredentialTokenDraftOf,
+  gitCredentialTokenFieldProblem,
+  gitCredentialTokenPatch,
+  gitCredentialTokenReady,
+  gitCredentialTokenRow,
+  withTokenChoice,
+} from './utils/gitCredentialToken'
+export { GIT_CREDENTIAL_TOKEN_COPY } from './utils/gitCredentialTokenConstants'
+export type {
+  GitCredentialConnectionOption,
+  GitCredentialConnectionState,
+  GitCredentialTokenChoice,
+  GitCredentialTokenDraft,
+  GitCredentialTokenRowView,
+} from './utils/gitCredentialTokenTypes'

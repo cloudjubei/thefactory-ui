@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { renderProjectIcon, type ProjectIconKey } from './projectIcons'
 import { IconWarningTriangle } from '../icons'
+import { GROUP_REFERENCE_ONLY_COPY } from '../../headless'
+import ToneBadge from './chips/ToneBadge'
 
 export type GroupHomeProjectCard = {
   id: string
@@ -9,6 +11,8 @@ export type GroupHomeProjectCard = {
   /** Project icon key the shared `renderProjectIcon` understands. Falls back
    *  to `folder` when missing. */
   iconKey?: ProjectIconKey | string
+  /** Agents read it but never change it in this group: a Reference only chip by its title. */
+  referenceOnly?: boolean
 }
 
 export type GroupHomeProps = {
@@ -89,7 +93,12 @@ export default function GroupHome({
               >
                 <div className="text-xl text-(--accent-primary)">{projectIcon(p)}</div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{p.title}</div>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="font-medium truncate">{p.title}</span>
+                    {p.referenceOnly ? (
+                      <ToneBadge tone="empty">{GROUP_REFERENCE_ONLY_COPY.label}</ToneBadge>
+                    ) : null}
+                  </div>
                   {p.description ? (
                     <div className="text-xs text-(--text-tertiary) truncate">{p.description}</div>
                   ) : (

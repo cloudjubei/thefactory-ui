@@ -19,6 +19,9 @@ import {
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
+  withDeployThen,
+  type GroupSignOffDeploymentView,
+  type GroupSignOffDeployTick,
   groupSignOffPending,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
@@ -39,7 +42,7 @@ import {
 } from '../../../../headless'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
-import { IconChevronDown, IconChevronRight } from '../../../icons'
+import { IconCheck, IconChevronDown, IconChevronRight } from '../../../icons'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import SegmentedControl from '../../../primitives/SegmentedControl'
@@ -79,7 +82,9 @@ export type GroupSignOffProps = {
     | ((action: GroupReviewHandoffAction, link?: string) => Promise<boolean>)
     | undefined
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
-  onComplete?: () => Promise<boolean>
+  onComplete?: (deployLegIds?: readonly string[]) => Promise<boolean>
+  /** Open the group's Deployments; without it the Deployment under the pull requests has no link. */
+  onOpenDeployments?: () => void
   /** Hold the final steps of a Complete under way. */
   onHoldComplete?: () => Promise<boolean>
   /** Resume a held Complete. */
@@ -104,6 +109,8 @@ export type GroupSignOffProps = {
   submittedLayout?: GroupSignOffSubmittedLayout
   /** The ticket's update to post once every repo's pull request is open. */
   ticketUpdate?: ReactNode
+  /** Under the pull requests once the run is finished: whether its tickets moved, with Retry. */
+  ticketMove?: ReactNode
 }
 
 function Heading({ children }: { children: string }) {
@@ -120,6 +127,86 @@ function Heading({ children }: { children: string }) {
     >
       {children}
     </Text>
+  )
+}
+
+/** The tick by Approve: deploy the latest build of the repos with a saved deployment, once merged. */
+function DeployTick({
+  tick,
+  ticked,
+  disabled,
+  onChange,
+}: {
+  tick: GroupSignOffDeployTick
+  ticked: boolean
+  disabled: boolean
+  onChange: (ticked: boolean) => void
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: ticked, disabled }}
+        accessibilityLabel={tick.label}
+        disabled={disabled}
+        onPress={() => onChange(!ticked)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
+      >
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 4,
+            borderWidth: 1.5,
+            borderColor: ticked ? theme.accent.primary : theme.border.strong,
+            backgroundColor: ticked ? theme.accent.primary : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {ticked ? <IconCheck size={14} color={theme.text.inverted} /> : null}
+        </View>
+        <Text style={{ fontSize: 14, fontWeight: '500', color: theme.text.primary }}>
+          {tick.label}
+        </Text>
+      </Pressable>
+      {ticked ? (
+        <Text style={{ paddingLeft: 30, fontSize: 12, color: theme.text.secondary }}>
+          {tick.line}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** The deploys an approval asked for, under the pull requests, with a way to the Deployments. */
+function Deployment({ view, onOpen }: { view: GroupSignOffDeploymentView; onOpen?: () => void }) {
+  const { theme } = useNativeTheme()
+  return (
+    <View accessibilityLabel={view.heading} style={{ gap: 6, marginTop: 4 }}>
+      <Heading>{view.heading}</Heading>
+      {view.rows.map((row) => (
+        <View key={row.key} style={{ gap: 2 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <ToneBadge tone={row.badge.tone} label={row.badge.label} />
+            <Text style={{ flexShrink: 1, fontSize: 13, color: theme.text.primary }}>
+              {row.line}
+            </Text>
+          </View>
+          {row.reason ? (
+            <Text style={{ fontSize: 13, color: theme.text.secondary }}>{row.reason}</Text>
+          ) : null}
+        </View>
+      ))}
+      {onOpen ? (
+        <View style={{ alignItems: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+          <Button size="sm" variant="link" onPress={onOpen}>
+            {view.open}
+          </Button>
+        </View>
+      ) : null}
+    </View>
   )
 }
 
@@ -343,7 +430,12 @@ function Decision({
     filesAndProof: false,
     ticket: screen.ticketPost?.line,
   })
-  const answers = groupSignOffAnswers(screen.choices, screen.answerHolds)
+  const [deployTicked, setDeployTicked] = useStopState(screen.stop, false)
+  const deployLegIds = deployTicked ? screen.deployTick?.legIds : undefined
+  const answers = groupSignOffAnswers(
+    withDeployThen(screen.choices, deployLegIds !== undefined),
+    screen.answerHolds,
+  )
   const pending = groupSignOffPending(answers, acting)
   const sendBack = (request: GroupSignOffDecision) => {
     const sending = onDecide(request)
@@ -354,8 +446,14 @@ function Decision({
   }
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
-    if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
-    void onDecide({ choice: answer.choice as 'approve' | 'reject', stops: screen.stops })
+    if (answer.choice === 'approve' && screen.completes && onComplete) {
+      return void onComplete(deployLegIds)
+    }
+    void onDecide({
+      choice: answer.choice as 'approve' | 'reject',
+      stops: screen.stops,
+      ...(answer.choice === 'approve' && deployLegIds ? { deployLegIds } : {}),
+    })
   }
   return (
     <RunNeedsYouCard
@@ -384,6 +482,14 @@ function Decision({
         <Text style={{ fontSize: 13.5, fontWeight: '500', color: theme.text.primary }}>
           {screen.plan}
         </Text>
+      ) : null}
+      {screen.deployTick && !noting ? (
+        <DeployTick
+          tick={screen.deployTick}
+          ticked={deployTicked}
+          disabled={busy}
+          onChange={setDeployTicked}
+        />
       ) : null}
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
       {screen.leftForYou.clean ? (
@@ -472,6 +578,8 @@ function Submitted({
   recording,
   demo,
   ticketUpdate,
+  ticketMove,
+  onOpenDeployments,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
   const { theme } = useNativeTheme()
@@ -485,6 +593,7 @@ function Submitted({
         {...(onBringInPushed ? { onBringInPushed } : {})}
       />
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
+      {ticketMove}
       {screen.canRetry ? (
         <View style={{ gap: 6 }}>
           {bringIn ? (
@@ -511,6 +620,12 @@ function Submitted({
             {bringIn ? PROCESS_INTEGRATION_BRING_IN.detail : GROUP_SIGN_OFF_TEXT.retryLine}
           </Text>
         </View>
+      ) : null}
+      {screen.deployment ? (
+        <Deployment
+          view={screen.deployment}
+          {...(onOpenDeployments ? { onOpen: onOpenDeployments } : {})}
+        />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </Card>

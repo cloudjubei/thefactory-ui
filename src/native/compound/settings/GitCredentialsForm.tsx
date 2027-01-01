@@ -10,6 +10,16 @@ import { useGithubSignIn } from '../../../headless/hooks/useGithubSignIn'
 import { GITHUB_SIGN_IN_TEXT } from '../../../headless/utils/githubSignInConstants'
 import { normalizeGitCredentialHost } from '../../../headless/utils/gitCredentials'
 import {
+  gitCredentialConnectionOptions,
+  gitCredentialTokenCreate,
+  gitCredentialTokenDraftOf,
+  gitCredentialTokenFieldProblem,
+  gitCredentialTokenPatch,
+  gitCredentialTokenReady,
+} from '../../../headless/utils/gitCredentialToken'
+import { useOptionalProviderConnections } from '../../../headless/contexts/ProviderConnectionsContext'
+import GitCredentialTokenField from './GitCredentialTokenField'
+import {
   GIT_CREDENTIAL_HOST_HINT,
   GIT_CREDENTIAL_HOST_LABEL,
   GIT_CREDENTIAL_HOST_PLACEHOLDER,
@@ -22,7 +32,6 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
-import { SecretInput } from '../../primitives/SecretInput'
 import { IconSave } from '../../icons/IconSave'
 
 type GitCredentialsFormMode =
@@ -49,15 +58,28 @@ export default function GitCredentialsForm({ mode, onCancel }: GitCredentialsFor
   const [username, setUsername] = useState(initial?.username ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')
   // The stored token never comes back with the credential (the eye fetches it
-  // when asked): on edit the field starts blank, and blank means "keep the
+  // when asked): on edit the box starts blank, and blank means "keep the
   // stored token".
-  const [token, setToken] = useState('')
-  const hasStoredToken = initial?.hasToken === true
-  const storedTokenReveal =
-    initial && hasStoredToken ? { onReveal: () => revealStoredGitToken(initial.id) } : {}
+  const [tokenDraft, setTokenDraft] = useState(() =>
+    gitCredentialTokenDraftOf(initial ?? undefined),
+  )
+  const keepsOwnToken = initial !== null && !initial.tokenConnectionId && initial.hasToken
+  const connections = useOptionalProviderConnections()?.connections ?? []
+  const tokenField = (
+    <GitCredentialTokenField
+      draft={tokenDraft}
+      onChange={setTokenDraft}
+      connections={gitCredentialConnectionOptions(connections)}
+      problem={gitCredentialTokenFieldProblem(tokenDraft, connections)}
+      tokenPlaceholder={
+        keepsOwnToken ? 'Stored — type a new token to replace it' : GIT_CREDENTIAL_TOKEN_PLACEHOLDER
+      }
+      {...(initial && keepsOwnToken
+        ? { onRevealStored: () => revealStoredGitToken(initial.id) }
+        : {})}
+    />
+  )
   const [host, setHost] = useState(initial?.host ?? '')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const isCreate = mode.kind === 'create'
   // PAT is collapsed by default in create mode so OAuth is visually the
@@ -76,35 +98,29 @@ export default function GitCredentialsForm({ mode, onCancel }: GitCredentialsFor
     name.trim().length > 0 &&
     username.trim().length > 0 &&
     email.trim().length > 0 &&
-    (token.trim().length > 0 || hasStoredToken)
+    gitCredentialTokenReady(tokenDraft, connections, keepsOwnToken)
 
-  const handleSubmitPat = useCallback(async () => {
-    if (!patCanSubmit || submitting) return
-    setSubmitting(true)
-    setError(null)
-    try {
-      const normalizedHost = normalizeGitCredentialHost(host)
-      const fields = {
-        name: name.trim(),
-        username: username.trim(),
-        email: email.trim(),
-        ...(normalizedHost ? { host: normalizedHost } : {}),
-      }
-      if (mode.kind === 'create') await mode.onSubmit({ ...fields, token: token.trim() })
-      else await mode.onSubmit(token.trim() ? { ...fields, token: token.trim() } : fields)
-      onCancel()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save credentials')
-    } finally {
-      setSubmitting(false)
+  const handleSubmitPat = useCallback(() => {
+    if (!patCanSubmit) return
+    const normalizedHost = normalizeGitCredentialHost(host)
+    const fields = {
+      name: name.trim(),
+      username: username.trim(),
+      email: email.trim(),
+      ...(normalizedHost ? { host: normalizedHost } : {}),
     }
-  }, [mode, name, username, email, token, host, patCanSubmit, submitting, onCancel])
+    onCancel()
+    const saving =
+      mode.kind === 'create'
+        ? mode.onSubmit({ ...fields, ...gitCredentialTokenCreate(tokenDraft) })
+        : mode.onSubmit({ ...fields, ...gitCredentialTokenPatch(tokenDraft, mode.credentials) })
+    void saving.catch(() => undefined)
+  }, [mode, name, username, email, tokenDraft, host, patCanSubmit, onCancel])
 
   // Edit mode: paste-only PAT form, Save icon.
   if (!isCreate) {
     return (
       <View style={{ gap: 12 }}>
-        {error && <Alert variant="error">{error}</Alert>}
         <Field label="Name" hint={GIT_CREDENTIAL_NAME_HINT}>
           <Input value={name} onChangeText={setName} placeholder="Personal / Work / Org" />
         </Field>
@@ -136,24 +152,11 @@ export default function GitCredentialsForm({ mode, onCancel }: GitCredentialsFor
             keyboardType="email-address"
           />
         </Field>
-        <Field label="Personal access token">
-          <SecretInput
-            value={token}
-            onChangeText={setToken}
-            placeholder={
-              hasStoredToken
-                ? 'Stored — type a new token to replace it'
-                : GIT_CREDENTIAL_TOKEN_PLACEHOLDER
-            }
-            revealConfirmDescription="The token will be visible until you leave this screen."
-            {...storedTokenReveal}
-          />
-        </Field>
+        {tokenField}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 4 }}>
           <Button
             variant="secondary"
             size="icon"
-            loading={submitting}
             disabled={!patCanSubmit}
             accessibilityLabel="Save"
             onPress={() => void handleSubmitPat()}
@@ -167,8 +170,6 @@ export default function GitCredentialsForm({ mode, onCancel }: GitCredentialsFor
 
   return (
     <View style={{ gap: 16 }}>
-      {error && <Alert variant="error">{error}</Alert>}
-
       <Field
         label="Label (optional)"
         hint="Shown in the credentials list. Defaults to “GitHub OAuth (<login>)”."
@@ -227,30 +228,14 @@ export default function GitCredentialsForm({ mode, onCancel }: GitCredentialsFor
                 keyboardType="email-address"
               />
             </Field>
-            <Field label="Personal access token">
-              <SecretInput
-                value={token}
-                onChangeText={setToken}
-                placeholder={
-                  hasStoredToken
-                    ? 'Stored — type a new token to replace it'
-                    : GIT_CREDENTIAL_TOKEN_PLACEHOLDER
-                }
-                revealConfirmDescription="The token will be visible until you leave this screen."
-                {...storedTokenReveal}
-              />
-            </Field>
+            {tokenField}
             <View
               style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}
             >
               <Button variant="secondary" onPress={() => setShowPatForm(false)}>
                 Cancel
               </Button>
-              <Button
-                loading={submitting}
-                disabled={!patCanSubmit}
-                onPress={() => void handleSubmitPat()}
-              >
+              <Button disabled={!patCanSubmit} onPress={() => void handleSubmitPat()}>
                 Add credentials
               </Button>
             </View>

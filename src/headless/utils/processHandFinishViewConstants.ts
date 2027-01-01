@@ -5,6 +5,7 @@ export const PROCESS_HAND_FINISH_COPY = {
   commit: 'Commit',
   commitHint: 'Where the finished work is, on the work branch.',
   moveOnTo: 'Move on to',
+  wholeRun: 'Whole run',
   note: 'What you did',
   optional: 'Optional',
   send: 'Move on',
@@ -18,3 +19,6 @@ export const PROCESS_HAND_FINISH_COPY = {
       ? ` ${skipped === 1 ? 'The step' : `The ${skipped} steps`} in between ${skipped === 1 ? 'is' : 'are'} skipped.`
       : ''),
 } as const
+
+/** What marks a whole-run step's value in the "Move on to" list, apart from this run's step of the same id. */
+export const PROCESS_HAND_FINISH_WHOLE_PREFIX = 'whole-run:'

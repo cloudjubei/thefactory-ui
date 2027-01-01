@@ -1,6 +1,8 @@
 import {
   GROUP_CONSTELLATION_COPY,
+  isReferenceOnly,
   useProjectsGroupConstellation,
+  useProjectsGroups,
   type GroupConstellationLayout,
 } from '../../headless'
 import GroupConstellation from './groupHome/GroupConstellation'
@@ -21,8 +23,12 @@ export default function GroupHomeConnected({
   constellationLayout,
   ...home
 }: GroupHomeConnectedProps) {
-  const { projects, onSelectProject } = home
+  const { onSelectProject } = home
   const { constellation, loadError } = useProjectsGroupConstellation(groupId)
+  const group = useProjectsGroups().getGroupById(groupId)
+  const projects = home.projects.map((project) =>
+    isReferenceOnly(group, project.id) ? { ...project, referenceOnly: true } : project,
+  )
 
   const titleOf = (projectId: string) =>
     projects.find((project) => project.id === projectId)?.title ?? projectId
@@ -34,6 +40,7 @@ export default function GroupHomeConnected({
   return (
     <GroupHome
       {...home}
+      projects={projects}
       footer={
         projects.length > 0 ? (
           <section aria-label={GROUP_CONSTELLATION_COPY.title} className="mt-8">

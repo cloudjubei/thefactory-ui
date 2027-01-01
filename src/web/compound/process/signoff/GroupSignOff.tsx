@@ -12,6 +12,9 @@ import {
   PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
   groupSignOffPending,
+  withDeployThen,
+  type GroupSignOffDeploymentView,
+  type GroupSignOffDeployTick,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
   signoffDetailsView,
@@ -70,8 +73,10 @@ export type GroupSignOffProps = {
   onDeliverHandoff?:
     | ((action: GroupReviewHandoffAction, link?: string) => Promise<boolean>)
     | undefined
-  /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
-  onComplete?: () => Promise<boolean>
+  /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket, then deploys `deployLegIds`. */
+  onComplete?: (deployLegIds?: readonly string[]) => Promise<boolean>
+  /** Open the group's Deployments; without it the Deployment under the pull requests has no link. */
+  onOpenDeployments?: () => void
   /** Hold the final steps of a Complete under way. */
   onHoldComplete?: () => Promise<boolean>
   /** Resume a held Complete. */
@@ -98,6 +103,8 @@ export type GroupSignOffProps = {
   ticketPost?: Pick<TicketPostNoteProps, 'layout' | 'startOpen'>
   /** The ticket's update to post once every repo's pull request is open. */
   ticketUpdate?: ReactNode
+  /** Under the pull requests once the run is finished: whether its tickets moved, with Retry. */
+  ticketMove?: ReactNode
 }
 
 function Heading({ children }: { children: string }) {
@@ -105,6 +112,62 @@ function Heading({ children }: { children: string }) {
     <span className="text-[10.5px] font-semibold uppercase tracking-wider text-(--text-muted)">
       {children}
     </span>
+  )
+}
+
+/** The tick by Approve: deploy the latest build of the repos with a saved deployment, once merged. */
+function DeployTick({
+  tick,
+  ticked,
+  disabled,
+  onChange,
+}: {
+  tick: GroupSignOffDeployTick
+  ticked: boolean
+  disabled: boolean
+  onChange: (ticked: boolean) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-[13.5px] font-medium text-(--text-primary)">
+        <input
+          type="checkbox"
+          className="size-4 shrink-0 accent-(--accent-primary)"
+          checked={ticked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {tick.label}
+      </label>
+      {ticked ? (
+        <span className="pl-6 text-[12px] text-(--text-secondary)">{tick.line}</span>
+      ) : null}
+    </div>
+  )
+}
+
+/** The deploys an approval asked for, under the pull requests, with a way to the Deployments. */
+function Deployment({ view, onOpen }: { view: GroupSignOffDeploymentView; onOpen?: () => void }) {
+  return (
+    <section aria-label={view.heading} className="flex min-w-0 flex-col gap-1.5">
+      <Heading>{view.heading}</Heading>
+      {view.rows.map((row, index) => (
+        <div key={row.key} className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <ToneBadge tone={row.badge.tone}>{row.badge.label}</ToneBadge>
+            <span className="min-w-0 text-[12.5px] text-(--text-primary)">{row.line}</span>
+            {onOpen && index === 0 ? (
+              <Button size="sm" variant="link" onClick={onOpen}>
+                {view.open}
+              </Button>
+            ) : null}
+          </div>
+          {row.reason ? (
+            <span className="text-[12px] text-(--text-secondary)">{row.reason}</span>
+          ) : null}
+        </div>
+      ))}
+    </section>
   )
 }
 
@@ -327,7 +390,12 @@ function Decision({
   const [legId, setLegId] = useStopState(screen.stop, screen.sendBack[0]?.legId)
   const markSent = useStopDraftSent()
   const busy = acting !== undefined || screen.unsaved.length > 0
-  const answers = groupSignOffAnswers(screen.choices, screen.answerHolds)
+  const [deployTicked, setDeployTicked] = useStopState(screen.stop, false)
+  const deployLegIds = deployTicked ? screen.deployTick?.legIds : undefined
+  const answers = groupSignOffAnswers(
+    withDeployThen(screen.choices, deployLegIds !== undefined),
+    screen.answerHolds,
+  )
   const pending = groupSignOffPending(answers, acting)
   const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
   const details = signoffDetailsView({
@@ -346,8 +414,14 @@ function Decision({
   }
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
-    if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
-    void onDecide({ choice: answer.choice as 'approve' | 'reject', stops: screen.stops })
+    if (answer.choice === 'approve' && screen.completes && onComplete) {
+      return void onComplete(deployLegIds)
+    }
+    void onDecide({
+      choice: answer.choice as 'approve' | 'reject',
+      stops: screen.stops,
+      ...(answer.choice === 'approve' && deployLegIds ? { deployLegIds } : {}),
+    })
   }
   return (
     <RunNeedsYouCard
@@ -373,6 +447,14 @@ function Decision({
       {repoRows}
       {screen.plan ? (
         <span className="text-[13px] font-medium text-(--text-primary)">{screen.plan}</span>
+      ) : null}
+      {screen.deployTick && !noting ? (
+        <DeployTick
+          tick={screen.deployTick}
+          ticked={deployTicked}
+          disabled={busy}
+          onChange={setDeployTicked}
+        />
       ) : null}
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
       {screen.leftForYou.clean ? (
@@ -473,6 +555,8 @@ function Submitted({
   recording,
   demo,
   ticketUpdate,
+  ticketMove,
+  onOpenDeployments,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
   const posts = outputs.filter((o) => !o.panel.perRepo)
@@ -486,6 +570,7 @@ function Submitted({
         {...(onBringInPushed ? { onBringInPushed } : {})}
       />
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
+      {ticketMove}
       {screen.canRetry ? (
         <div className="flex flex-wrap items-center gap-2">
           {bringIn ? (
@@ -512,6 +597,12 @@ function Submitted({
             {bringIn ? PROCESS_INTEGRATION_BRING_IN.detail : GROUP_SIGN_OFF_TEXT.retryLine}
           </span>
         </div>
+      ) : null}
+      {screen.deployment ? (
+        <Deployment
+          view={screen.deployment}
+          {...(onOpenDeployments ? { onOpen: onOpenDeployments } : {})}
+        />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </Card>

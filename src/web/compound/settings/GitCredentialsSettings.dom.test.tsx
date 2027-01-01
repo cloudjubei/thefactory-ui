@@ -12,6 +12,7 @@ import {
 
 const api = vi.hoisted(() => ({
   listGitCredentials: vi.fn(),
+  createGitCredential: vi.fn(),
   updateGitCredential: vi.fn(),
   deleteGitCredential: vi.fn(),
   ws: { on: vi.fn(() => () => {}), onReconnect: vi.fn(() => () => {}) },
@@ -44,6 +45,7 @@ function Controls() {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks()
   clearGitReauthorization()
   api.listGitCredentials.mockResolvedValue({ data: credentials })
   api.updateGitCredential.mockResolvedValue({ data: credentials[0] })
@@ -99,5 +101,98 @@ describe('git credential re-authorization', () => {
     act(() => recordGitReauthorization(refused('two')))
     await act(() => context.deleteCredentials('two'))
     expect(context.reauthorizeCredentialIds).toEqual([])
+  })
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function renderSettings() {
+  render(
+    <GitCredentialsProvider>
+      <Controls />
+    </GitCredentialsProvider>,
+  )
+  return screen.findByText('one@example.com')
+}
+
+async function renameOne(to: string) {
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!)
+  fireEvent.change(
+    screen.getByDisplayValue('one@example.com').closest('form')!.querySelector('input')!,
+    {
+      target: { value: to },
+    },
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+describe('saving a git credential', () => {
+  it('closes the form and shows the edit at once, before the backend answers', async () => {
+    const saved = deferred<{ data: (typeof credentials)[number] }>()
+    api.updateGitCredential.mockReturnValue(saved.promise)
+    await renderSettings()
+    await renameOne('renamed')
+    expect(screen.queryByText('Edit: one')).toBeNull()
+    expect(screen.getByText('renamed')).toBeTruthy()
+    expect(api.updateGitCredential).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { id: 'one' },
+        body: expect.objectContaining({ name: 'renamed' }),
+      }),
+    )
+    api.listGitCredentials.mockResolvedValue({
+      data: [{ ...credentials[0]!, name: 'renamed' }, credentials[1]!],
+    })
+    await act(async () => saved.resolve({ data: { ...credentials[0]!, name: 'renamed' } }))
+    expect(screen.getByText('renamed')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('puts a failed edit back with a short error, and Try again saves it again', async () => {
+    const saved = deferred<never>()
+    api.updateGitCredential.mockReturnValueOnce(saved.promise)
+    await renderSettings()
+    await renameOne('renamed')
+    await act(async () => saved.reject(new Error('backend down')))
+    expect(screen.queryByText('renamed')).toBeNull()
+    expect(screen.getByText('one@example.com')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('one was not saved.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByText('renamed')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(api.updateGitCredential).toHaveBeenCalledTimes(2)
+    expect(api.updateGitCredential.mock.calls[1]).toEqual(api.updateGitCredential.mock.calls[0])
+  })
+
+  it('lists a new credential at once and takes it off with a short error when it fails', async () => {
+    const saved = deferred<never>()
+    api.createGitCredential.mockReturnValueOnce(saved.promise)
+    await renderSettings()
+    const input = { name: 'three', username: 'three', email: 'three@example.com', token: 't' }
+    let failure: Promise<unknown> = Promise.resolve()
+    act(() => {
+      failure = context.createCredentials(input).catch((err: unknown) => err)
+    })
+    expect(screen.getByText('three@example.com')).toBeTruthy()
+    await act(async () => {
+      saved.reject(new Error('backend down'))
+      await failure
+    })
+    expect(screen.queryByText('three@example.com')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toContain('three was not saved.')
+    api.createGitCredential.mockResolvedValueOnce({ data: { ...credentials[0]!, id: 'three' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByText('three@example.com')).toBeTruthy()
+    expect(api.createGitCredential).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: input }),
+    )
   })
 })

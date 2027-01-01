@@ -1125,6 +1125,10 @@ export {
 export { default as MachineCheckLimitsSettingsPanel } from './compound/settings/MachineCheckLimitsSettingsPanel'
 export { default as GitCredentialsForm } from './compound/settings/GitCredentialsForm'
 export type { GitCredentialsFormProps } from './compound/settings/GitCredentialsForm'
+export {
+  default as GitCredentialTokenField,
+  type GitCredentialTokenFieldProps,
+} from './compound/settings/GitCredentialTokenField'
 export { default as GitCredentialsSettings } from './compound/settings/GitCredentialsSettings'
 export { default as ProjectNotesSettings } from './compound/settings/ProjectNotesSettings'
 export type { ProjectNotesSettingsProps } from './compound/settings/ProjectNotesSettings'
@@ -1447,6 +1451,11 @@ export {
   type GroupTicketTabsPanelProps,
   type GroupTicketTabsSettingsProps,
 } from './compound/settings/GroupTicketTabsSettings'
+export {
+  default as GroupReferenceOnlySettings,
+  GroupReferenceOnlyPanel,
+  type GroupReferenceOnlyPanelProps,
+} from './compound/settings/GroupReferenceOnlySettings'
 export {
   default as GroupTicketTabsProposal,
   GroupTicketTabsSuggestionCard,
@@ -1855,3 +1864,8 @@ export {
   type TakeTogetherActions,
   type TakeTogetherBarProps,
 } from './compound/groupStories/TakeTogetherBar'
+export {
+  default as GroupTicketMoveSection,
+  GroupTicketMovePanel,
+  type GroupTicketMovePanelProps,
+} from './compound/process/signoff/GroupTicketMoveSection'

@@ -2,7 +2,13 @@ import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { processHandFinishView, type ProcessRunWithPause } from 'thefactory-ui/headless'
 import { HandFinishOffer } from '../../src/native/compound/process/HandFinishOffer'
-import { HAND_FINISH_LATE_RUN, HAND_FINISH_RUN } from '../scenes/handFinishFixtures'
+import {
+  HAND_FINISH_FEATURE_LAST_RUN,
+  HAND_FINISH_FEATURE_RUN,
+  HAND_FINISH_LATE_RUN,
+  HAND_FINISH_RUN,
+  HAND_FINISH_STORY_RUN,
+} from '../scenes/handFinishFixtures'
 import type { NativeView } from './views'
 
 const sent = async () => true
@@ -15,8 +21,16 @@ function Phone({ children }: { children: ReactNode }) {
   )
 }
 
-function Offer({ run, start }: { run: ProcessRunWithPause; start?: 'form' | 'confirm' }) {
-  const view = processHandFinishView(run)
+function Offer({
+  run,
+  whole,
+  start,
+}: {
+  run: ProcessRunWithPause
+  whole?: ProcessRunWithPause
+  start?: 'form' | 'confirm'
+}) {
+  const view = processHandFinishView(run, whole)
   if (!view) return null
   return (
     <Phone>
@@ -35,6 +49,19 @@ export const HAND_FINISH_VIEWS: readonly NativeView[] = [
       if (state === 'form') return <Offer run={HAND_FINISH_RUN} start="form" />
       if (state === 'later-steps-only') return <Offer run={HAND_FINISH_LATE_RUN} start="form" />
       if (state === 'confirm') return <Offer run={HAND_FINISH_RUN} start="confirm" />
+      if (state === 'whole-run') {
+        return <Offer run={HAND_FINISH_FEATURE_RUN} whole={HAND_FINISH_STORY_RUN} start="form" />
+      }
+      if (state === 'whole-run-only') {
+        return (
+          <Offer run={HAND_FINISH_FEATURE_LAST_RUN} whole={HAND_FINISH_STORY_RUN} start="form" />
+        )
+      }
+      if (state === 'whole-run-asked') {
+        return (
+          <Offer run={HAND_FINISH_FEATURE_LAST_RUN} whole={HAND_FINISH_STORY_RUN} start="confirm" />
+        )
+      }
       return <Offer run={HAND_FINISH_RUN} />
     },
   },

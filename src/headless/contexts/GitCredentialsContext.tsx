@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   createGitCredential,
@@ -11,7 +11,8 @@ import {
 } from '../api/generated'
 import { useApi } from '../api'
 import { useAuth } from '../api/AuthContext'
-import { GIT_CREDENTIALS_EVENT } from '../utils/gitCredentialConstants'
+import { GIT_CREDENTIAL_SAVE_COPY, GIT_CREDENTIALS_EVENT } from '../utils/gitCredentialConstants'
+import { pendingGitCredential, withGitCredentialEdit } from '../utils/gitCredentialSave'
 import {
   clearGitReauthorization,
   useGitReauthorizationIds,
@@ -29,6 +30,10 @@ export type GitCredentialsContextValue = {
   ) => Promise<GetGitCredentialResponse>
   deleteCredentials: (id: string) => Promise<void>
   refresh: () => Promise<void>
+  /** A short line naming the credential whose last save failed and was put back; null when none did. */
+  saveError: string | null
+  /** Runs the save that failed again, shown at once like the first time. */
+  retrySave: () => void
 }
 
 const GitCredentialsContext = createContext<GitCredentialsContextValue | null>(null)
@@ -42,6 +47,14 @@ export function GitCredentialsProvider({ children }: { children: ReactNode }) {
   const [credentials, setCredentials] = useState<GetGitCredentialResponse[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
   const [loadError, setLoadError] = useState<Error | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const listed = useRef<GetGitCredentialResponse[]>([])
+  const failedSave = useRef<(() => Promise<unknown>) | null>(null)
+  const pendingCount = useRef(0)
+
+  useEffect(() => {
+    listed.current = credentials
+  }, [credentials])
 
   const refresh = useCallback(async () => {
     try {
@@ -65,28 +78,74 @@ export function GitCredentialsProvider({ children }: { children: ReactNode }) {
   // until a full reload. The event carries identity only, so refetch is the read.
   useEffect(() => ws.on(GIT_CREDENTIALS_EVENT, () => void refresh()), [ws, refresh])
 
+  const failed = useCallback((name: string, again: () => Promise<unknown>) => {
+    failedSave.current = again
+    setSaveError(GIT_CREDENTIAL_SAVE_COPY.notSaved(name))
+  }, [])
+
   const createCredentials = useCallback(
-    async (input: GitCredentialCreateInput) => {
-      const { data } = await createGitCredential({ body: input, throwOnError: true })
-      await refresh()
-      return data
+    async function create(input: GitCredentialCreateInput): Promise<GetGitCredentialResponse> {
+      setSaveError(null)
+      pendingCount.current += 1
+      const pending = pendingGitCredential(
+        input,
+        `pending-${pendingCount.current}`,
+        new Date().toISOString(),
+      )
+      setCredentials((now) => [...now, pending])
+      try {
+        const { data } = await createGitCredential({ body: input, throwOnError: true })
+        setCredentials((now) => now.map((one) => (one.id === pending.id ? data : one)))
+        await refresh()
+        return data
+      } catch (err) {
+        setCredentials((now) => now.filter((one) => one.id !== pending.id))
+        failed(input.name, () => create(input))
+        throw err
+      }
     },
-    [refresh],
+    [refresh, failed],
   )
 
   const updateCredentials = useCallback(
-    async (id: string, patch: GitCredentialEditInput) => {
-      const { data } = await updateGitCredential({
-        path: { id },
-        body: patch,
-        throwOnError: true,
-      })
-      if (patch.token) clearGitReauthorization(id)
-      await refresh()
-      return data
+    async function update(
+      id: string,
+      patch: GitCredentialEditInput,
+    ): Promise<GetGitCredentialResponse> {
+      setSaveError(null)
+      const before = listed.current.find((one) => one.id === id)
+      if (before) {
+        const shown = withGitCredentialEdit(before, patch)
+        listed.current = listed.current.map((one) => (one.id === id ? shown : one))
+        setCredentials((now) => now.map((one) => (one.id === id ? shown : one)))
+      }
+      try {
+        const { data } = await updateGitCredential({
+          path: { id },
+          body: patch,
+          throwOnError: true,
+        })
+        if (patch.token) clearGitReauthorization(id)
+        setCredentials((now) => now.map((one) => (one.id === id ? data : one)))
+        await refresh()
+        return data
+      } catch (err) {
+        if (before) {
+          listed.current = listed.current.map((one) => (one.id === id ? before : one))
+          setCredentials((now) => now.map((one) => (one.id === id ? before : one)))
+        }
+        failed(before?.name ?? patch.name ?? id, () => update(id, patch))
+        throw err
+      }
     },
-    [refresh],
+    [refresh, failed],
   )
+
+  const retrySave = useCallback(() => {
+    const again = failedSave.current
+    failedSave.current = null
+    void again?.().catch(() => undefined)
+  }, [])
 
   const deleteCredentials = useCallback(
     async (id: string) => {
@@ -107,6 +166,8 @@ export function GitCredentialsProvider({ children }: { children: ReactNode }) {
       updateCredentials,
       deleteCredentials,
       refresh,
+      saveError,
+      retrySave,
     }),
     [
       isLoaded,
@@ -117,6 +178,8 @@ export function GitCredentialsProvider({ children }: { children: ReactNode }) {
       updateCredentials,
       deleteCredentials,
       refresh,
+      saveError,
+      retrySave,
     ],
   )
 

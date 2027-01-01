@@ -1,7 +1,9 @@
 import { Text, View } from 'react-native'
 import {
   GROUP_CONSTELLATION_COPY,
+  isReferenceOnly,
   useProjectsGroupConstellation,
+  useProjectsGroups,
   type GroupConstellationLayout,
 } from '../../headless'
 import { nativeSpace } from '../../tokens/native'
@@ -25,8 +27,12 @@ export default function GroupHomeConnected({
   ...home
 }: GroupHomeConnectedProps) {
   const { theme } = useNativeTheme()
-  const { projects, onSelectProject } = home
+  const { onSelectProject } = home
   const { constellation, loadError } = useProjectsGroupConstellation(groupId)
+  const group = useProjectsGroups().getGroupById(groupId)
+  const projects = home.projects.map((project) =>
+    isReferenceOnly(group, project.id) ? { ...project, referenceOnly: true } : project,
+  )
 
   const titleOf = (projectId: string) =>
     projects.find((project) => project.id === projectId)?.title ?? projectId
@@ -38,6 +44,7 @@ export default function GroupHomeConnected({
   return (
     <GroupHome
       {...home}
+      projects={projects}
       footer={
         projects.length > 0 ? (
           <View style={{ gap: nativeSpace[2] }}>

@@ -14,6 +14,8 @@ import type {
   SignOffOutputChipView,
 } from '../utils/groupSignOffTypes'
 import { GroupSignOffStore } from './groupSignOffStore'
+import { DEPLOYMENT_RUN_UPDATE_EVENT } from '../utils/deploymentConstants'
+import { groupSignOffDeploymentIds } from '../utils/groupSignOffDeploy'
 
 export type UseGroupSignOff = {
   /** What its screens show; undefined until read. */
@@ -27,7 +29,7 @@ export type UseGroupSignOff = {
   decide: (decision: GroupSignOffDecision) => Promise<boolean>
   deliverHandoff: (action: GroupReviewHandoffAction) => Promise<boolean>
   /** Complete: shown completing at once, rolled back with why when refused. */
-  complete: () => Promise<boolean>
+  complete: (deployLegIds?: readonly string[]) => Promise<boolean>
   /** Hold the final steps of a Complete, shown held at once. */
   holdComplete: () => Promise<boolean>
   /** Resume a held Complete, shown going again at once. */
@@ -91,6 +93,16 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       offReconnect()
     }
   }, [ws, token, groupRunId, store])
+
+  const deploymentIds = groupSignOffDeploymentIds(state.data?.deploys).join('\u0000')
+
+  useEffect(() => {
+    if (!token || !groupRunId || !deploymentIds) return
+    const watched = deploymentIds.split('\u0000')
+    return ws.on<{ run?: { id?: string } }>(DEPLOYMENT_RUN_UPDATE_EVENT, (data) => {
+      if (data?.run?.id && watched.includes(data.run.id)) void store.refresh()
+    })
+  }, [ws, token, groupRunId, store, deploymentIds])
 
   const nameOf = useCallback(
     (id: string) => projects.find((p) => p.id === id)?.title ?? id,

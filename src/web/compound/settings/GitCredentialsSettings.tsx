@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { useGitCredentials } from '../../../headless'
 import type { GetGitCredentialResponse } from '../../../headless/api'
 import { formatGitCredentialHost } from '../../../headless/utils/gitCredentials'
+import { gitCredentialTokenRow } from '../../../headless/utils/gitCredentialToken'
+import { GIT_CREDENTIAL_TOKEN_COPY } from '../../../headless/utils/gitCredentialTokenConstants'
+import { useOptionalProviderConnections } from '../../../headless/contexts/ProviderConnectionsContext'
 import {
+  GIT_CREDENTIAL_SAVE_COPY,
   GIT_CREDENTIALS_EMPTY,
   GIT_CREDENTIALS_TIP,
   GIT_CREDENTIALS_TITLE,
@@ -27,8 +31,11 @@ export default function GitCredentialsSettings() {
     createCredentials,
     updateCredentials,
     deleteCredentials,
+    saveError,
+    retrySave,
   } = useGitCredentials()
   const [modal, setModal] = useState<ModalRoute | null>(null)
+  const connections = useOptionalProviderConnections()?.connections ?? []
 
   return (
     <div className="max-w-4xl">
@@ -51,55 +58,84 @@ export default function GitCredentialsSettings() {
         ) : credentials.length === 0 ? (
           <div className="p-4 text-sm text-(--text-secondary)">{GIT_CREDENTIALS_EMPTY}</div>
         ) : (
-          credentials.map((c) => (
-            <div key={c.id} className="p-3 flex flex-row items-center gap-2 justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium truncate">{c.name}</div>
-                <div className="text-sm text-(--text-secondary) truncate">
-                  {formatGitCredentialHost(c.host)}
-                </div>
-                <div className="text-sm text-(--text-secondary) truncate">{c.username}</div>
-                <div className="text-sm text-(--text-secondary) truncate">{c.email}</div>
-                {reauthorizeCredentialIds.includes(c.id) && (
-                  <div className="mt-2" role="alert">
-                    <p className="text-sm text-(--text-secondary)">
-                      GitHub authorization expired and could not be refreshed. Sign in again to
-                      resume git operations.
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setModal({ kind: 'reauthorize', credentials: c })}
-                    >
-                      Re-authorize
-                    </Button>
+          credentials.map((c) => {
+            const tokenRow = gitCredentialTokenRow(c, connections)
+            return (
+              <div key={c.id} className="p-3 flex flex-row items-center gap-2 justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate">{c.name}</div>
+                  <div className="text-sm text-(--text-secondary) truncate">
+                    {formatGitCredentialHost(c.host)}
                   </div>
-                )}
+                  {tokenRow.line ? (
+                    <div className="text-sm text-(--text-secondary) truncate">{tokenRow.line}</div>
+                  ) : null}
+                  <div className="text-sm text-(--text-secondary) truncate">{c.username}</div>
+                  <div className="text-sm text-(--text-secondary) truncate">{c.email}</div>
+                  {tokenRow.problem ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5" role="alert">
+                      <span className="text-sm text-(--status-stuck-soft-fg)">
+                        {tokenRow.problem}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setModal({ kind: 'edit', credentials: c })}
+                      >
+                        {GIT_CREDENTIAL_TOKEN_COPY.edit}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {reauthorizeCredentialIds.includes(c.id) && (
+                    <div className="mt-2" role="alert">
+                      <p className="text-sm text-(--text-secondary)">
+                        GitHub authorization expired and could not be refreshed. Sign in again to
+                        resume git operations.
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setModal({ kind: 'reauthorize', credentials: c })}
+                      >
+                        Re-authorize
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    onClick={() => setModal({ kind: 'edit', credentials: c })}
+                    variant="outline"
+                    size="icon"
+                    title="Edit"
+                    aria-label="Edit"
+                  >
+                    <IconEdit className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    onClick={() => setModal({ kind: 'delete', credentials: c })}
+                    variant="danger"
+                    size="icon"
+                    title="Delete"
+                    aria-label="Delete"
+                  >
+                    <IconDelete className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  onClick={() => setModal({ kind: 'edit', credentials: c })}
-                  variant="outline"
-                  size="icon"
-                  title="Edit"
-                  aria-label="Edit"
-                >
-                  <IconEdit className="w-4 h-4" />
-                </Button>
-                <Button
-                  onClick={() => setModal({ kind: 'delete', credentials: c })}
-                  variant="danger"
-                  size="icon"
-                  title="Delete"
-                  aria-label="Delete"
-                >
-                  <IconDelete className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-          ))
+            )
+          })
         )}
       </div>
+
+      {saveError ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-2.5 text-[13px]">
+          <span className="text-(--status-stuck-soft-fg)">{saveError}</span>
+          <Button size="sm" variant="link" onClick={retrySave}>
+            {GIT_CREDENTIAL_SAVE_COPY.tryAgain}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="text-[12px] text-(--text-secondary) mt-2">{GIT_CREDENTIALS_TIP}</div>
 

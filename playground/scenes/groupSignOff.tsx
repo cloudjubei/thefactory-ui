@@ -43,6 +43,7 @@ import {
   SignOffOutputPanel,
 } from 'thefactory-ui/web'
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
+import GroupTicketMoveSection from '../../src/web/compound/process/signoff/GroupTicketMoveSection'
 import type { Scene, SceneState } from '../showcase/types'
 import {
   REVIEW_HANDOFF_CASES,
@@ -57,6 +58,8 @@ import {
 } from './runSignOffOutputsFixtures'
 import { EVIDENCE_ROUTES } from './evidenceLinksFixtures'
 import { GroupSignOffDemoShowcase } from './groupSignOffDemo'
+import { Click } from './clickOnce'
+import { groupTicketMoveRoutes, type GroupTicketMoveCase } from './groupTicketMoveFixtures'
 import { OnFixtures } from './onFixtures'
 import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
@@ -469,6 +472,7 @@ type Board = {
   requesting?: boolean
   ticketPost?: { startOpen: boolean }
   ticketUpdate?: ReactNode
+  ticketMove?: ReactNode
   onDeliverHandoff?: ComponentProps<typeof GroupSignOff>['onDeliverHandoff']
   demo?: ReactNode
   outputActions?: SignOffOutputActions
@@ -489,6 +493,7 @@ function signOffBoard({
   requesting,
   ticketPost,
   ticketUpdate,
+  ticketMove,
   onDeliverHandoff,
   demo,
   outputActions = actions,
@@ -520,6 +525,7 @@ function signOffBoard({
       {...(requesting ? { requesting } : {})}
       {...(ticketPost ? { ticketPost } : {})}
       {...(ticketUpdate ? { ticketUpdate } : {})}
+      {...(ticketMove ? { ticketMove } : {})}
       {...(demo ? { demo } : {})}
     />
   )
@@ -1004,6 +1010,24 @@ const submittedLayoutStates: SceneState[] = GROUP_SIGN_OFF_SUBMITTED_LAYOUTS.map
   title: GROUP_SIGN_OFF_SUBMITTED_LAYOUT_LABELS[layout],
   render: () => page(signOffBoard({ view: submitted(), held: FILLED, submittedLayout: layout })),
 }))
+
+/** A finished group run whose Pull requests card ends with its Ticket section, Retry pressed when `press` says. */
+function TicketMoveBoard({ which, press }: { which: GroupTicketMoveCase; press?: string }) {
+  const [routes] = useState(() => groupTicketMoveRoutes(which))
+  return (
+    <OnFixtures routes={routes}>
+      <Click label={press}>
+        {page(
+          signOffBoard({
+            view: submitted(),
+            held: FILLED,
+            ticketMove: <GroupTicketMoveSection groupRunId="group-run-1" revision={0} />,
+          }),
+        )}
+      </Click>
+    </OnFixtures>
+  )
+}
 
 export const GROUP_SIGN_OFF_SCENES: Scene[] = [
   {
@@ -2017,5 +2041,42 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
             GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT) as GroupSignOffSubmittedLayout,
         }),
       ),
+  },
+  {
+    id: 'group-ticket-move',
+    title: 'Group sign-off: the ticket move',
+    component: 'GroupTicketMoveSection, GroupSignOff',
+    group: 'Process',
+    description:
+      'Story 56b5c9eb, design B. On a finished group run, a Ticket section under the Pull requests card says whether the ticket moved: Moved, SHOP-412 to Ready for QA; or Not moved, SHOP-412 is still In review, with the tracker’s reason and Retry. Retry shows the move at once, its button saying Moving…; a refusal puts it back with a red line. Hidden when no move was tried. Read on GET /process-group-runs/:groupRunId/ticket-move, retried on POST …/ticket-move/retry.',
+    states: [
+      {
+        id: 'moved',
+        title: 'Moved',
+        description: 'The ticket moved on approval: Moved, SHOP-412 to Ready for QA, no Retry.',
+        render: () => <TicketMoveBoard which="moved" />,
+      },
+      {
+        id: 'not-moved',
+        title: 'Not moved',
+        description:
+          'The tracker refused: Not moved, SHOP-412 is still In review, its reason beneath, and Retry.',
+        render: () => <TicketMoveBoard which="not-moved" />,
+      },
+      {
+        id: 'moving',
+        title: 'Moving',
+        description:
+          'Retry pressed: shown as Moved at once, the button saying Moving… until the tracker answers.',
+        render: () => <TicketMoveBoard which="moving" press="Retry" />,
+      },
+      {
+        id: 'retry-failed',
+        title: 'Retry failed',
+        description:
+          'The tracker refused again: back to Not moved, with the red line Retry failed. SHOP-412 is still In review.',
+        render: () => <TicketMoveBoard which="retry-failed" press="Retry" />,
+      },
+    ],
   },
 ]

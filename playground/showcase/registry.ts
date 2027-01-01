@@ -101,8 +101,10 @@ import { GIT_GRAPH_UNCOMMITTED_SCENES } from '../scenes/gitGraphUncommitted'
 import { GIT_PUSH_AFTER_SCENES } from '../scenes/gitPushAfter'
 import { GIT_STASH_SCENES } from '../scenes/gitStash'
 import { GIT_REAUTHORIZATION_SCENES } from '../scenes/gitReauthorization'
+import { GIT_CREDENTIAL_TOKEN_SCENES } from '../scenes/gitCredentialToken'
 import { GITHUB_SIGN_IN_SCENES } from '../scenes/githubSignIn'
 import { GROUP_HOME_SCENES } from '../scenes/groupHome'
+import { GROUP_REFERENCE_ONLY_SCENES } from '../scenes/groupReferenceOnly'
 import { GROUP_SEARCH_SCENES } from '../scenes/groupSearch'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
 import { OWNER_TOOLS_SECTION_SCENES } from '../scenes/ownerToolsSection'
@@ -110,6 +112,7 @@ import { OWNER_TOOLS_LABEL_SCENES } from '../scenes/ownerToolsLabel'
 import { OWNER_TOOLS_PICK_SCENES } from '../scenes/ownerToolsPick'
 import { OWNER_TOOLS_REMOTE_SCENES } from '../scenes/ownerToolsRemote'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
+import { GROUP_SIGN_OFF_DEPLOY_SCENES } from '../scenes/groupSignOffDeploy'
 import { GROUP_SIGN_OFF_DEMO_SCENES } from '../scenes/groupSignOffDemo'
 import { GROUP_RUN_HEADER_SCENES } from '../scenes/groupRunHeader'
 import { RUN_SLOTS_SCENES } from '../scenes/runSlots'
@@ -428,6 +431,7 @@ export const SCENES: readonly Scene[] = [
   ...WORKFLOW_GUARD_SCENES,
   ...KNOWLEDGE_SCENES,
   ...GROUP_HOME_SCENES,
+  ...GROUP_REFERENCE_ONLY_SCENES,
   ...DEPLOYMENT_SCENES,
   ...GOAL_LOOP_SCENES,
   ...GROUP_SEARCH_SCENES,
@@ -459,6 +463,7 @@ export const SCENES: readonly Scene[] = [
   ...TICKET_NEW_ITEMS_SCENES,
   ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
+  ...GROUP_SIGN_OFF_DEPLOY_SCENES,
   ...GROUP_SIGN_OFF_DEMO_SCENES,
   ...GROUP_RUN_HEADER_SCENES,
   ...RUN_SLOTS_SCENES,
@@ -481,6 +486,7 @@ export const SCENES: readonly Scene[] = [
   ...GIT_GRAPH_UNCOMMITTED_SCENES,
   ...GIT_STASH_SCENES,
   ...GIT_REAUTHORIZATION_SCENES,
+  ...GIT_CREDENTIAL_TOKEN_SCENES,
   ...COMMIT_CHECKS_SCENES,
   ...GIT_PUSH_AFTER_SCENES,
   ...USAGE_SCENES,

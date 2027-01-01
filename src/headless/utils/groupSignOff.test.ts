@@ -2262,3 +2262,69 @@ describe('groupSignOffRepoRowsPlace', () => {
     },
   )
 })
+
+describe('groupSignOffScreen — deploy', () => {
+  const deploys = (
+    over: {
+      deploy?: Record<string, unknown>
+      progress?: { status: 'waiting' | 'deploying' | 'deployed' | 'failed'; deploymentId?: string }
+      canDeployNow?: boolean
+    } = {},
+  ) => ({
+    legs: [
+      {
+        legId: 'be',
+        projectId: 'be',
+        title: 'be',
+        baseBranch: 'main',
+        ...(over.deploy
+          ? {
+              deploy: {
+                legId: 'be',
+                projectId: 'be',
+                askedAt: 1,
+                by: 'person' as const,
+                ...over.deploy,
+              },
+            }
+          : {}),
+        ...(over.progress ? { progress: over.progress } : {}),
+      },
+    ],
+    canDeployNow: over.canDeployNow ?? false,
+  })
+
+  it('offers the tick while deciding, naming the repo and its branch', () => {
+    const screen = groupSignOffScreen(data({ deploys: deploys() }), state(), nameOf)
+    expect(screen.deployTick).toEqual({
+      label: 'Deploy the latest build',
+      line: 'Backend from main, once merged',
+      legIds: ['be'],
+    })
+    expect(screen.deployment).toBeUndefined()
+  })
+
+  it('offers no tick with no repo that has a recipe, or once decided', () => {
+    expect(groupSignOffScreen(data(), state(), nameOf).deployTick).toBeUndefined()
+    const submitted = groupSignOffScreen(
+      data({
+        canDecide: false,
+        repos: [repo('be', { status: 'integrated', pullRequest: { state: 'opened' } })],
+        deploys: deploys({
+          deploy: { triedAt: 2, deploymentRunId: 'd-1' },
+          progress: { status: 'deploying', deploymentId: 'd-1' },
+        }),
+      }),
+      state(),
+      nameOf,
+    )
+    expect(submitted.deployTick).toBeUndefined()
+    expect(submitted.deployment?.rows).toEqual([
+      {
+        key: 'be',
+        badge: { label: 'Deploying', tone: 'working' },
+        line: 'Backend from main',
+      },
+    ])
+  })
+})

@@ -303,6 +303,27 @@ describe('groupPlanRunAsPlanned', () => {
     ).toEqual([VIDEO, { ...AUDIO, ...PRODUCT }])
   })
 
+  it('shows a project the run was given once, as the person chose to publish it, and editable', () => {
+    const DONE = { ...VIDEO, projectId: 'done', title: 'Done', path: '/work/done', createdAt: 1 }
+    const given = { legs: run.legs, newProjects: [VIDEO, DONE] }
+    const asPlanned = groupPlanRunAsPlanned(
+      given,
+      { newProjects: [VIDEO, AUDIO] },
+      { video: PRODUCT, done: PRODUCT },
+    )
+    expect(asPlanned).toEqual({
+      legs: run.legs,
+      newProjects: [{ ...VIDEO, ...PRODUCT }, DONE, AUDIO],
+    })
+    const view = groupPlanOrderView(groupPlanRunAsPlanned(given, { newProjects: [VIDEO] }), NAMES, [
+      'video',
+    ])
+    expect(view?.newProjects.map((p) => [p.projectId, p.editable])).toEqual([
+      ['video', true],
+      ['done', false],
+    ])
+  })
+
   it('is the run as it is when its leg planners planned no project', () => {
     expect(groupPlanRunAsPlanned(run, {})).toEqual(run)
     expect(groupPlanRunAsPlanned(run, undefined)).toEqual(run)

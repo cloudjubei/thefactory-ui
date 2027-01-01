@@ -27,6 +27,7 @@ import GroupLegChanges from './GroupLegChanges'
 import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
+import GroupTicketMoveSection from './GroupTicketMoveSection'
 import TestWithMeCard from './TestWithMeCard'
 import type { ChatContext } from '../../../../headless/api'
 
@@ -39,6 +40,8 @@ export type GroupSignOffSectionProps = {
   onOpenTestApp?: (context: ChatContext, runId: string) => void
   group: ProcessGroupRun
   onOpenLegRun: (runId: string, projectId: string) => void
+  /** Open the group's Deployments, from the deploys the sign-off asked for. */
+  onOpenDeployments?: () => void
 }
 
 /** One leg's Evidence section, above its proof, when its project requires one. */
@@ -59,6 +62,7 @@ function LegEvidence({
 export default function GroupSignOffSection({
   group,
   onOpenLegRun,
+  onOpenDeployments,
   renderModelChip,
   onOpenChat,
   onOpenTestApp,
@@ -176,8 +180,10 @@ export default function GroupSignOffSection({
         onBringInPushed={signOff.bringInPushed}
         onResolveBase={signOff.resolveBase}
         onOpenRun={onOpenLegRun}
+        {...(onOpenDeployments ? { onOpenDeployments } : {})}
         renderEvidence={renderEvidence}
         demo={<GroupSignOffDemo groupRunId={group.id} repos={demoRepos} />}
+        ticketMove={<GroupTicketMoveSection groupRunId={group.id} revision={group.updatedAt} />}
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
             {!screen.reviewHandoff ? (

@@ -99,6 +99,8 @@ export type ProcessGroupPipelineProps = {
   groupRunId: string
   /** Open one project's own pipeline — where it is signed off and its asks are answered. */
   onOpenLegRun: (runId: string, projectId: string) => void
+  /** Open the group's Deployments, from the deploys the sign-off asked for. */
+  onOpenDeployments?: () => void
   /** Open a chat for the whole group on the run elsewhere — used when `renderChat` is not given. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
   /** Open the app of a run's test beside the chat given, for a device it is not served on; without it Open app stays a link. */
@@ -133,6 +135,7 @@ const ENDED = ['succeeded', 'failed', 'cancelled']
 export default function ProcessGroupPipeline({
   groupRunId,
   onOpenLegRun,
+  onOpenDeployments,
   onOpenChat,
   onOpenTestApp,
   renderChat,
@@ -403,6 +406,7 @@ export default function ProcessGroupPipeline({
           <GroupSignOffSection
             group={group}
             onOpenLegRun={onOpenLegRun}
+            {...(onOpenDeployments ? { onOpenDeployments } : {})}
             {...(renderModelChip ? { renderModelChip } : {})}
             {...(canChat ? { onOpenChat: showChat } : {})}
             {...(onOpenTestApp ? { onOpenTestApp } : {})}

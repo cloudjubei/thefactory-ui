@@ -94,7 +94,8 @@ export const GROUP_HOME_SCENES: Scene[] = [
       {
         id: 'group',
         title: 'A group',
-        description: 'Six projects as cards, then their dependency map.',
+        description:
+          'Six projects as cards, Overseer Mobile marked Reference only, then their dependency map.',
         render: () => <Home />,
       },
       {

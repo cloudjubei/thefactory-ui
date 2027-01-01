@@ -199,10 +199,11 @@ export function groupPlanOrderView(
 
 /**
  * A group run as approving its plan would start it, for its order: the new
- * projects its leg planners planned on its group story added to its own, and
+ * projects approving creates — the run's own the view lists, then those its
+ * leg planners planned on its group story — added to its own once each, and
  * its legs in the order the plan view reads — the run's own when the view has
- * none — each planned project as the person chose to publish it (`chosen`).
- * The run as it is when they planned none. Pure.
+ * none — each project the view lists as the person chose to publish it
+ * (`chosen`). The run as it is when the view lists none. Pure.
  */
 export function groupPlanRunAsPlanned(
   run: { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'>,
@@ -212,11 +213,15 @@ export function groupPlanRunAsPlanned(
   chosen: Readonly<Record<string, ProjectPublishing>> = {},
 ): { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'> {
   if (!view?.newProjects?.length) return run
+  const listed = new Set(view.newProjects.map((p) => p.projectId))
+  const own = run.newProjects ?? []
   return {
     legs: view.order ?? run.legs,
     newProjects: [
-      ...(run.newProjects ?? []),
-      ...view.newProjects.map((p) => ({ ...p, ...chosen[p.projectId] })),
+      ...own.map((p) => (listed.has(p.projectId) ? { ...p, ...chosen[p.projectId] } : p)),
+      ...view.newProjects
+        .filter((p) => !own.some((o) => o.projectId === p.projectId))
+        .map((p) => ({ ...p, ...chosen[p.projectId] })),
     ],
   }
 }

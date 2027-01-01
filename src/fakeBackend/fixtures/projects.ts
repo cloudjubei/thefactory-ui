@@ -80,6 +80,7 @@ export const FAKE_GROUPS: ListProjectsGroupsResponse = [
     active: true,
     projects: MEMBERS.map(({ id }) => id),
     capabilities: { signOffRecording: true },
+    referenceOnlyProjects: ['thefactory-overseer-mobile'],
     ...FAKE_STAMP,
   },
 ]

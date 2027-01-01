@@ -483,6 +483,9 @@ import type {
   DeliverProcessGroupReviewHandoffData,
   DeliverProcessGroupReviewHandoffErrors,
   DeliverProcessGroupReviewHandoffResponses,
+  DeployProcessGroupRunData,
+  DeployProcessGroupRunErrors,
+  DeployProcessGroupRunResponses,
   DetachChatCliRunnerData,
   DetachChatCliRunnerErrors,
   DetachChatCliRunnerResponses,
@@ -5304,6 +5307,24 @@ export const retryProcessGroupRunTicketMove = <ThrowOnError extends boolean = fa
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/ticket-move/retry',
     ...options,
+  })
+
+export const deployProcessGroupRun = <ThrowOnError extends boolean = false>(
+  options: Options<DeployProcessGroupRunData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DeployProcessGroupRunResponses,
+    DeployProcessGroupRunErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/deploy',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const getProcessGroupOutput = <ThrowOnError extends boolean = false>(

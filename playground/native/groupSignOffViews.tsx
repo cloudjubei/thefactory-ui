@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import {
   FilesProvider,
@@ -16,9 +16,11 @@ import {
 } from 'thefactory-ui/headless'
 import type { ChatAttachmentFile } from '../../src/headless/api'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
+import GroupTicketMoveSection from '../../src/native/compound/process/signoff/GroupTicketMoveSection'
 import type { GroupRecordingControls } from '../../src/native/compound/process/signoff/GroupRecordingPanel'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
-import { ClickEach } from '../scenes/clickOnce'
+import { Click, ClickEach } from '../scenes/clickOnce'
+import { groupTicketMoveRoutes, type GroupTicketMoveCase } from '../scenes/groupTicketMoveFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
@@ -36,6 +38,9 @@ import type { NativeView } from './views'
  *   stays. The Slack text lists the primary, then “Mobile <url>”, then the bare url, and keeps the
  *   note above and the pasted link below. Add, edit and remove follow that saved order.
  * - recording-report: submitted, “Updates the report only”, Slack text stays put.
+ * - ticket-moved, ticket-not-moved, ticket-moving, ticket-retry-failed: a finished run's Ticket
+ *   section under the pull requests, Moved or Not moved with the tracker's reason and a
+ *   full-width Retry; Moving… at once on Retry, the red line when it is refused.
  * - recording-report-extras: the same two extras, “Updates the report only”, Submitted. Add, edit
  *   and remove change the list only. The Slack text, including “Signed off.”, stays.
  * - recording-report-readonly: saved link and video, no fields.
@@ -249,12 +254,14 @@ function Frame({
   controls,
   draft,
   onDecide,
+  ticketMove,
 }: {
   view: GroupSignOffData
   state?: GroupSignOffState
   controls?: GroupRecordingControls
   draft?: string
   onDecide?: (choice: 'approve' | 'reject' | 'request-changes') => void
+  ticketMove?: ReactNode
 }) {
   const { theme } = useNativeTheme()
   return (
@@ -280,6 +287,7 @@ function Frame({
           )}
           {...(state.acting ? { acting: state.acting } : {})}
           {...(controls ? { recording: controls } : {})}
+          {...(ticketMove ? { ticketMove } : {})}
           {...(draft
             ? {
                 ticketUpdate: (
@@ -485,7 +493,36 @@ function RequestSent() {
   )
 }
 
+const TICKET_MOVE_STATES: Record<string, { which: GroupTicketMoveCase; press?: string }> = {
+  'ticket-moved': { which: 'moved' },
+  'ticket-not-moved': { which: 'not-moved' },
+  'ticket-moving': { which: 'moving', press: 'Retry' },
+  'ticket-retry-failed': { which: 'retry-failed', press: 'Retry' },
+}
+
+/** A finished group run, its Ticket section under the pull requests, Retry pressed when the state says. */
+function TicketMoveBoard({ which, press }: { which: GroupTicketMoveCase; press?: string }) {
+  const [routes] = useState(() => groupTicketMoveRoutes(which))
+  return (
+    <OnFixtures routes={routes}>
+      <Click label={press}>
+        <Frame
+          view={base({
+            status: 'succeeded',
+            canDecide: false,
+            canEditOutputs: false,
+            repos: [opened('acme-be', 'Backend'), opened('acme-web', 'Web')],
+          })}
+          ticketMove={<GroupTicketMoveSection groupRunId="group-run-1" revision={0} />}
+        />
+      </Click>
+    </OnFixtures>
+  )
+}
+
 function Board({ stateId }: { stateId: string }) {
+  const ticketMove = TICKET_MOVE_STATES[stateId]
+  if (ticketMove) return <TicketMoveBoard {...ticketMove} />
   if (stateId === 'complete-two-tickets') {
     return (
       <Frame

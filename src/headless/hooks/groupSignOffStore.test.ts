@@ -1337,6 +1337,18 @@ describe('Complete', () => {
     expect(s.getState().acting).toBeUndefined()
   })
 
+  it('sends the legs to deploy once merged with the Complete', async () => {
+    const s = await ready()
+    api.completeGroupSignOff.mockResolvedValueOnce({ id: 'g1' })
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { canDecide: false }))
+    expect(await s.complete(['be'])).toBe(true)
+    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', {
+      decidedVia: 'web',
+      stops: HELD_STOPS,
+      deployLegIds: ['be'],
+    })
+  })
+
   it('rolls back and says why when it is refused', async () => {
     const s = await ready()
     api.completeGroupSignOff.mockRejectedValueOnce(refused(400, 'web has no open pull request.'))

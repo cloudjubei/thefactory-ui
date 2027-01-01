@@ -15,6 +15,8 @@ import type {
   GetBranchCleanUpResponse,
   UpdateProjectData,
   UpdateProjectResponse,
+  UpdateProjectsGroupData,
+  UpdateProjectsGroupResponse,
   GetGoalLoopData,
   GetGoalLoopResponse,
   GoOnGoalLoopData,
@@ -468,7 +470,6 @@ import {
   FAKE_FORKED_TEMPLATE_PROVENANCE_COMMIT,
   FAKE_FORKED_TEMPLATE_UPSTREAM_COMMIT,
   FAKE_GROUP_ID,
-  FAKE_GROUPS,
   FAKE_PROJECTS,
 } from './fixtures/projects'
 import { FAKE_GROUP_CONSTELLATION } from './fixtures/projectsGroups'
@@ -497,6 +498,7 @@ import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
 import { FakeBranchCleanUps } from './FakeBranchCleanUps'
 import { FakeProjects } from './FakeProjects'
+import { FakeProjectsGroups } from './FakeProjectsGroups'
 import { FakeChatAttachments } from './FakeChatAttachments'
 import { FakeDeployments } from './FakeDeployments'
 import { FakeGoalLoops } from './FakeGoalLoops'
@@ -664,10 +666,6 @@ const READS: readonly FakeRoute[] = [
   read<ListOverseerAuthProvidersData, ListOverseerAuthProvidersResponse>(
     '/api/v1/overseer/auth-providers',
     () => ({ providers: ['github'], githubFlows: ['device'] }),
-  ),
-  read<ListProjectsGroupsData, ListProjectsGroupsResponse>(
-    '/api/v1/projects-groups',
-    () => FAKE_GROUPS,
   ),
   read<GetProjectsGroupConstellationData, GetProjectsGroupConstellationResponse>(
     '/api/v1/projects-groups/{id}/constellation',
@@ -1969,6 +1967,19 @@ function scopeMemoryRoutes(memories: FakeScopeMemories): FakeRoute[] {
   ]
 }
 
+function projectsGroupRoutes(groups: FakeProjectsGroups): FakeRoute[] {
+  return [
+    read<ListProjectsGroupsData, ListProjectsGroupsResponse>('/api/v1/projects-groups', () =>
+      groups.list(),
+    ),
+    patch<UpdateProjectsGroupData, UpdateProjectsGroupResponse>(
+      '/api/v1/projects-groups/{id}',
+      ({ params, body, missing, refuse }) =>
+        groups.update(params.id ?? '', body as UpdateProjectsGroupData['body'], missing, refuse),
+    ),
+  ]
+}
+
 function projectRoutes(projects: FakeProjects, cleanUps: FakeBranchCleanUps): FakeRoute[] {
   return [
     read<ListProjectsData, ListProjectsResponse>('/api/v1/projects', () => projects.list()),
@@ -2108,6 +2119,7 @@ export function fakeBackendRoutes(
   return [
     ...READS,
     ...projectRoutes(projects, new FakeBranchCleanUps(projects)),
+    ...projectsGroupRoutes(new FakeProjectsGroups()),
     ...goalLoopRoutes(goalLoops),
     ...cliImageRoutes(images),
     ...runThroughReviewRoutes(new FakeRunThroughReview(), goalLoops),

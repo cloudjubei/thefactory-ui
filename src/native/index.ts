@@ -390,6 +390,11 @@ export {
   type GroupTicketTabsSettingsProps,
 } from './compound/settings/GroupTicketTabsSettings'
 export {
+  default as GroupReferenceOnlySettings,
+  GroupReferenceOnlyPanel,
+  type GroupReferenceOnlyPanelProps,
+} from './compound/settings/GroupReferenceOnlySettings'
+export {
   default as GroupTicketTabsProposal,
   GroupTicketTabsSuggestionCard,
   type GroupTicketTabsProposalProps,
@@ -1345,6 +1350,15 @@ export {
   type GitCredentialsFormProps,
 } from './compound/settings/GitCredentialsForm'
 export {
+  default as GitCredentialTokenField,
+  type GitCredentialTokenFieldProps,
+} from './compound/settings/GitCredentialTokenField'
+export {
+  default as GitCredentialTokenLines,
+  type GitCredentialTokenLinesProps,
+} from './compound/settings/GitCredentialTokenLines'
+export { default as GitCredentialSaveError } from './compound/settings/GitCredentialSaveError'
+export {
   default as ProviderConnectionsForm,
   type ProviderConnectionsFormProps,
 } from './compound/settings/ProviderConnectionsForm'
@@ -1728,3 +1742,8 @@ export {
   type TakeTogetherActions,
   type TakeTogetherBarProps,
 } from './compound/groupStories/TakeTogetherBar'
+export {
+  default as GroupTicketMoveSection,
+  GroupTicketMovePanel,
+  type GroupTicketMovePanelProps,
+} from './compound/process/signoff/GroupTicketMoveSection'

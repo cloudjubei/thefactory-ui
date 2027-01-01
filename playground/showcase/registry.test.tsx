@@ -81,6 +81,18 @@ describe('showcase registry', () => {
     expect(markup('opened')).toMatch(/Approved[\s\S]*Good now\.[\s\S]*Implement/)
   })
 
+  it('shows “Finished it myself” at a feature’s stop with the feature’s steps, then the whole run’s', () => {
+    const scene = SCENES.find((s) => s.id === 'stop-hand-finish')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    expect(markup('whole-run')).toMatch(
+      /<optgroup label="One large-file storage interface">[\s\S]*Verify[\s\S]*<\/optgroup><optgroup label="Whole run">[\s\S]*Upload large files from the editor[\s\S]*Checks[\s\S]*Sign-off/,
+    )
+    expect(markup('whole-run-only')).not.toContain('label="One large-file storage interface"')
+    expect(markup('whole-run-only')).toContain('<optgroup label="Whole run">')
+    expect(markup('form')).not.toContain('<optgroup')
+  })
+
   it('says of an app on its project’s fake backend that its data is fake, stopped too', () => {
     const scene = SCENES.find((s) => s.id === 'test-with-me')
     for (const state of ['fake-backend', 'fake-backend-stopped']) {

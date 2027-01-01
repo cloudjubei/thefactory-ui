@@ -6,15 +6,19 @@ import { FAKE_EVIDENCE_IDS, type FakeEvidenceName } from './evidenceIdsConstants
 import { FAKE_PROJECT_ID } from './projects'
 import {
   FAKE_SCRIPT_LOG_LABEL,
+  FAKE_SCRIPT_LOG_RESUMED_KIND,
+  FAKE_SCRIPT_RESTARTED_SUMMARY,
+  FAKE_SCRIPT_SEGMENT_LABEL,
   FAKE_SCRIPT_RECORDING_LABEL,
   FAKE_SCRIPT_STOPPED_SCREENSHOT_LABEL,
 } from './scriptStepRunConstants'
 
 /**
  * How a script step is shown: two sections run to the end, stopped short in
- * the second, or run to the end past take-overs.
+ * the second, run to the end past take-overs, or carried on after a restart
+ * from where it got to in the second.
  */
-export type FakeScriptStepState = 'two-sections' | 'stopped' | 'take-overs'
+export type FakeScriptStepState = 'two-sections' | 'stopped' | 'take-overs' | 'resumed'
 
 export const FAKE_SCRIPT_RUN_ID = 'run-script-check'
 
@@ -174,27 +178,78 @@ const SIGN_OUT = [
 const logText = (lines: readonly unknown[]): string =>
   lines.map((line) => JSON.stringify(line)).join('\n')
 
+const RESUMED_AT = 'step 2 of 3'
+
+/** Where the script said it resumed, in its own words. */
+export const FAKE_SCRIPT_RESUMED_AT = RESUMED_AT
+
+/** What the script wrote on picking up, before the host put it at the top of its section. */
+export const FAKE_SCRIPT_RESUMED_SAID = {
+  at: at(3),
+  section: 'Settings',
+  kind: FAKE_SCRIPT_LOG_RESUMED_KIND,
+  title: RESUMED_AT,
+  detail: 'Signed in again with the kept session; Sign in was not run twice.',
+}
+
+/** The second segment's step log as the script wrote it. */
+export const FAKE_SCRIPT_RESUMED_WRITTEN = logText([
+  ...SETTINGS_START,
+  FAKE_SCRIPT_RESUMED_SAID,
+  ...SETTINGS_END,
+])
+
+/** The second segment's step log as the host files it: the resumed line at the top of Settings. */
+const RESUMED_LOG = logText([
+  {
+    ...FAKE_SCRIPT_RESUMED_SAID,
+    title: `Resumed at ${RESUMED_AT}`,
+    resumedAt: RESUMED_AT,
+  },
+  ...SETTINGS_START,
+  ...SETTINGS_END,
+])
+
 /** The step log each state filed, as its text. */
 export const FAKE_SCRIPT_LOGS: Readonly<Record<FakeScriptStepState, string>> = {
   'two-sections': logText([...SIGN_IN, ...SETTINGS_START, ...SETTINGS_END]),
   stopped: logText([...SIGN_IN, ...SETTINGS_STOPPED]),
   'take-overs': logText([...SIGN_IN, ...SETTINGS_PAST_TAKE_OVERS, ...SIGN_OUT]),
+  resumed: RESUMED_LOG,
 }
+
+/** The first segment's step log, cut off by the restart in Settings. */
+const FIRST_SEGMENT_LOG = logText([...SIGN_IN, ...SETTINGS_START])
 
 const LOG_ID = (state: FakeScriptStepState): FakeEvidenceName => `step-log-${state}`
 
 /** What a filed step log's text reads, by evidence id. */
-export const FAKE_SCRIPT_TEXTS: Readonly<Record<string, string>> = Object.fromEntries(
-  (Object.keys(FAKE_SCRIPT_LOGS) as FakeScriptStepState[]).map((state) => [
-    FAKE_EVIDENCE_IDS[LOG_ID(state)],
-    FAKE_SCRIPT_LOGS[state],
-  ]),
-)
+export const FAKE_SCRIPT_TEXTS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    (Object.keys(FAKE_SCRIPT_LOGS) as FakeScriptStepState[]).map((state) => [
+      FAKE_EVIDENCE_IDS[LOG_ID(state)],
+      FAKE_SCRIPT_LOGS[state],
+    ]),
+  ),
+  [FAKE_EVIDENCE_IDS['step-log-first-segment']]: FIRST_SEGMENT_LOG,
+}
 
 const SUMMARY: Record<FakeScriptStepState, string> = {
   'two-sections': 'The script ran to the end: 2 sections, 3 asks, 0 take-overs.',
   stopped: 'The script stopped with exit code 1 in section "Settings".',
   'take-overs': 'The script ran to the end: 3 sections, 3 asks, 2 take-overs.',
+  resumed: `The script ran to the end: 1 section, 2 asks, 0 take-overs. Resumed at ${RESUMED_AT} after a restart.`,
+}
+
+const FIRST_SEGMENT = {
+  id: 'run-script-1',
+  stepId: FAKE_SCRIPT_STEP_ID,
+  iteration: 1,
+  startedAt: 1,
+  endedAt: 4,
+  status: 'done',
+  outcome: 'errored',
+  summary: FAKE_SCRIPT_RESTARTED_SUMMARY,
 }
 
 /** A run whose script step ended as the state says, as `GET /process-runs/:runId` answers. */
@@ -210,15 +265,17 @@ export function fakeScriptRun(state: FakeScriptStepState): ProcessRun {
     updatedAt: 0,
     input: { inputValues: FAKE_SCRIPT_VALUES },
     ledger: [
+      ...(state === 'resumed' ? [FIRST_SEGMENT] : []),
       {
-        id: 'run-script-1',
+        id: state === 'resumed' ? 'run-script-2' : 'run-script-1',
         stepId: FAKE_SCRIPT_STEP_ID,
         iteration: 1,
-        startedAt: 1,
+        startedAt: state === 'resumed' ? 5 : 1,
         endedAt: 10,
         status: 'done',
         outcome: passed ? 'passed' : 'failed',
         summary: SUMMARY[state],
+        ...(state === 'resumed' ? { retryMode: 'continue', resumes: FIRST_SEGMENT.id } : {}),
       },
       ...(passed
         ? [{ id: 'review-1', stepId: 'review', iteration: 1, startedAt: 11, status: 'running' }]
@@ -271,6 +328,22 @@ const filed = (name: FakeEvidenceName, over: Partial<ReviewEvidenceRef>): Review
     ...over,
   }) as ReviewEvidenceRef
 
+/** What both segments of the carried-on step filed: the first before the restart, the second after. */
+function resumedEvidence(): ReviewEvidenceRef[] {
+  const log = { kind: 'log' as const, mediaType: 'text/plain', path: 'step-log.jsonl' }
+  return [
+    filed('script-recording-first-segment', { label: FAKE_SCRIPT_RECORDING_LABEL, createdAt: 3 }),
+    filed('step-log-first-segment', { ...log, label: FAKE_SCRIPT_LOG_LABEL, createdAt: 3 }),
+    filed('script-recording-resumed', {
+      label: FAKE_SCRIPT_SEGMENT_LABEL(FAKE_SCRIPT_RECORDING_LABEL, 2),
+    }),
+    filed('step-log-resumed', {
+      ...log,
+      label: FAKE_SCRIPT_SEGMENT_LABEL(FAKE_SCRIPT_LOG_LABEL, 2),
+    }),
+  ]
+}
+
 /** What `GET /process-runs/:runId/evidence` answers for the script step's run. */
 export function fakeScriptEvidence(state: FakeScriptStepState): GetProcessRunEvidenceResponse {
   return {
@@ -280,25 +353,28 @@ export function fakeScriptEvidence(state: FakeScriptStepState): GetProcessRunEvi
         runId: FAKE_SCRIPT_RUN_ID,
         label: 'Settings hold after signing in again',
         status: state === 'stopped' ? 'parked' : 'running',
-        evidence: [
-          filed('script-recording', { label: FAKE_SCRIPT_RECORDING_LABEL }),
-          filed(LOG_ID(state), {
-            kind: 'log',
-            label: FAKE_SCRIPT_LOG_LABEL,
-            mediaType: 'text/plain',
-            path: 'step-log.jsonl',
-          }),
-          ...(state === 'stopped'
-            ? [
-                filed('stopped-shot', {
-                  kind: 'screenshot',
-                  label: FAKE_SCRIPT_STOPPED_SCREENSHOT_LABEL,
-                  mediaType: 'image/png',
-                  path: 'stopped.png',
+        evidence:
+          state === 'resumed'
+            ? resumedEvidence()
+            : [
+                filed('script-recording', { label: FAKE_SCRIPT_RECORDING_LABEL }),
+                filed(LOG_ID(state), {
+                  kind: 'log',
+                  label: FAKE_SCRIPT_LOG_LABEL,
+                  mediaType: 'text/plain',
+                  path: 'step-log.jsonl',
                 }),
-              ]
-            : []),
-        ],
+                ...(state === 'stopped'
+                  ? [
+                      filed('stopped-shot', {
+                        kind: 'screenshot',
+                        label: FAKE_SCRIPT_STOPPED_SCREENSHOT_LABEL,
+                        mediaType: 'image/png',
+                        path: 'stopped.png',
+                      }),
+                    ]
+                  : []),
+              ],
       },
     ],
   }

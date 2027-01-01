@@ -18,7 +18,10 @@ import {
   processResumeAnswer,
   processRunShownWhileAnswering,
 } from './processRunAnswer'
-import { PROCESS_ANSWER_PENDING_FALLBACK } from './processRunAnswerConstants'
+import {
+  PROCESS_ANSWER_PENDING_FALLBACK,
+  PROCESS_FINISH_BY_HAND,
+} from './processRunAnswerConstants'
 
 type RunInput = Partial<Omit<ProcessRun, 'park'>> & { park?: Partial<ProcessPark> }
 
@@ -287,6 +290,32 @@ describe('processRunShownWhileAnswering', () => {
     expect(processRunShownWhileAnswering(stopped, ending)).toBe(stopped)
     expect(processRunShownWhileAnswering(stopped, undefined)).toBe(stopped)
     expect(processRunShownWhileAnswering(undefined, undefined)).toBeUndefined()
+  })
+
+  it('shows a run finished by hand from its feature’s stop going on at the step chosen', () => {
+    const story = run({
+      plan: {
+        steps: [
+          { id: 'features:f1', name: 'Add the fonts', kind: 'process' },
+          { id: 'checks', name: 'Checks', kind: 'check' },
+        ],
+      } as ProcessRun['plan'],
+      ledger: [],
+      park: {
+        reason: 'step-failed',
+        stepId: 'features:f1',
+        childRunId: 'feature-run',
+        parkedAt: 5,
+      },
+    })
+    const answering = processRunAnswering(story, {
+      choice: PROCESS_FINISH_BY_HAND,
+      toStepId: 'checks',
+      parkedAt: 5,
+    })
+    const shown = processRunShownWhileAnswering(story, answering)
+    expect(shown).toMatchObject({ status: 'running', cursor: { stepId: 'checks' } })
+    expect(shown?.park).toBeUndefined()
   })
 })
 

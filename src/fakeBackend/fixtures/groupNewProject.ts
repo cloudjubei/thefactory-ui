@@ -130,11 +130,12 @@ const planned = (legId: string, features: Array<[string, string]>) => ({
   notReady: [],
 })
 
-/** The fake group run's plan at its gate: the stories in projects that exist, planned. */
+/** The fake group run's plan at its gate: the stories in projects that exist, planned, and the new project it was launched with, its publishing still the person's to change. */
 export const FAKE_NEW_PROJECT_PLAN: GetProcessGroupPlanResponse = {
   groupRunId: FAKE_NEW_PROJECT_GROUP_RUN.id,
   groupId: FAKE_GROUP_ID,
   title: FAKE_NEW_PROJECT_GROUP_RUN.title,
+  newProjects: [FAKE_NEW_PROJECT],
   legs: [
     {
       legId: 'leg-tools',

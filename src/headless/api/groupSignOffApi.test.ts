@@ -77,6 +77,36 @@ describe('the group sign-off calls', () => {
     )
   })
 
+  it('sends the legs to deploy with an approval and with a Complete', async () => {
+    client.post.mockResolvedValueOnce({ data: { id: 'g1' } })
+    await completeGroupSignOff('g1', { decidedVia: 'web', stops: {}, deployLegIds: ['be'] })
+    expect(client.post).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: { decidedVia: 'web', stops: {}, deployLegIds: ['be'] } }),
+    )
+    client.post.mockResolvedValueOnce({
+      data: { recording: { script: [], extras: [], videos: [] } },
+    })
+    await decideGroupSignOff('g1', {
+      choice: 'approve',
+      decidedVia: 'web',
+      stops: {},
+      deployLegIds: ['be', 'web'],
+    })
+    expect(client.post).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { choice: 'approve', decidedVia: 'web', stops: {}, deployLegIds: ['be', 'web'] },
+      }),
+    )
+  })
+
+  it('sends no legs to deploy when none were ticked', async () => {
+    client.post.mockResolvedValueOnce({ data: { id: 'g1' } })
+    await completeGroupSignOff('g1', { decidedVia: 'web', stops: {}, deployLegIds: [] })
+    expect(client.post).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: { decidedVia: 'web', stops: {} } }),
+    )
+  })
+
   it('reads the sign-off through the SDK and keeps the handoff and recording', async () => {
     const reviewHandoff = { offered: true, delivery: 'blocked', problems: ['Fill {{loom}}.'] }
     const recording = {

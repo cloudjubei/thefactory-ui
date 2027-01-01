@@ -5,6 +5,18 @@ export interface ProcessHandFinishDraft {
   commit: string
   toStepId: string
   note?: string
+  /** The step is the whole run's ({@link ProcessHandFinishView.whole}), not this run's own. */
+  whole?: boolean
+}
+
+/** At a nested run's stop on the run it is part of: the whole run's step holding it, and the whole run's later steps. */
+export interface ProcessHandFinishWhole {
+  /** The whole run's step holding the stopped run — a story's feature — by name. */
+  stepName: string
+  /** The whole run's later steps, in plan order: later features, then its own. */
+  targets: ProcessHandFinishTarget[]
+  /** The whole run's stop that mirrors this one. */
+  parkedAt?: number
 }
 
 /** The "Finished it myself" offer at a stop: the step it settles, and what its form starts from. */
@@ -17,4 +29,6 @@ export interface ProcessHandFinishView {
   commit: string
   /** The step the form starts on: the nearest one listed. */
   toStepId: string
+  /** At a nested run's stop on the run it is part of: the whole run's later steps too. */
+  whole?: ProcessHandFinishWhole
 }

@@ -147,6 +147,7 @@ import {
   processRunAnsweredDone,
   processParkAnswersView,
   processHandFinishView,
+  type ProcessHandFinishDraft,
   parkAnswerRetryPickStart,
   type ProcessAnswerInFlight,
   type ProcessRunStopHolder,
@@ -735,7 +736,9 @@ function ProcessPipelineAt({
   const stopActions = nested.run ? nested : own
   const answering = stopActions.answering
   const stopRun = answering?.stopped ?? nested.run ?? run
-  const handFinish = processHandFinishView(stopRun)
+  const handFinish = processHandFinishView(stopRun, nested.run ? ownRun : undefined)
+  const finishByHand = (draft: ProcessHandFinishDraft, at?: number) =>
+    (draft.whole ? own : stopActions).finishByHand(draft, at)
   const escalation = (
     answering && stack.length === 0
       ? processRunManagerView(own.answering?.stopped ?? ownRun ?? run, Math.max(now, parkedNow))
@@ -1116,8 +1119,8 @@ function ProcessPipelineAt({
                       key={processStopRef(stopRun)?.key}
                       parkedAt={stopPark?.parkedAt}
                       view={handFinish}
-                      busy={answering !== undefined}
-                      onSend={stopActions.finishByHand}
+                      busy={answering !== undefined || own.answering !== undefined}
+                      onSend={finishByHand}
                     />
                   ) : null}
                 </RunNeedsYouCard>

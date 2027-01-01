@@ -1,3 +1,4 @@
+import type { ProcessHandFinishTarget } from 'thefactory-tools/types'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 
@@ -5,7 +6,10 @@ import {
   PROCESS_HAND_FINISH_COPY,
   processHandFinishConfirm,
   processHandFinishFollowTip,
+  processHandFinishPick,
+  processHandFinishPickValue,
   processHandFinishProblem,
+  processHandFinishStart,
   parkNoteLimit,
   type ProcessHandFinishDraft,
   type ProcessHandFinishView,
@@ -21,6 +25,7 @@ import { Modal } from '../../primitives/Modal'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -32,7 +37,10 @@ export type HandFinishOfferProps = {
   view: ProcessHandFinishView
   /** Another answer to the stop is on its way: nothing more can be sent. */
   busy?: boolean
-  /** Send it: resolves `false` when refused, and the form opens again as it was. */
+  /**
+   * Send it: resolves `false` when refused, and the form opens again as it was.
+   * A whole-run step (`draft.whole`) goes with the whole run's stop.
+   */
   onSend: (draft: ProcessHandFinishDraft, parkedAt?: number) => Promise<boolean>
   /** The stop it is offered at: sent as it was when the form came up. */
   parkedAt?: number
@@ -55,10 +63,7 @@ export function HandFinishOffer({
   const { theme } = useNativeTheme()
   const [open, setOpen] = useState(start !== undefined)
   const [confirming, setConfirming] = useState(start === 'confirm')
-  const [draft, setDraft] = useState<ProcessHandFinishDraft>({
-    commit: view.commit,
-    toStepId: view.toStepId,
-  })
+  const [draft, setDraft] = useState<ProcessHandFinishDraft>(() => processHandFinishStart(view))
   const [offered, setOffered] = useState(view.commit)
   if (offered !== view.commit) {
     setOffered(view.commit)
@@ -66,6 +71,7 @@ export function HandFinishOffer({
   }
   const [tried, setTried] = useState(false)
   const [openedAt] = useState(parkedAt)
+  const [wholeOpenedAt] = useState(view.whole?.parkedAt)
   const markSent = useStopDraftSent()
   useStopDraft({ open: open || confirming, words: draft.note ?? '' })
   const problem = processHandFinishProblem(draft)
@@ -91,8 +97,9 @@ export function HandFinishOffer({
       commit: draft.commit.trim(),
       toStepId: draft.toStepId,
       ...(draft.note?.trim() ? { note: draft.note.trim() } : {}),
+      ...(draft.whole ? { whole: true } : {}),
     }
-    const sending = onSend(sent, openedAt)
+    const sending = onSend(sent, sent.whole ? wholeOpenedAt : openedAt)
     markSent(sending)
     void sending.then((ok) => {
       if (!ok) setOpen(true)
@@ -131,18 +138,27 @@ export function HandFinishOffer({
       </Field>
       <Field label={PROCESS_HAND_FINISH_COPY.moveOnTo}>
         <Select
-          value={draft.toStepId}
-          onValueChange={(toStepId) => setDraft({ ...draft, toStepId })}
+          value={processHandFinishPickValue(draft)}
+          onValueChange={(value) => setDraft(pickStep(draft, value))}
         >
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {view.targets.map((t) => (
-              <SelectItem key={t.stepId} value={t.stepId}>
-                {t.label}
-              </SelectItem>
-            ))}
+            {view.whole ? (
+              <>
+                {view.targets.length > 0 ? (
+                  <SelectGroup label={view.whole.stepName}>
+                    {items(view.targets, false)}
+                  </SelectGroup>
+                ) : null}
+                <SelectGroup label={PROCESS_HAND_FINISH_COPY.wholeRun}>
+                  {items(view.whole.targets, true)}
+                </SelectGroup>
+              </>
+            ) : (
+              items(view.targets, false)
+            )}
           </SelectContent>
         </Select>
       </Field>
@@ -188,4 +204,20 @@ export function HandFinishOffer({
       ) : null}
     </View>
   )
+}
+
+function items(targets: readonly ProcessHandFinishTarget[], whole: boolean) {
+  return targets.map((t) => {
+    const value = processHandFinishPickValue({ toStepId: t.stepId, whole })
+    return (
+      <SelectItem key={value} value={value}>
+        {t.label}
+      </SelectItem>
+    )
+  })
+}
+
+function pickStep(draft: ProcessHandFinishDraft, value: string): ProcessHandFinishDraft {
+  const { whole: _whole, ...rest } = draft
+  return { ...rest, ...processHandFinishPick(value) }
 }

@@ -6,7 +6,7 @@ import type {
   ProcessVerifyProof,
 } from 'thefactory-tools/types'
 import {
-  PROCESS_MANAGER_CANNOT_PRODUCE_CONTINUE_WHY,
+  PROCESS_MANAGER_CANNOT_PRODUCE_SPLIT_WHY,
   PROCESS_PRE_EXISTING_BREAK_TEXT,
 } from 'thefactory-tools/constants'
 import { processPreExistingBreakAsk } from 'thefactory-tools/utils'
@@ -321,7 +321,10 @@ export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
   recommendedChoice: 'continue',
   runId: CANNOT_PRODUCE_RUN.id,
   answers: [
-    { choice: 'continue', why: PROCESS_MANAGER_CANNOT_PRODUCE_CONTINUE_WHY(CANNOT_PRODUCE.reason) },
+    {
+      choice: 'continue',
+      why: 'The prover says the share-sheet screens cannot be produced; the rest of the proof is in.',
+    },
     {
       choice: 'retry',
       label: 'Try again on the app’s own share preview',
@@ -332,6 +335,10 @@ export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
       choice: 'send-to-developer',
       note: 'Add an in-app preview of what the share sheet receives, so it can be captured.',
       why: 'Only if a capturable preview is worth building.',
+    },
+    {
+      choice: 'split-follow-up',
+      why: PROCESS_MANAGER_CANNOT_PRODUCE_SPLIT_WHY(CANNOT_PRODUCE.reason),
     },
   ],
 }

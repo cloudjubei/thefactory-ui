@@ -55,6 +55,8 @@ export type ProcessGroupRunsViewProps = {
   launch?: ProcessLaunchOffer
   /** Open a run the group started — the host navigates to its page. */
   onOpenRun?: (runId: string, scope: WorkScope) => void
+  /** Open the group's Deployments, from the deploys a sign-off asked for. */
+  onOpenDeployments?: () => void
 }
 
 type Mode = 'current' | 'history'
@@ -79,6 +81,7 @@ export default function ProcessGroupRunsView({
   narrow = false,
   launch,
   onOpenRun,
+  onOpenDeployments,
 }: ProcessGroupRunsViewProps) {
   const { isLoaded, current, history } = useProcessGroupRuns(groupId)
   const ownRequest = useMemo(() => groupOwnRunListRequest(groupId), [groupId])
@@ -234,6 +237,7 @@ export default function ProcessGroupRunsView({
             key={selectedGroupRunId}
             groupRunId={selectedGroupRunId}
             onOpenLegRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
+            {...(onOpenDeployments ? { onOpenDeployments } : {})}
             {...(onOpenChat ? { onOpenChat: (opened) => onOpenChat(opened.context) } : {})}
             {...(renderChat ? { renderChat } : {})}
             {...(renderModelChip ? { renderModelChip } : {})}

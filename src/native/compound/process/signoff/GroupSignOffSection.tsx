@@ -32,6 +32,7 @@ import GroupLegChanges from './GroupLegChanges'
 import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
+import GroupTicketMoveSection from './GroupTicketMoveSection'
 import TestWithMeCard from './TestWithMeCard'
 
 export type GroupSignOffSectionProps = {
@@ -43,6 +44,8 @@ export type GroupSignOffSectionProps = {
   onOpenTestApp?: (context: ChatContext, runId: string) => void
   group: ProcessGroupRun
   onOpenLegRun: (runId: string, projectId: string) => void
+  /** Open the group's Deployments, from the deploys the sign-off asked for. */
+  onOpenDeployments?: () => void
   /** Puts a file where the user can reach it; downloads stay hidden without it. */
   onSaveFile?: SaveFileHandler
   /** The app's clipboard; without it the text stays selectable. */
@@ -71,6 +74,7 @@ function LegEvidence({
 export default function GroupSignOffSection({
   group,
   onOpenLegRun,
+  onOpenDeployments,
   renderModelChip,
   onOpenChat,
   onOpenTestApp,
@@ -204,8 +208,10 @@ export default function GroupSignOffSection({
         onResolveBase={signOff.resolveBase}
         {...(onCopy ? { onCopy } : {})}
         onOpenRun={onOpenLegRun}
+        {...(onOpenDeployments ? { onOpenDeployments } : {})}
         renderEvidence={renderEvidence}
         demo={<GroupSignOffDemo groupRunId={group.id} repos={demoRepos} />}
+        ticketMove={<GroupTicketMoveSection groupRunId={group.id} revision={group.updatedAt} />}
         ticketUpdate={
           <View style={{ gap: 8 }}>
             {!screen.reviewHandoff ? (

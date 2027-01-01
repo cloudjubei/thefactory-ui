@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { ReviewEvidenceRef, ScriptLogLine } from 'thefactory-tools/types'
 import {
   SCRIPT_LOG_LABEL,
+  SCRIPT_LOG_RESUMED_KIND,
   SCRIPT_RECORDING_LABEL,
   SCRIPT_STOPPED_SCREENSHOT_LABEL,
 } from 'thefactory-tools/constants'
+import { scriptSegmentLabel } from 'thefactory-tools/utils'
 
 import type { EvidenceTile } from './reviewEvidenceViewTypes'
 import { scriptLogSections, scriptStepLogView } from './scriptStepLogView'
@@ -117,6 +119,25 @@ describe('scriptLogSections', () => {
     expect(unpriced[0]!.rows[1]!.cost).toBeUndefined()
   })
 
+  it('marks where a carried-on attempt resumed with a Resumed badge', () => {
+    const [day] = scriptLogSections({
+      lines: [
+        line('Day 4', SCRIPT_LOG_RESUMED_KIND, 'Resumed at day 4 of 7', {
+          detail: 'Days 1 to 3 were kept.',
+        }),
+        line('Day 4', 'orders', 'Replayed 318 orders'),
+      ],
+      problems: [],
+    })
+    expect(day!.rows[0]).toMatchObject({
+      kind: SCRIPT_LOG_RESUMED_KIND,
+      kindBadge: { label: 'Resumed', tone: 'running' },
+      title: 'Resumed at day 4 of 7',
+      detail: 'Days 1 to 3 were kept.',
+    })
+    expect(day!.rows[1]!.kindBadge).toEqual({ label: 'orders', tone: 'empty' })
+  })
+
   it('has no sections for an empty log', () => {
     expect(scriptLogSections({ lines: [], problems: [] })).toEqual([])
   })
@@ -199,6 +220,23 @@ describe('scriptStepLogView', () => {
     )
     expect(scriptStepLogView([before], ENTRY).sections).toEqual([])
     expect(scriptStepLogView([log, newer], ENTRY).sections.map((s) => s.title)).toEqual(['Later'])
+  })
+
+  it('reads what a resumed segment filed under its segment’s labels', () => {
+    const segmentLog = tile(
+      ref('seg-log', { label: scriptSegmentLabel(SCRIPT_LOG_LABEL, 2) }),
+      LOG_TEXT,
+    )
+    const segmentVideo = tile(
+      ref('seg-video', {
+        kind: 'recording',
+        label: scriptSegmentLabel(SCRIPT_RECORDING_LABEL, 2),
+        mediaType: 'video/webm',
+      }),
+    )
+    const view = scriptStepLogView([segmentLog, segmentVideo], ENTRY)
+    expect(view.sections.map((s) => s.title)).toEqual(['Sign in', 'Settings'])
+    expect(view.recording).toBe(segmentVideo)
   })
 
   it('takes nothing filed under another label or kind', () => {

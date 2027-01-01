@@ -6,6 +6,7 @@ import {
   FilesProvider,
   PARK_ANSWERS_COPY,
   PROCESS_HAND_FINISH_COPY,
+  processHandFinishPickValue,
   processHandFinishView,
   type ProcessManagerEscalationView,
   type ProcessRetryPick,
@@ -20,9 +21,13 @@ import RunNeedsYouCard from '../../src/web/compound/process/RunNeedsYouCard'
 import type { Scene } from '../showcase/types'
 import { ClickEach } from './clickOnce'
 import {
+  HAND_FINISH_FEATURE_LAST_RUN,
+  HAND_FINISH_FEATURE_RUN,
   HAND_FINISH_LATE_RUN,
   HAND_FINISH_RUN,
   HAND_FINISH_RUN_ID,
+  HAND_FINISH_STORY_RUN,
+  HAND_FINISH_STORY_RUN_ID,
   RAISE_MANAGER,
   RAISE_RUN,
   handFinishRoutes,
@@ -57,11 +62,14 @@ function SentReadout({ body }: { body: unknown }) {
 /** A stop's card as the run page draws it, with "Finished it myself" under its answers. */
 function Stop({
   run,
+  whole,
   manager,
   start,
   onChoose = noop,
 }: {
   run: ProcessRunWithPause
+  /** The story the run is part of, stopped on the run's stop. */
+  whole?: ProcessRunWithPause
   manager?: ProcessManagerEscalationView
   start?: 'form' | 'confirm'
   onChoose?: (
@@ -72,7 +80,7 @@ function Stop({
     retry?: ProcessRetryPick,
   ) => void
 }) {
-  const handFinish = processHandFinishView(run)
+  const handFinish = processHandFinishView(run, whole)
   const step = run.plan.steps.find((s) => s.id === run.park?.stepId)?.name ?? ''
   return (
     <RunNeedsYouCard
@@ -134,6 +142,64 @@ function PressInDialog({ label }: { label: string }) {
   return null
 }
 
+/** Picks a step in the open "Move on to" list by its value, as the person would, once the list is offered. */
+function PickInList({ value }: { value: string }) {
+  useEffect(() => {
+    return busyInterval(() => {
+      const list = [...document.querySelectorAll('select')].find((el) =>
+        [...el.options].some((o) => o.value === value),
+      )
+      if (!list) return false
+      list.value = value
+      list.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    }, 150)
+  }, [value])
+  return null
+}
+
+/** The story's page stopped on its feature's stop, a whole-run step picked: asked, or confirmed and sent. */
+function HandFinishWholeFlow({ confirmed }: { confirmed: boolean }) {
+  const [body, setBody] = useState<unknown>(undefined)
+  const [picked, setPicked] = useState(false)
+  useEffect(() => {
+    handFinishSent.body = undefined
+    const timer = setInterval(() => setBody(handFinishSent.body), 100)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    if (picked) return undefined
+    return busyInterval(() => {
+      const list = document.querySelector('select')
+      if (!list || list.value !== CHECKS_OF_WHOLE) return false
+      setPicked(true)
+      return true
+    }, 150)
+  }, [picked])
+  return (
+    <OnFixtures routes={handFinishRoutes('whole')}>
+      <FilesProvider>
+        <MemoryRouter>
+          <div className="flex w-full max-w-[1180px] flex-col gap-3">
+            <div className="h-[760px] overflow-auto">
+              <ClickEach
+                labels={picked ? [PROCESS_HAND_FINISH_COPY.send] : [PROCESS_HAND_FINISH_COPY.label]}
+              >
+                <ProcessPipeline runId={HAND_FINISH_STORY_RUN_ID} />
+              </ClickEach>
+            </div>
+            <SentReadout body={body} />
+            {picked ? null : <PickInList value={CHECKS_OF_WHOLE} />}
+            {confirmed ? <PressInDialog label={PROCESS_HAND_FINISH_COPY.confirmLabel} /> : null}
+          </div>
+        </MemoryRouter>
+      </FilesProvider>
+    </OnFixtures>
+  )
+}
+
+const CHECKS_OF_WHOLE = processHandFinishPickValue({ toStepId: 'checks', whole: true })
+
 /** The run's whole page on fixtures, with "Finished it myself" taken through to its confirm. */
 function HandFinishFlow({ which }: { which: HandFinishCase }) {
   const [body, setBody] = useState<unknown>(undefined)
@@ -168,7 +234,7 @@ export const HAND_FINISH_SCENES: Scene[] = [
     component: 'HandFinishOffer · RunNeedsYouCard · ParkBlock',
     group: 'Process',
     description:
-      'Every stop on a step offers “Finished it myself” under its answers, for when the person did the step themselves. It asks for the commit the work is at (starting on the work branch’s tip), the later step to move on to (starting on the sign-off when it is one, else the last) and an optional note. Only the later steps the run view lists are offered. It skips steps, so it asks first; once confirmed the run is shown going on at once, and a refusal brings the stop and the form back as they were, with the reason.',
+      'Every stop on a step offers “Finished it myself” under its answers, for when the person did the step themselves. It asks for the commit the work is at (starting on the work branch’s tip), the later step to move on to (starting on the sign-off when it is one, else the last) and an optional note. Only the later steps the run view lists are offered; at a feature’s stop on its story, the whole run’s later steps follow under their own heading, and one of them moves the story on, the feature’s run ended as finished by hand. It skips steps, so it asks first; once confirmed the run is shown going on at once, and a refusal brings the stop and the form back as they were, with the reason.',
     states: [
       {
         id: 'offer',
@@ -205,6 +271,39 @@ export const HAND_FINISH_SCENES: Scene[] = [
         description:
           'The host never answers here. The run reads running at Sign-off at once and the card says “Moving on…”. Under the page: what was sent — the tip as the commit, sign-off as the step, and the stop it answers.',
         render: () => <HandFinishFlow which="sending" />,
+      },
+      {
+        id: 'whole-run',
+        title: 'At a feature’s stop',
+        description:
+          'The feature’s run stopped on its Checks, shown on its story’s page. “Move on to” lists the feature’s later steps under the feature’s name, then “Whole run”: the story’s later feature, Fix, Checks, Code review and Sign-off. It starts on the feature’s nearest step.',
+        render: () =>
+          frame(<Stop run={HAND_FINISH_FEATURE_RUN} whole={HAND_FINISH_STORY_RUN} start="form" />),
+      },
+      {
+        id: 'whole-run-only',
+        title: 'Nothing left in the feature',
+        description:
+          'Stopped at the feature’s last step, only the whole run’s steps are left, and the list starts on the story’s next feature.',
+        render: () =>
+          frame(
+            <Stop run={HAND_FINISH_FEATURE_LAST_RUN} whole={HAND_FINISH_STORY_RUN} start="form" />,
+          ),
+      },
+      {
+        id: 'whole-run-asked',
+        title: 'A whole-run step asked first',
+        description:
+          'On the story’s page with the whole run’s Checks picked: the confirm names the feature marked done at the commit, the story’s Checks moved to, and the story’s steps in between that are skipped.',
+        overlay: true,
+        render: () => <HandFinishWholeFlow confirmed={false} />,
+      },
+      {
+        id: 'whole-run-sending',
+        title: 'A whole-run step confirmed',
+        description:
+          'The host never answers here. The story reads running at its Checks at once. Under the page: what was sent — to the story run, not the feature’s, with the story’s stop.',
+        render: () => <HandFinishWholeFlow confirmed />,
       },
       {
         id: 'refused',
