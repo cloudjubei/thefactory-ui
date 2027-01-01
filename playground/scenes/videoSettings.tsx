@@ -12,18 +12,25 @@ const OK: VideoToolCheck[] = [
   { id: 'ffprobe', present: true },
   { id: 'whisper', present: true },
   { id: 'models', present: true },
+  { id: 'yt-dlp', present: true },
 ]
 
 const NO_FFMPEG: VideoToolCheck = { id: 'ffmpeg', present: false, fix: VIDEO_TOOL_FIXES.ffmpeg }
 const NO_FFPROBE: VideoToolCheck = { id: 'ffprobe', present: false, fix: VIDEO_TOOL_FIXES.ffprobe }
 const NO_WHISPER: VideoToolCheck = { id: 'whisper', present: false, fix: VIDEO_TOOL_FIXES.whisper }
 const NO_MODELS: VideoToolCheck = { id: 'models', present: false, fix: VIDEO_TOOL_FIXES.models }
+const NO_YTDLP: VideoToolCheck = { id: 'yt-dlp', present: false, fix: VIDEO_TOOL_FIXES.ytdlp }
 
 function machine(...missing: VideoToolCheck[]): VideoToolsReadiness {
   const checks = OK.map((check) => missing.find((m) => m.id === check.id) ?? check)
   const has = (id: string) => !!checks.find((c) => c.id === id)?.present
   const canDigest = has('ffmpeg') && has('ffprobe')
-  return { canDigest, canTranscribe: canDigest && has('whisper') && has('models'), checks }
+  return {
+    canDigest,
+    canTranscribe: canDigest && has('whisper') && has('models'),
+    canFetch: has('yt-dlp'),
+    checks,
+  }
 }
 
 const INSTALL_OUTPUT = [
@@ -107,6 +114,12 @@ export const VIDEO_SETTINGS_SCENES: Scene[] = [
         title: 'Stills only',
         description: 'Videos work; agents see them but do not hear them.',
         render: () => <Panel state={STILLS_ONLY} />,
+      },
+      {
+        id: 'web-clips-missing',
+        title: 'Clips from the web missing',
+        description: 'Videos work; yt-dlp is only needed to fetch videos from a link.',
+        render: () => <Panel state={machine(NO_YTDLP)} />,
       },
       {
         id: 'models-missing',

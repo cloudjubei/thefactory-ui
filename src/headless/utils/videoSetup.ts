@@ -343,6 +343,14 @@ export function videoSetupView(
       tone: hears ? 'done' : 'working',
       rows: [whisperRow(readiness, jobs.install.whisper), modelsRow(readiness, jobs.models)],
     },
+    {
+      id: 'web',
+      title: VIDEO_SETUP_TEXT.webTitle,
+      note: VIDEO_SETUP_TEXT.webNote,
+      badge: readiness.canFetch ? VIDEO_SETUP_TEXT.ready : VIDEO_SETUP_TEXT.missing,
+      tone: readiness.canFetch ? 'done' : 'empty',
+      rows: [installRow('yt-dlp', checkOf(readiness, 'yt-dlp'), 'yt-dlp', jobs.install['yt-dlp'])],
+    },
   ]
   const ready = canDigest && canTranscribe
   return {

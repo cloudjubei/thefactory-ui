@@ -8,6 +8,7 @@ export const VIDEO_SETUP_ROW_LABELS: Record<VideoToolId, string> = {
   ffprobe: 'ffprobe',
   whisper: 'whisper.cpp',
   models: 'Speech models',
+  'yt-dlp': 'yt-dlp',
 }
 
 export const VIDEO_SETUP_TEXT = {
@@ -38,6 +39,8 @@ export const VIDEO_SETUP_TEXT = {
   stillsNote: 'Every video needs these.',
   transcriptTitle: 'Transcript',
   transcriptNote: 'Without these, agents see the video but not what was said.',
+  webTitle: 'Clips from the web',
+  webNote: 'Only needed to fetch videos from a link.',
   agentNote: 'An agent goes through what is missing and runs each step. It asks before installing.',
   agentStarting: 'Starting…',
   modelsNote: (megabytes: number) => `About ${megabytes} MB, once. Then everything runs offline.`,

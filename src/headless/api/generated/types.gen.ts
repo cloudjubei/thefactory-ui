@@ -105628,7 +105628,7 @@ export type GetVideoSetupResponses = {
     checks: Array<VideoToolCheck>
     runningJobs: Array<{
       kind: 'install' | 'models'
-      tool?: 'ffmpeg' | 'whisper'
+      tool?: 'ffmpeg' | 'whisper' | 'yt-dlp'
       /**
        * The end of what an install printed.
        */
@@ -105643,7 +105643,7 @@ export type GetVideoSetupResponse = GetVideoSetupResponses[keyof GetVideoSetupRe
 
 export type InstallVideoSetupToolData = {
   body: {
-    tool: 'ffmpeg' | 'whisper'
+    tool: 'ffmpeg' | 'whisper' | 'yt-dlp'
   }
   path?: never
   query?: never
@@ -105685,7 +105685,7 @@ export type StopVideoSetupJobData = {
   body:
     | {
         kind: 'install'
-        tool: 'ffmpeg' | 'whisper'
+        tool: 'ffmpeg' | 'whisper' | 'yt-dlp'
       }
     | {
         kind: 'models'

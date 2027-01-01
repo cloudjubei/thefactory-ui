@@ -22,19 +22,26 @@ const OK: VideoToolCheck[] = [
   { id: 'ffprobe', present: true },
   { id: 'whisper', present: true },
   { id: 'models', present: true },
+  { id: 'yt-dlp', present: true },
 ]
 
 function readiness(...missing: VideoToolCheck[]): VideoToolsReadiness {
   const checks = OK.map((check) => missing.find((m) => m.id === check.id) ?? check)
   const has = (id: string) => !!checks.find((c) => c.id === id)?.present
   const canDigest = has('ffmpeg') && has('ffprobe')
-  return { canDigest, canTranscribe: canDigest && has('whisper') && has('models'), checks }
+  return {
+    canDigest,
+    canTranscribe: canDigest && has('whisper') && has('models'),
+    canFetch: has('yt-dlp'),
+    checks,
+  }
 }
 
 const NO_FFMPEG: VideoToolCheck = { id: 'ffmpeg', present: false, fix: VIDEO_TOOL_FIXES.ffmpeg }
 const NO_FFPROBE: VideoToolCheck = { id: 'ffprobe', present: false, fix: VIDEO_TOOL_FIXES.ffprobe }
 const NO_WHISPER: VideoToolCheck = { id: 'whisper', present: false, fix: VIDEO_TOOL_FIXES.whisper }
 const NO_MODELS: VideoToolCheck = { id: 'models', present: false, fix: VIDEO_TOOL_FIXES.models }
+const NO_YTDLP: VideoToolCheck = { id: 'yt-dlp', present: false, fix: VIDEO_TOOL_FIXES.ytdlp }
 
 function rowOf(
   state: VideoToolsReadiness,
@@ -56,20 +63,46 @@ describe('videoSetupView', () => {
       canAskAgent: false,
       ready: true,
     })
-    expect(view.groups.map((g) => g.badge)).toEqual(['Ready', 'Ready'])
+    expect(view.groups.map((g) => g.badge)).toEqual(['Ready', 'Ready', 'Ready'])
   })
 
   it('reads No transcript when only stills work', () => {
     const view = videoSetupView(readiness(NO_WHISPER, NO_MODELS), NO_VIDEO_SETUP_JOBS)
     expect(view.overall).toEqual({ label: 'No transcript', tone: 'working' })
     expect(view.canAskAgent).toBe(true)
-    expect(view.groups.map((g) => g.badge)).toEqual(['Ready', 'Missing'])
+    expect(view.groups.map((g) => g.badge)).toEqual(['Ready', 'Missing', 'Ready'])
   })
 
   it('reads Not set up without ffmpeg, even if the transcript side is there', () => {
     const view = videoSetupView(readiness(NO_FFMPEG, NO_FFPROBE), NO_VIDEO_SETUP_JOBS)
     expect(view.overall).toEqual({ label: 'Not set up', tone: 'stuck' })
-    expect(view.groups.map((g) => g.badge)).toEqual(['Missing', 'Ready'])
+    expect(view.groups.map((g) => g.badge)).toEqual(['Missing', 'Ready', 'Ready'])
+  })
+
+  it('keeps Ready without yt-dlp, which only fetches clips from a web link', () => {
+    const view = videoSetupView(readiness(NO_YTDLP), NO_VIDEO_SETUP_JOBS)
+    expect(view.overall).toEqual({ label: 'Ready', tone: 'done' })
+    expect(view.ready).toBe(true)
+    expect(view.groups.map((g) => [g.id, g.badge, g.tone])).toEqual([
+      ['stills', 'Ready', 'done'],
+      ['transcript', 'Ready', 'done'],
+      ['web', 'Missing', 'empty'],
+    ])
+  })
+
+  it('offers to install yt-dlp and shows it under way', () => {
+    expect(rowOf(readiness(NO_YTDLP), 'yt-dlp')).toEqual({
+      id: 'yt-dlp',
+      label: 'yt-dlp',
+      state: 'missing',
+      action: { kind: 'install', tool: 'yt-dlp', label: 'Install' },
+    })
+    const jobs = beginVideoInstall(NO_VIDEO_SETUP_JOBS, 'yt-dlp')
+    expect(rowOf(readiness(NO_YTDLP), 'yt-dlp', jobs)).toMatchObject({
+      state: 'busy',
+      status: 'Installing…',
+      stop: { target: { kind: 'install', tool: 'yt-dlp' }, label: 'Stop install of yt-dlp' },
+    })
   })
 
   it('groups the pieces by what they give', () => {
@@ -77,6 +110,7 @@ describe('videoSetupView', () => {
     expect(view.groups.map((g) => [g.id, g.rows.map((r) => r.id)])).toEqual([
       ['stills', ['ffmpeg', 'ffprobe']],
       ['transcript', ['whisper', 'models']],
+      ['web', ['yt-dlp']],
     ])
   })
 

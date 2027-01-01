@@ -11228,7 +11228,7 @@ export const getVideoSetup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Install ffmpeg or whisper.cpp with a fixed command, in the background; its output comes on `videoSetup:progress`.
+ * Install ffmpeg, whisper.cpp or yt-dlp with a fixed command, in the background; its output comes on `videoSetup:progress`.
  */
 export const installVideoSetupTool = <ThrowOnError extends boolean = false>(
   options: Options<InstallVideoSetupToolData, ThrowOnError>,

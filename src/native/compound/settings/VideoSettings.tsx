@@ -1,3 +1,4 @@
+import type { VideoInstallableTool } from 'thefactory-video'
 import { Text, View } from 'react-native'
 
 import {
@@ -24,7 +25,7 @@ export interface VideoSettingsPanelProps {
   agentError?: string
   agentStarting?: boolean
   onRecheck: () => void
-  onInstall: (tool: 'ffmpeg' | 'whisper') => void
+  onInstall: (tool: VideoInstallableTool) => void
   onDownloadModels: () => void
   onStop: (target: VideoSetupStopTarget) => void
   onAskAgent: () => void
@@ -37,7 +38,7 @@ function SetupRow({
   onStop,
 }: {
   row: VideoSetupRow
-  onInstall: (tool: 'ffmpeg' | 'whisper') => void
+  onInstall: (tool: VideoInstallableTool) => void
   onDownloadModels: () => void
   onStop: (target: VideoSetupStopTarget) => void
 }) {

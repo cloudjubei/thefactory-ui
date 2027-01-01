@@ -89,7 +89,7 @@ export type VideoSetupRow = {
 }
 
 export type VideoSetupGroup = {
-  id: 'stills' | 'transcript'
+  id: 'stills' | 'transcript' | 'web'
   title: string
   note: string
   badge: string

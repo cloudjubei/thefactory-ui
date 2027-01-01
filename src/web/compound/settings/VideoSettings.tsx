@@ -1,3 +1,4 @@
+import type { VideoInstallableTool } from 'thefactory-video'
 import {
   VIDEO_SETUP_TEXT,
   useVideoSetup,
@@ -20,7 +21,7 @@ export type VideoSettingsPanelProps = {
   agentError?: string
   agentStarting?: boolean
   onRecheck: () => void
-  onInstall: (tool: 'ffmpeg' | 'whisper') => void
+  onInstall: (tool: VideoInstallableTool) => void
   onDownloadModels: () => void
   onStop: (target: VideoSetupStopTarget) => void
   onAskAgent: () => void
@@ -35,7 +36,7 @@ function SetupRow({
   onStop,
 }: {
   row: VideoSetupRow
-  onInstall: (tool: 'ffmpeg' | 'whisper') => void
+  onInstall: (tool: VideoInstallableTool) => void
   onDownloadModels: () => void
   onStop: (target: VideoSetupStopTarget) => void
 }) {
