@@ -17,6 +17,7 @@ import type {
   MachineToolFlowView,
   MachineToolRowView,
 } from './machineToolsSettingsTypes'
+import { formatBytes } from './path'
 
 const ENDED = new Set(['done', 'failed'])
 
@@ -91,6 +92,20 @@ function flowTitle(row: MachineToolRow, update: MachineToolUpdate | undefined): 
   return `${verb} ${row.name}${to ? ` ${to}` : ''}`
 }
 
+function diskView(
+  row: MachineToolRow,
+): Pick<MachineToolFlowView, 'disk' | 'diskShort' | 'primaryDisabled'> {
+  if (row.updateKind !== 'command') return {}
+  const download = formatBytes(row.downloadBytes)
+  const free = formatBytes(row.freeBytes)
+  const parts = [...(download ? [FLOW.download(download)] : []), ...(free ? [FLOW.free(free)] : [])]
+  const short = formatBytes(row.spaceShortBytes)
+  return {
+    ...(parts.length > 0 ? { disk: parts.join(FLOW.diskSeparator) } : {}),
+    ...(short ? { diskShort: FLOW.diskShort(short), primaryDisabled: true } : {}),
+  }
+}
+
 /**
  * What the update dialog shows: the confirm before it starts, then the
  * update as it goes — waiting for the person in the App Store, installing,
@@ -108,6 +123,7 @@ export function machineToolFlowView(
       title,
       lines: appStore ? FLOW.appStoreLines(row.name) : FLOW.commandLines(row.name),
       ...(row.command ? { command: row.command } : {}),
+      ...diskView(row),
       checks: [],
       primaryLabel: appStore ? FLOW.openStore : FLOW.installButton,
       secondaryLabel: FLOW.cancel,
@@ -178,6 +194,7 @@ export function machineToolFlowView(
         chip: { label: FLOW.failedChip, tone: 'stuck' },
         lines: update.error ? [update.error] : [],
         ...command,
+        ...diskView(row),
         checks: [],
         primaryLabel: FLOW.tryAgain,
         secondaryLabel: FLOW.close,

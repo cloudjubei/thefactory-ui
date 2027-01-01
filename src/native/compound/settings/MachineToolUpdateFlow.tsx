@@ -20,7 +20,7 @@ export function MachineToolUpdateFlow({
   onPrimary,
   onSecondary,
 }: MachineToolUpdateFlowProps) {
-  const { theme } = useNativeTheme()
+  const { theme, status } = useNativeTheme()
   const body = { fontSize: 14, color: theme.text.primary }
   return (
     <View testID={`machine-tool-flow-${view.step}`} style={{ gap: nativeSpace[3] }}>
@@ -51,6 +51,16 @@ export function MachineToolUpdateFlow({
             {view.command}
           </Text>
         </View>
+      ) : null}
+      {view.disk ? (
+        <Text testID="machine-tool-flow-disk" style={{ fontSize: 14, color: theme.text.secondary }}>
+          {view.disk}
+        </Text>
+      ) : null}
+      {view.diskShort ? (
+        <Text accessibilityRole="alert" style={{ fontSize: 14, color: status.stuck.softFg }}>
+          {view.diskShort}
+        </Text>
       ) : null}
       {view.percent !== undefined ? (
         <View
@@ -91,7 +101,11 @@ export function MachineToolUpdateFlow({
         </View>
       ))}
       <View style={{ gap: nativeSpace[2] }}>
-        {view.primaryLabel ? <Button onPress={onPrimary}>{view.primaryLabel}</Button> : null}
+        {view.primaryLabel ? (
+          <Button onPress={onPrimary} disabled={!!view.primaryDisabled}>
+            {view.primaryLabel}
+          </Button>
+        ) : null}
         <Button variant="secondary" onPress={onSecondary}>
           {view.secondaryLabel}
         </Button>

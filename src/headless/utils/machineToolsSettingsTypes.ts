@@ -52,11 +52,17 @@ export interface MachineToolFlowView {
   lines: string[]
   /** The command a command update runs. */
   command?: string
+  /** What a command update downloads against the free disk, e.g. `Download 62.8 MB · 120 GB free on this Mac`. */
+  disk?: string
+  /** How much more to free before the update can start, while the disk is too small. */
+  diskShort?: string
   /** How far a command update is. */
   percent?: number
   /** The last line a command update printed. */
   lastLine?: string
   checks: MachineToolFlowCheck[]
   primaryLabel?: string
+  /** The primary button is shown but held, while the disk is too small. */
+  primaryDisabled?: boolean
   secondaryLabel: string
 }

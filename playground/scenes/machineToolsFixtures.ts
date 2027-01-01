@@ -1,4 +1,5 @@
 import type { MachineToolRow, MachineToolUpdate } from 'thefactory-tools/types'
+import { MACHINE_TOOLS_SETTINGS } from 'thefactory-ui/headless'
 
 /** Xcode as Apple's ITMS-90725 warning left it: 26.2 here, Xcode 27 required from April 2027. */
 export const XCODE_REQUIRED: MachineToolRow = {
@@ -38,6 +39,15 @@ export const PLATFORM_OUT_OF_DATE: MachineToolRow = {
   state: 'out-of-date',
   updateKind: 'command',
   command: PLATFORM_COMMAND,
+  downloadBytes: 65_878_410,
+  freeBytes: 120 * 1024 ** 3,
+}
+
+/** The same platform update on a Mac with too little free space: held until more is freed. */
+export const PLATFORM_DISK_SHORT: MachineToolRow = {
+  ...PLATFORM_OUT_OF_DATE,
+  freeBytes: 80 * 1024 ** 2,
+  spaceShortBytes: 65_878_410 * 3 - 80 * 1024 ** 2,
 }
 
 export const JDK_UP_TO_DATE: MachineToolRow = {
@@ -74,6 +84,8 @@ export const PLATFORM_UP_TO_DATE: MachineToolRow = {
   state: 'up-to-date',
   updateKind: undefined,
   command: undefined,
+  downloadBytes: undefined,
+  freeBytes: undefined,
 }
 
 export const XCODE_NOT_INSTALLED: MachineToolRow = {
@@ -176,3 +188,165 @@ export const PLATFORM_FAILED: MachineToolUpdate = {
   error:
     'Warning: License for package Android SDK Platform 36 not accepted.\nAccept it in Android Studio (Settings → Android SDK), then try again.',
 }
+
+/** One state of the Tools tab, the same on web and native. */
+export interface MachineToolsTabState {
+  id: string
+  title: string
+  description: string
+  rows: MachineToolRow[] | undefined
+  updates?: Record<string, MachineToolUpdate>
+  owner?: 'project' | 'group'
+  loadError?: string
+}
+
+/** One step of an update's dialog, the same on web and native. */
+export interface MachineToolUpdateState {
+  id: string
+  title: string
+  description: string
+  row: MachineToolRow
+  update?: MachineToolUpdate
+}
+
+const ALL_STATES: MachineToolRow[] = [
+  XCODE_REQUIRED,
+  RUNTIME_COMES_WITH,
+  PLATFORM_OUT_OF_DATE,
+  JDK_UP_TO_DATE,
+]
+
+export const MACHINE_TOOLS_TAB_STATES: readonly MachineToolsTabState[] = [
+  {
+    id: 'required-by-apple',
+    title: 'Required by Apple',
+    description:
+      'Apple’s ITMS-90725 warning in the last upload asked for Xcode 27 from April 2027: Xcode is “Required by Apple” with Update Xcode, its simulator runtime “Comes with Xcode”, an Android platform is out of date, the JDK is fine.',
+    rows: ALL_STATES,
+  },
+  {
+    id: 'up-to-date',
+    title: 'Everything up to date',
+    description: 'Just what this Mac has; no buttons.',
+    rows: [XCODE_UP_TO_DATE, RUNTIME_UP_TO_DATE, PLATFORM_UP_TO_DATE, JDK_UP_TO_DATE],
+  },
+  {
+    id: 'not-installed',
+    title: 'Not installed',
+    description:
+      'Xcode installs from the App Store; the Android platform the build compiles against installs with sdkmanager; a missing JDK says what to do instead of a button.',
+    rows: [XCODE_NOT_INSTALLED, PLATFORM_NOT_INSTALLED, JDK_NOT_INSTALLED],
+  },
+  {
+    id: 'group',
+    title: 'On a group',
+    description: 'Every member project’s tools on one list, each with the projects that use it.',
+    rows: ALL_STATES,
+    owner: 'group',
+  },
+  {
+    id: 'updating',
+    title: 'Updates going',
+    description:
+      'An update going shows on its row: Waiting for you (App Store), Updating with how far, Checking while the checks run again. Open shows its dialog.',
+    rows: ALL_STATES,
+    updates: { xcode: XCODE_WAITING, androidSdkPlatform: PLATFORM_UPDATING },
+  },
+  {
+    id: 'checking',
+    title: 'Checks running again',
+    description: 'The new Xcode was found; the checks that use it run again.',
+    rows: [XCODE_REQUIRED, RUNTIME_COMES_WITH],
+    updates: { xcode: XCODE_CHECKING },
+  },
+  {
+    id: 'failed',
+    title: 'Update failed',
+    description: 'The row says so until it is tried again from its button.',
+    rows: [PLATFORM_OUT_OF_DATE],
+    updates: { androidSdkPlatform: PLATFORM_FAILED },
+  },
+  {
+    id: 'loading',
+    title: 'Checking this Mac',
+    description: 'Before the probes answer.',
+    rows: undefined,
+  },
+  {
+    id: 'load-failed',
+    title: 'Could not read',
+    description: 'With Try again.',
+    rows: undefined,
+    loadError: MACHINE_TOOLS_SETTINGS.loadFailed,
+  },
+  {
+    id: 'empty',
+    title: 'Nothing needed',
+    description: 'A project whose checks and deployments need no tool Overseer checks.',
+    rows: [],
+  },
+]
+
+export const MACHINE_TOOL_UPDATE_STATES: readonly MachineToolUpdateState[] = [
+  {
+    id: 'confirm-app-store',
+    title: '1 · Confirm (App Store)',
+    description: 'Cancel / Open the App Store. No download size: the App Store shows it.',
+    row: XCODE_REQUIRED,
+  },
+  {
+    id: 'confirm-command',
+    title: '1 · Confirm (sdkmanager)',
+    description: `The exact command, ${PLATFORM_COMMAND}, and the download against the free disk.`,
+    row: PLATFORM_OUT_OF_DATE,
+  },
+  {
+    id: 'confirm-disk-short',
+    title: '1 · Confirm, too little disk',
+    description:
+      'The download unpacks into more than this Mac has free: Install is held, with how much more to free.',
+    row: PLATFORM_DISK_SHORT,
+  },
+  {
+    id: 'waiting',
+    title: '2 · Waiting for you',
+    description: 'The App Store page is open; Overseer watches for the new version.',
+    row: XCODE_REQUIRED,
+    update: XCODE_WAITING,
+  },
+  {
+    id: 'updating',
+    title: '2 · Installing',
+    description: 'An sdkmanager install with how far it is and its last line.',
+    row: PLATFORM_OUT_OF_DATE,
+    update: PLATFORM_UPDATING,
+  },
+  {
+    id: 'checking',
+    title: '2 · Checks running again',
+    description: 'Xcode 27.0 found.',
+    row: XCODE_REQUIRED,
+    update: XCODE_CHECKING,
+  },
+  {
+    id: 'done',
+    title: '3 · Done',
+    description: 'The new version and the checks that ran again with their result.',
+    row: XCODE_UP_TO_DATE,
+    update: XCODE_DONE,
+  },
+  {
+    id: 'done-no-checks',
+    title: '3 · Done, no checks',
+    description: 'No check of the project uses the tool.',
+    row: XCODE_UP_TO_DATE,
+    update: XCODE_DONE_NO_CHECKS,
+  },
+  {
+    id: 'failed',
+    title: 'Failed',
+    description: 'Why, with Try again.',
+    row: PLATFORM_OUT_OF_DATE,
+    update: PLATFORM_FAILED,
+  },
+]

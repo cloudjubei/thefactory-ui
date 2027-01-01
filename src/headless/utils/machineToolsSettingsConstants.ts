@@ -88,4 +88,8 @@ export const MACHINE_TOOL_FLOW = {
   noChecks: 'No checks use it, so none ran again.',
   checksFailed: (error: string) => `The checks could not run again: ${error}`,
   failedChip: 'Failed',
+  download: (size: string) => `Download ${size}`,
+  free: (size: string) => `${size} free on this Mac`,
+  diskSeparator: ' · ',
+  diskShort: (size: string) => `Free ${size} more on this Mac to install it.`,
 } as const

@@ -38,6 +38,7 @@ describe('showcase registry', () => {
     expect(scene('machine-tool-update')?.states.map((s) => s.id)).toEqual([
       'confirm-app-store',
       'confirm-command',
+      'confirm-disk-short',
       'waiting',
       'updating',
       'checking',
@@ -62,6 +63,13 @@ describe('showcase registry', () => {
     expect(markup('machine-tools-settings', 'updating')).toContain('Waiting for you')
     expect(markup('machine-tool-update', 'confirm-app-store')).toContain('Open the App Store')
     expect(markup('machine-tool-update', 'confirm-command')).toContain('platforms;android-36')
+    expect(markup('machine-tool-update', 'confirm-command')).toContain(
+      'Download 62.8 MB · 120 GB free on this Mac',
+    )
+    const short = markup('machine-tool-update', 'confirm-disk-short')
+    expect(short).toContain('Free 108.5 MB more on this Mac to install it.')
+    expect(short).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Install/)
+    expect(markup('machine-tool-update', 'confirm-app-store')).not.toContain('free on this Mac')
     expect(markup('machine-tool-update', 'waiting')).toContain('Open the App Store again')
     expect(markup('machine-tool-update', 'done')).toContain('Unit tests')
     for (const id of ['machine-tools-settings', 'machine-tool-update']) {

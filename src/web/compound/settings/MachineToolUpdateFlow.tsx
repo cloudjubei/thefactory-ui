@@ -34,6 +34,16 @@ export function MachineToolUpdateFlow({
           {view.command}
         </pre>
       ) : null}
+      {view.disk ? (
+        <div className="text-sm text-(--text-secondary)" data-testid="machine-tool-flow-disk">
+          {view.disk}
+        </div>
+      ) : null}
+      {view.diskShort ? (
+        <div className="text-sm text-(--status-stuck-soft-fg)" role="alert">
+          {view.diskShort}
+        </div>
+      ) : null}
       {view.percent !== undefined ? (
         <div
           className="h-2 overflow-hidden rounded-full bg-(--surface-muted)"
@@ -71,7 +81,11 @@ export function MachineToolUpdateFlow({
         <Button variant="secondary" onClick={onSecondary}>
           {view.secondaryLabel}
         </Button>
-        {view.primaryLabel ? <Button onClick={onPrimary}>{view.primaryLabel}</Button> : null}
+        {view.primaryLabel ? (
+          <Button onClick={onPrimary} disabled={!!view.primaryDisabled}>
+            {view.primaryLabel}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

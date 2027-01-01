@@ -21815,6 +21815,14 @@ export type MachineToolProbeKind =
 
 export type MachineToolProgramPath = string
 
+export type MachineToolDownloadSource = 'android-repository'
+
+export type MachineToolDownloadSpec = {
+  source: MachineToolDownloadSource
+  packages: Array<string>
+  installsInto: MachineToolProgramPath
+}
+
 export type MachineToolUpdateSpec =
   | {
       kind: 'app-store'
@@ -21825,11 +21833,27 @@ export type MachineToolUpdateSpec =
       kind: 'command'
       programPaths: Array<MachineToolProgramPath>
       args: Array<string>
+      download?: {
+        source: MachineToolDownloadSource
+        packages: Array<string>
+        installsInto: MachineToolProgramPath
+      }
     }
   | {
       kind: 'manual'
       hint: string
     }
+
+export type MachineToolDownload = {
+  source: MachineToolDownloadSource
+  packages: Array<string>
+  installsInto: string
+}
+
+export type MachineToolDisk = {
+  downloadBytes?: number
+  freeBytes?: number
+}
 
 export type MachineToolUpdateKind = 'app-store' | 'command'
 
@@ -21923,6 +21947,9 @@ export type MachineToolRow = {
   updateKind?: 'app-store' | 'command'
   command?: string
   hint?: string
+  downloadBytes?: number
+  freeBytes?: number
+  spaceShortBytes?: number
 }
 
 export type MachineToolsOwner =
@@ -61889,6 +61916,7 @@ export type MotionTrackSample = {
   centre: MotionPoint
   size: number
   orientationDeg?: number
+  elongation?: number
   confidence: number
   outlineResidual?: number
   markings?: {
@@ -62038,6 +62066,24 @@ export type MotionBounceSpec = {
   tangentRatio: number
 }
 
+export type MotionDropSpec = {
+  start: MotionPoint
+  velocity: MotionPoint
+  gravity: number
+  radius: number
+  restitution: number
+  alongRatio?: number
+  floor?: number
+  restSpeed?: number
+}
+
+export type MotionDropBounce = {
+  timeSec: number
+  speedIn: number
+  speedOut: number
+  x: number
+}
+
 export type MotionCollisionSpec = {
   start: MotionPoint
   velocity: MotionPoint
@@ -62126,6 +62172,397 @@ export type MotionReportFiles = {
   json: string
   samplesCsv: string
   eventsCsv: string
+}
+
+export type MotionGrey = {
+  width: number
+  height: number
+  data: unknown
+  histogram: Array<number>
+}
+
+export type MotionFrameFeatures = {
+  index: number
+  timeSec: number
+  difference: number
+  shift: MotionPoint
+  alignedDifference: number
+  movingShare: number
+  histogramChange: number
+  edgeWidthPx: number
+  mixShare?: number
+}
+
+export type MotionScreenSeverity = 'fine' | 'doubt' | 'fail'
+
+export type MotionScreenCheck =
+  | 'cuts'
+  | 'camera'
+  | 'moving'
+  | 'timing'
+  | 'repeats'
+  | 'retimed'
+  | 'blur'
+  | 'resolution'
+  | 'object-size'
+  | 'view'
+  | 'text'
+  | 'capture'
+
+export type MotionScreenReason = {
+  check: MotionScreenCheck
+  severity: MotionScreenSeverity
+  text: string
+}
+
+export type MotionClipStretch = {
+  fromSec: number
+  toSec: number
+  frames: number
+  steady: boolean
+  cameraPxPerSec: number
+}
+
+export type MotionRetimedStretch = {
+  fromSec: number
+  toSec: number
+  kind: 'repeats' | 'mixes'
+  slowdown?: number
+}
+
+export type MotionClipTiming = {
+  frames: number
+  durationSec: number
+  stepSec: number
+  fps: number
+  unevenShare: number
+  repeatShare: number
+  mixShare: number
+  retimed: Array<MotionRetimedStretch>
+}
+
+export type MotionClipSegment = {
+  fromSec: number
+  toSec: number
+  frames: number
+  peakMovingShare: number
+  score: number
+  reasons: Array<MotionScreenReason>
+}
+
+export type MotionView = {
+  offSquareDeg: number
+  squash: number
+  pixelsPerUnit: number
+}
+
+export type VideoTextLine = {
+  text: string
+  confidence: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type MotionTimedText = {
+  timeSec: number
+  lines: Array<VideoTextLine>
+}
+
+export type MotionScreenText =
+  | {
+      state: 'done'
+      lines: Array<MotionTimedText>
+    }
+  | {
+      state: 'not-set-up' | 'failed' | 'stopped'
+    }
+
+export type MotionSegmentOptions = {
+  minSec?: number
+  maxSec?: number
+  padSec?: number
+  gapSec?: number
+}
+
+export type MotionScreenInput = {
+  frameSize: MotionFrameSize
+  readSize: MotionFrameSize
+  plane?: {
+    imageToPlane: MotionMatrix
+    planeToImage: MotionMatrix
+    distortion?: {
+      k1: number
+      centre: MotionPoint
+      radius: number
+    }
+    residuals: Array<MotionPlaneResidual>
+    rmsError: number
+    maxError: number
+    heightPerPixel?: number
+  }
+  objectSize?: number
+  objectPx?: number
+  area?: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  text?:
+    | {
+        state: 'done'
+        lines: Array<MotionTimedText>
+      }
+    | {
+        state: 'not-set-up' | 'failed' | 'stopped'
+      }
+  capture?: {
+    fps: number
+    source: string
+    playbackFps?: number
+  }
+  segments?: {
+    minSec?: number
+    maxSec?: number
+    padSec?: number
+    gapSec?: number
+  }
+}
+
+export type MotionScreening = {
+  score: number
+  verdict: 'measurable' | 'doubtful' | 'not-measurable'
+  reasons: Array<MotionScreenReason>
+  frameSize: MotionFrameSize
+  readSize: MotionFrameSize
+  timing: MotionClipTiming
+  cutsSec: Array<number>
+  stretches: Array<MotionClipStretch>
+  segments: Array<MotionClipSegment>
+  edgeWidthPx: number
+  view?: {
+    offSquareDeg: number
+    squash: number
+    pixelsPerUnit: number
+  }
+  objectPx?: number
+  textOver?: Array<MotionTimedText>
+}
+
+export type ScreenMotionClipOptions = {
+  plane?: {
+    imageToPlane: MotionMatrix
+    planeToImage: MotionMatrix
+    distortion?: {
+      k1: number
+      centre: MotionPoint
+      radius: number
+    }
+    residuals: Array<MotionPlaneResidual>
+    rmsError: number
+    maxError: number
+    heightPerPixel?: number
+  }
+  objectSize?: number
+  objectPx?: number
+  area?: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  capture?: {
+    fps: number
+    source: string
+    playbackFps?: number
+  }
+  segments?: {
+    minSec?: number
+    maxSec?: number
+    padSec?: number
+    gapSec?: number
+  }
+} & {
+  section?: {
+    fromSec: number
+    toSec: number
+  }
+  width?: number
+  readText?: boolean
+  textFrames?: number
+  signal?: unknown
+}
+
+export type MotionCaptureEvidence = {
+  kind: 'rate-label' | 'slowdown-label' | 'frame-counter' | 'clock'
+  text: string
+  timeSec: number
+}
+
+export type MotionCaptureReading =
+  | {
+      state: 'found'
+      capture?: {
+        fps: number
+        source: string
+        playbackFps?: number
+      }
+      timeScale?: number
+      evidence: Array<MotionCaptureEvidence>
+    }
+  | {
+      state: 'unknown'
+      reason: string
+      evidence: Array<MotionCaptureEvidence>
+    }
+
+export type ReadMotionTextOptions = {
+  longEdge?: number
+  cacheDir?: string
+  signal?: unknown
+}
+
+export type MotionFallTiming = {
+  timeScale: number
+  timeScaleSpread: number
+  clipAcceleration: number
+  frames: number
+}
+
+export type MotionHeightSample = {
+  frame: number
+  timeSec: number
+  height: number
+  x: number
+}
+
+export type MotionFlight = {
+  fromSec: number
+  toSec: number
+  frames: number
+  apexSec: number
+  apexHeight: number
+  apexHeightSpread: number
+  acceleration: number
+  accelerationSpread: number
+}
+
+export type MotionSurfaceBounce = {
+  timeSec: number
+  timeSpreadSec: number
+  height: number
+  x: number
+  speedIn: number
+  speedOut: number
+  speedInSpread: number
+  speedOutSpread: number
+  restitution: number
+  restitutionSpread: number
+  restitutionFromHeights?: number
+  restitutionFromHeightsSpread?: number
+  restitutionFromTimes?: number
+  restitutionFromTimesSpread?: number
+  alongRatio?: number
+}
+
+export type MotionBounceOptions = {
+  surface?: {
+    from: MotionPoint
+    to: MotionPoint
+  }
+  minFlightFrames?: number
+  gravity?: number
+  timeScale?: number
+}
+
+export type MotionBounceReport = {
+  id: string
+  heights: Array<MotionHeightSample>
+  flights: Array<MotionFlight>
+  bounces: Array<MotionSurfaceBounce>
+  restitution?: number
+  restitutionSpread?: number
+  fallTiming?: {
+    timeScale: number
+    timeScaleSpread: number
+    clipAcceleration: number
+    frames: number
+  }
+  heightNoise: number
+}
+
+export type MotionOrientationSource = 'axis' | 'markings'
+
+export type MotionOrientationSample = {
+  frame: number
+  timeSec: number
+  angleDeg: number
+  angleSpreadDeg: number
+  turnDegPerSec: number
+  turnSpreadDegPerSec: number
+}
+
+export type MotionOrientationOptions = {
+  source?: 'axis' | 'markings'
+  smoothingFrames?: number
+  timeScale?: number
+}
+
+export type MotionOrientationReport = {
+  id: string
+  source: MotionOrientationSource
+  periodDeg: number
+  samples: Array<MotionOrientationSample>
+}
+
+export type MotionTimedPoint = {
+  timeSec: number
+  x: number
+  y: number
+}
+
+export type MotionComparisonPath = {
+  label: string
+  measured: Array<MotionTimedPoint>
+  predicted?: Array<MotionTimedPoint>
+  size?: number
+}
+
+export type MotionComparisonInput = {
+  plane: MotionPlane
+  paths: Array<MotionComparisonPath>
+  untilSec?: number
+  legend?: {
+    measured: string
+    predicted: string
+  }
+  colours?: {
+    measured: MotionColour
+    predicted: MotionColour
+  }
+  minWidth?: number
+}
+
+export type WriteMotionComparisonOptions = {
+  frame: number
+  frames?: {
+    section?: {
+      fromSec: number
+      toSec: number
+    }
+    crop?: {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    width?: number
+    dropRepeats?: boolean
+    signal?: unknown
+  }
+  signal?: unknown
 }
 
 export type PositionError = {
@@ -62416,15 +62853,6 @@ export type VideoCloseUpsKept = {
     from: string
     to: string
   }>
-}
-
-export type VideoTextLine = {
-  text: string
-  confidence: number
-  x: number
-  y: number
-  w: number
-  h: number
 }
 
 export type VideoTextPage = {
@@ -106002,6 +106430,9 @@ export type ListProjectMachineToolsResponses = {
       updateKind?: 'app-store' | 'command'
       command?: string
       hint?: string
+      downloadBytes?: number
+      freeBytes?: number
+      spaceShortBytes?: number
     }>
     updates: Array<{
       id: string
@@ -106111,6 +106542,9 @@ export type ListGroupMachineToolsResponses = {
       updateKind?: 'app-store' | 'command'
       command?: string
       hint?: string
+      downloadBytes?: number
+      freeBytes?: number
+      spaceShortBytes?: number
     }>
     updates: Array<{
       id: string

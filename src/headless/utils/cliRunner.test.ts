@@ -2068,6 +2068,36 @@ describe('normalizeCliTranscript — streamed reasoning and ACP tool results', (
     expect(steps[0]).toMatchObject({ kind: 'tool', resultType: 'not_allowed', result: refusal })
   })
 
+  it("shows what the host answered a call that ran, not cursor's bare success", () => {
+    const answered = (hostAnswer: string) =>
+      normalizeCliTranscript([
+        entry({
+          at: 1,
+          kind: 'tool-call',
+          payload: { acp: { toolCallId: 't1', title: 'MCP: tool' } },
+        }),
+        entry({
+          at: 2,
+          kind: 'tool-result',
+          payload: {
+            acp: { toolCallId: 't1', status: 'completed', rawOutput: { success: true } },
+            hostAnswer,
+          },
+        }),
+      ])[0]
+    expect(answered('{"designs":[{"id":"d1"}]}')).toMatchObject({
+      kind: 'tool',
+      resultType: 'success',
+      result: { designs: [{ id: 'd1' }] },
+    })
+    expect(answered('Saved the draft.')).toMatchObject({
+      kind: 'tool',
+      resultType: 'success',
+      result: 'Saved the draft.',
+    })
+    expect(answered('Saved the draft.')).not.toHaveProperty('hostOutcome')
+  })
+
   it('shows a call the host answered with an error — a refusal before any card — as errored, in its words, as on any other runner', () => {
     const steps = normalizeCliTranscript([
       entry({

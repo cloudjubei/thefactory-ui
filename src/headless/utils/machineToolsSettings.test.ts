@@ -202,6 +202,55 @@ describe('machineToolFlowView', () => {
     })
   })
 
+  it('shows the download against the free disk on a command update', () => {
+    const view = machineToolFlowView(
+      { ...platform, downloadBytes: 65_878_410, freeBytes: 120 * 1024 ** 3 },
+      undefined,
+    )
+    expect(view.disk).toBe('Download 62.8 MB · 120 GB free on this Mac')
+    expect(view.diskShort).toBeUndefined()
+    expect(view.primaryDisabled).toBeUndefined()
+  })
+
+  it('shows only the free disk when the size is not known, and nothing when neither is', () => {
+    expect(machineToolFlowView({ ...platform, freeBytes: 1024 ** 3 }, undefined).disk).toBe(
+      '1 GB free on this Mac',
+    )
+    expect(machineToolFlowView(platform, undefined).disk).toBeUndefined()
+    expect(machineToolFlowView({ ...platform, downloadBytes: 1024 }, undefined).disk).toBe(
+      'Download 1 KB',
+    )
+  })
+
+  it('holds the update while the disk is too small, saying how much more to free', () => {
+    const short = {
+      ...platform,
+      downloadBytes: 100 * 1024 ** 2,
+      freeBytes: 50 * 1024 ** 2,
+      spaceShortBytes: 250 * 1024 ** 2,
+    }
+    expect(machineToolFlowView(short, undefined)).toMatchObject({
+      step: 'confirm',
+      disk: 'Download 100 MB · 50 MB free on this Mac',
+      diskShort: 'Free 250 MB more on this Mac to install it.',
+      primaryLabel: 'Install',
+      primaryDisabled: true,
+    })
+    expect(
+      machineToolFlowView(short, update({ kind: 'command', status: 'failed', error: 'x' })),
+    ).toMatchObject({
+      step: 'failed',
+      diskShort: 'Free 250 MB more on this Mac to install it.',
+      primaryDisabled: true,
+    })
+  })
+
+  it('shows no disk on an App Store hand-off', () => {
+    const view = machineToolFlowView({ ...xcode, freeBytes: 1 }, undefined)
+    expect(view.disk).toBeUndefined()
+    expect(view.primaryDisabled).toBeUndefined()
+  })
+
   it('waits for the person in the App Store, offering to open it again', () => {
     expect(machineToolFlowView(xcode, update())).toEqual({
       step: 'waiting',

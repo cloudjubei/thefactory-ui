@@ -544,6 +544,11 @@ function hostOutcomeShown(hostOutcome: unknown): unknown {
     : hostOutcome
 }
 
+/** What a row shows for what the host answered a call that ran: its text, read as JSON when it is. */
+function hostAnswerShown(hostAnswer: unknown): unknown {
+  return typeof hostAnswer === 'string' ? maybeParseJson(hostAnswer) : undefined
+}
+
 function extractCliToolResult(entry: CliRunTranscriptEntry): ExtractedResult {
   const p = asTranscriptRecord(entry.payload)
   // Cursor over ACP: `tool_call_update` carries the id of the call it belongs to
@@ -568,10 +573,15 @@ function extractCliToolResult(entry: CliRunTranscriptEntry): ExtractedResult {
       ...(rawInput !== undefined && Object.keys(rawInput).length > 0
         ? { input: rawInput.args ?? acp.rawInput }
         : {}),
-      // The host's own outcome wins: cursor reports every answered MCP call as
+      // The host's own word wins: cursor reports every answered MCP call as
       // `{success: true}`, so a call the host never ran — waiting for approval,
-      // refused, stopped — would otherwise read as done.
-      result: hostOutcomeShown(p?.hostOutcome) ?? acp.rawOutput ?? acp.content,
+      // refused, stopped — would otherwise read as done, and one that ran would
+      // show nothing of what it answered.
+      result:
+        hostOutcomeShown(p?.hostOutcome) ??
+        hostAnswerShown(p?.hostAnswer) ??
+        acp.rawOutput ??
+        acp.content,
       // Only a terminal status ends the call; `pending` / `in_progress` are
       // progress reports and must leave the spinner alone.
       resultType: p?.hostOutcome !== undefined ? 'errored' : acpResultType(status),
