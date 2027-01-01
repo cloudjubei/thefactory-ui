@@ -6855,7 +6855,7 @@ export type {
   AppWorkStartReply,
 } from './utils/appWorkStartTypes'
 export { useAppRunStrip, type UseAppRunStrip } from './hooks/useAppRunStrip'
-export { appRunStripView, newestOneShotRun } from './utils/appRunStrip'
+export { appRunStripRun, appRunStripView } from './utils/appRunStrip'
 export type {
   AppRunStripAction,
   AppRunStripAnswer,
@@ -7936,6 +7936,7 @@ export * from './hooks/useDeploymentNeedsYouCount'
 export * from './utils/goalLoopFormat'
 export * from './utils/goalLoopView'
 export * from './utils/goalLoopAgents'
+export * from './utils/goalLoopAgentWork'
 export * from './utils/goalLoopPaused'
 export * from './utils/goalLoopWork'
 export * from './utils/goalLoopChart'

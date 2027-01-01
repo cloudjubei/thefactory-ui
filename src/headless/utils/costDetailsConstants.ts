@@ -14,6 +14,7 @@ export const COST_PROVIDER_NAMES: Record<string, string> = {
   'cursor-agent': 'Cursor',
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  antigravity: 'Antigravity',
 }
 
 /**
@@ -28,6 +29,7 @@ export const COST_PLAN_NAMES: Record<string, string> = {
   'cursor-agent': 'Cursor',
   'claude-code': 'Claude',
   codex: 'ChatGPT',
+  antigravity: 'Antigravity',
 }
 
 /** How tokens were paid for, when no plan name applies. */

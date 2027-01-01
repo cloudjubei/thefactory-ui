@@ -9,7 +9,7 @@ export type AppRunStripProps = {
 }
 
 /**
- * The progress strip above a project's app: its newest one-shot run, live.
+ * The progress strip above a project's app: the run that waits for the person, works or ended last, live.
  * Overseer draws it over the app rather than the app itself, so every
  * template has it and no app can answer a permission for the person. Nothing
  * shows without such a run.

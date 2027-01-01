@@ -6,6 +6,8 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 
 export interface CostDetailsBodyProps {
   view: CostDetailsView
+  /** What of the cost its rows do not hold, said above them. */
+  note?: string
 }
 
 function Lines({ lines }: { lines: CostDetailsLine[] }) {
@@ -33,7 +35,7 @@ function Lines({ lines }: { lines: CostDetailsLine[] }) {
  * clients word a cost identically. Hosted by `CostDetailsSheet` and by the
  * per-message usage sheet.
  */
-export default function CostDetailsBody({ view }: CostDetailsBodyProps) {
+export default function CostDetailsBody({ view, note }: CostDetailsBodyProps) {
   const { theme } = useNativeTheme()
   const divider = {
     paddingTop: nativeSpace[3],
@@ -42,6 +44,9 @@ export default function CostDetailsBody({ view }: CostDetailsBodyProps) {
   } as const
   return (
     <View style={{ gap: nativeSpace[3] }}>
+      {note ? (
+        <Text style={{ fontSize: 12, lineHeight: 16, color: theme.text.secondary }}>{note}</Text>
+      ) : null}
       <Lines lines={view.summary} />
       {view.chargeReasons.length > 0 ? (
         <View style={{ gap: nativeSpace[2] }}>

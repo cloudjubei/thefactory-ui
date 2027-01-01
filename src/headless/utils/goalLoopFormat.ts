@@ -59,11 +59,6 @@ export function goalBudgetOf(text: string): number | undefined {
   return usd > 0 ? usd : undefined
 }
 
-/** What was spent, to the dollar: `$258`. Pure. */
-export function goalSpent(usd: number): string {
-  return `$${Math.round(usd).toLocaleString('en-US')}`
-}
-
 /** `37m`, `1h 05m`. Pure. */
 export function goalDuration(ms: number): string {
   const minutes = Math.max(0, Math.round(ms / MIN_MS))

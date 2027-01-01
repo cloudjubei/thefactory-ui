@@ -21,6 +21,7 @@ import type { ModelChipApiConfig } from './modelChipTypes'
 import type { GitChangeFile } from './processRunChangesTypes'
 import type { ProcessStatusTone } from './processView'
 import type { RunModel } from './runModel'
+import type { RunReviewFacts } from './runReviewTypes'
 
 /** What a loop's pill says: its state, with a wait of the host's own told apart from a sign-off, and one that ends by itself from both. */
 export type GoalLoopToneKey =
@@ -179,8 +180,6 @@ export type GoalAgentMoney = {
   /** The amount that leads: “$12” of “$12 of $100”. */
   lead?: string
   text: string
-  /** The line under it: “no limit”. */
-  under?: string
   hasLimit: boolean
   /** How much of the limit is used, 0 to 1; no bar when absent. */
   share?: number
@@ -206,6 +205,18 @@ export type GoalAgentTrouble = {
   use?: { usd: number; label: string }
 }
 
+/** What one agent did in a loop, over all its rounds: its time and its cost as a run's chips have them, and a short count beside them. */
+export type GoalAgentWork = {
+  facts: Partial<Pick<RunReviewFacts, 'costLabel' | 'durationLabel' | 'cost' | 'timeDetails'>>
+  /** “3 rounds · 11 attempts”. */
+  count: string
+  /** What heads the details of its time, and of its cost. */
+  timeTitle: string
+  costTitle: string
+  /** What of the cost its details do not hold; absent when they hold all of it. */
+  costNote?: string
+}
+
 /** One agent of a list, as every platform draws it. */
 export type GoalAgentRow = {
   id: string
@@ -216,6 +227,8 @@ export type GoalAgentRow = {
   status?: GoalAgentStatus
   /** Its login where its CLI has more than one, its effort, and its turns when somebody chose them. */
   more?: string
+  /** Absent for an agent that did nothing in the loop. */
+  work?: GoalAgentWork
   /** Absent at a start with one agent that has no limit. */
   money?: GoalAgentMoney
   /** What the amount's button does, said to a screen reader. */

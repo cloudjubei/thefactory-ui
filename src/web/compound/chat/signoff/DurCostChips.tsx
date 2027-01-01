@@ -6,6 +6,8 @@ export type DurCostChipsProps = {
   facts: Partial<Pick<RunReviewFacts, 'costLabel' | 'durationLabel' | 'cost' | 'timeDetails'>>
   /** What the cost is of, heading its details. */
   costTitle?: string
+  /** What of the cost its rows do not hold, said under its title. */
+  costNote?: string
   /** What the time is of, heading where it went. */
   timeTitle?: string
   /** The chips sit inside another control (a section's `<summary>`) — see `CostChip`. */
@@ -19,7 +21,13 @@ export type DurCostChipsProps = {
  * The duration pill says the total and opens where it went; the cost pill says
  * the charge alone and opens the cost's details.
  */
-export default function DurCostChips({ facts, costTitle, timeTitle, nested }: DurCostChipsProps) {
+export default function DurCostChips({
+  facts,
+  costTitle,
+  costNote,
+  timeTitle,
+  nested,
+}: DurCostChipsProps) {
   if (!facts.durationLabel && !facts.costLabel) return null
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5">
@@ -32,7 +40,13 @@ export default function DurCostChips({ facts, costTitle, timeTitle, nested }: Du
         />
       ) : null}
       {facts.costLabel ? (
-        <CostChip label={facts.costLabel} cost={facts.cost} title={costTitle} nested={nested} />
+        <CostChip
+          label={facts.costLabel}
+          cost={facts.cost}
+          title={costTitle}
+          note={costNote}
+          nested={nested}
+        />
       ) : null}
     </span>
   )

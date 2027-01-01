@@ -27,6 +27,7 @@ import {
   goalAt,
   goalLoop,
   goalLoopAtWork,
+  goalTally,
 } from './testUtils/goalLoopFakes'
 
 const TURNS = (maxTurns: number) => ({ limitTurns: true, maxTurns })
@@ -39,14 +40,26 @@ const AWAY = {
     isTold: true,
   },
 } satisfies Partial<GoalAgentView>
-const FIRST = goalAgent({ cli: 'antigravity', model: 'gemini', spentUsd: 217.4, ...AWAY })
-const SECOND = goalAgent({ authCredentialId: 'login-2', turnLimit: TURNS(200), spentUsd: 39 })
+const FIRST = goalAgent({
+  cli: 'antigravity',
+  model: 'gemini',
+  spentUsd: 217.4,
+  tally: goalTally(),
+  ...AWAY,
+})
+const SECOND = goalAgent({
+  authCredentialId: 'login-2',
+  turnLimit: TURNS(200),
+  spentUsd: 39,
+  tally: goalTally({ rounds: [2, 4, 5], attempts: 11 }),
+})
 const THIRD = goalAgent({
   cli: 'cursor-agent',
   model: 'composer',
   authCredentialId: 'login-3',
   spentUsd: 12,
   spendCapUsd: 100,
+  tally: goalTally({ usedUsd: 12 }),
 })
 const LIST = [FIRST, SECOND, THIRD, GOAL_API_AGENT]
 
@@ -260,10 +273,10 @@ describe('goalAgentRows', () => {
       { standing: 'unused', text: 'Not used yet' },
     ])
     expect(rows.map((row) => row.money)).toEqual([
-      { text: '$217 used', under: 'no limit', hasLimit: false },
-      { text: '$39 used', under: 'no limit', hasLimit: false },
-      { lead: '$12', text: 'of $100', hasLimit: true, share: 0.12 },
-      { text: '$0 used', under: 'no limit', hasLimit: false },
+      { text: 'No limit', hasLimit: false },
+      { text: 'No limit', hasLimit: false },
+      { lead: '$12.00', text: 'of $100', hasLimit: true, share: 0.12 },
+      { text: 'No limit', hasLimit: false },
     ])
     expect(rows.map((row) => row.n)).toEqual([1, 2, 3, 4])
     expect(rows[0]).toMatchObject({
@@ -271,6 +284,33 @@ describe('goalAgentRows', () => {
       moveLabel: 'Move Antigravity · gemini. Number 1 of 4',
     })
     expect(rows[3]?.name).toBe('API · Opus 5.5')
+  })
+
+  it('says what each agent did beside how it stands, and nothing of one that did nothing', () => {
+    const rows = rowsOf(DRAFTS)
+    expect(rows.map(({ work }) => work?.count)).toEqual([
+      'Round 1 · 2 attempts',
+      '3 rounds · 11 attempts',
+      'Round 1 · 2 attempts',
+      undefined,
+    ])
+    expect(rows[3]).not.toHaveProperty('work')
+    const picked = rowsOf([{ ...DRAFTS[1]!, model: 'mini' }])[0]
+    expect(picked).not.toHaveProperty('work')
+    expect(rowsOf(DRAFTS, { loop: undefined })[1]).not.toHaveProperty('work')
+  })
+
+  it('calls an agent unused that did nothing itself, whatever another model used on its login', () => {
+    const mini = { ...SECOND, model: 'mini', tally: undefined }
+    const loop = atWork({ agents: [FIRST, SECOND, mini] })
+    const [, , third] = rowsOf(goalAgentDraftsOf(loop.agents), { loop })
+    expect(third?.status).toEqual({ standing: 'unused', text: 'Not used yet' })
+  })
+
+  it('never shows a small amount as nothing', () => {
+    const agents = [{ ...THIRD, spentUsd: 0.1, estimatedUsd: 0.1 }, SECOND]
+    const loop = atWork({ agents })
+    expect(rowsOf(goalAgentDraftsOf(agents), { loop })[0]?.money?.lead).toBe('about $0.10')
   })
 
   it('keeps an agent away through a change of its place, limit, turns or effort, and not of its model', () => {
@@ -310,11 +350,13 @@ describe('goalAgentRows', () => {
     const mini = { ...DRAFTS[1]!, id: 'new-1', model: 'mini' }
     const other = { ...DRAFTS[1]!, id: 'new-2', authCredentialId: 'login-8' }
     const unseen: GoalAgentDraft = { id: 'new-3', runner: 'cli', cli: 'claude-code', model: 'opus' }
-    const [first, second, third] = rowsOf([mini, other, unseen])
-    expect(first?.money?.text).toBe('$39 used')
-    expect(second).toMatchObject({ money: { text: 'No limit', hasLimit: false } })
+    const [first, second, third] = rowsOf(
+      [mini, other, unseen].map((agent) => ({ ...agent, spendCapUsd: 90 })),
+    )
+    expect(first?.money).toMatchObject({ lead: '$39.00', text: 'of $90' })
+    expect(second).toMatchObject({ money: { lead: '$90', text: 'limit', hasLimit: true } })
     expect(second).not.toHaveProperty('status')
-    expect(third).toMatchObject({ money: { text: '$0 used' }, status: { standing: 'unused' } })
+    expect(third).toMatchObject({ money: { lead: '$0.00' }, status: { standing: 'unused' } })
   })
 
   it('names the login where there is a choice, an effort, and turns only when they are not the usual ones', () => {
@@ -481,7 +523,7 @@ describe('the header’s line', () => {
           n: 3,
           name: 'Cursor',
           standing: 'ready',
-          note: '$12 of $100',
+          note: '$12.00 of $100',
           title: 'Cursor · composer: Ready',
         },
         {

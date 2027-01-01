@@ -6,6 +6,8 @@ export type CostDetailsPanelProps = {
   view: CostDetailsView
   /** What the cost is of — "Spent so far", "All 3 attempts". */
   title?: string
+  /** What of the cost its rows do not hold, said under its title. */
+  note?: string
 }
 
 function Lines({ lines, className }: { lines: CostDetailsLine[]; className?: string }) {
@@ -29,10 +31,11 @@ function Lines({ lines, className }: { lines: CostDetailsLine[]; className?: str
  * paid for, and what the record cannot say. Worded in headless
  * (`costDetailsView`) so the native sheet reads the same.
  */
-export default function CostDetailsPanel({ view, title }: CostDetailsPanelProps) {
+export default function CostDetailsPanel({ view, title, note }: CostDetailsPanelProps) {
   return (
     <div className="flex min-h-0 w-[300px] max-w-full flex-col gap-2 overflow-y-auto text-xs text-(--text-primary)">
       {title ? <div className="font-semibold">{title}</div> : null}
+      {note ? <div className="text-(--text-secondary)">{note}</div> : null}
       <Lines lines={view.summary} />
       {view.chargeReasons.length > 0 ? (
         <ul className="flex flex-col gap-1 text-(--text-secondary)">

@@ -203,6 +203,7 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
   'goal-loop-agents': {
     line: { answer: at('agents') },
     list: { answer: at('agents'), steps: [CHANGE] },
+    begun: { answer: at('agents-begun'), steps: [CHANGE] },
     one: { answer: at('building'), steps: [CHANGE] },
     menu: { answer: at('agents'), steps: [CHANGE, more(AGY)] },
     chooser: { answer: at('agents'), steps: [CHANGE, { press: 'Codex · GPT-5.3 Codex' }] },

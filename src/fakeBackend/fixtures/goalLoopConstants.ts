@@ -11,6 +11,7 @@ export const FAKE_GOAL_LOOP_SCENES = [
   'machine',
   'agent-away',
   'agents',
+  'agents-begun',
   'agents-away',
   'handed-on',
   'limit',
@@ -44,6 +45,32 @@ export const FAKE_GOAL_LOOP_TICK_MS = 3_000
 /** The turns each step of a sample round gets, and how long one of them takes. */
 export const FAKE_GOAL_TURN_LIMIT = 200
 export const FAKE_GOAL_TURN_MS = 40_000
+
+/** Whose prices the models of each CLI are looked up under, as a cost names them. */
+export const FAKE_CLI_PROVIDERS: Readonly<Record<string, string>> = {
+  antigravity: 'antigravity',
+  'claude-code': 'anthropic',
+  codex: 'openai',
+  'cursor-agent': 'cursor',
+}
+
+/** The tokens of each kind a sample agent gets for a dollar. */
+export const FAKE_GOAL_TALLY_TOKENS = {
+  input: 42_000,
+  output: 21_000,
+  cacheRead: 840_000,
+  cacheWrite: 36_000,
+}
+
+/** What share of its time a sample agent thinks, and waits for its CLI to be up. */
+export const FAKE_GOAL_TALLY_TIME = { thinking: 0.36, system: 0.02 }
+
+/** The tools a sample agent calls: the share of its time each takes, and how long one call does. */
+export const FAKE_GOAL_TALLY_TOOLS: readonly { name: string; share: number; callMs: number }[] = [
+  { name: 'Bash', share: 0.45, callMs: 21_000 },
+  { name: 'Read', share: 0.07, callMs: 2_400 },
+  { name: 'Edit', share: 0.05, callMs: 3_100 },
+]
 
 /** What the sample agent says and calls, turn by turn, over and over. */
 export const FAKE_GOAL_AGENT_TURNS: readonly { says: string; tool: GoalLiveTool }[] = [

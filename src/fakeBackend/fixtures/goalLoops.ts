@@ -35,6 +35,7 @@ import {
   fakeGoalStepsUsd,
   type FakeGoalTimes,
 } from './goalLoopSteps'
+import { withFakeGoalTallies } from './goalLoopTallies'
 import { canFakeGoalAgentWork, fakeGoalAgentName, sharesFakeGoalLimit } from './goalLoopAgents'
 import { API_CONFIG } from './models'
 import { FAKE_PROJECT_ID } from './projects'
@@ -53,6 +54,7 @@ const LOOKED_ON_DAY = 9.67
 const BUILDS_FOR_MS = 12 * MIN
 const CHECKS_FOR_MS = 34 * MIN
 const LIVE_FOR_MS = 46 * MIN
+const REVIEWS_FOR_MS = 36 * MIN + 20_000
 /** Two minutes of install, then the counted tests, then nine minutes of all of them. */
 const READS_FOR_MS = 11 * MIN + 13_000
 const CONFIRMS_FOR_MS = 25 * MIN
@@ -119,6 +121,11 @@ const WITH_FOUR: readonly FakeGoalLoopSceneId[] = ['agents', 'agents-away', 'han
 const HANDED_ON = { round: 13, costUsd: 7.9, estimatedUsd: 0.6 }
 /** What it used of round 16, nine minutes of its build. */
 const HANDED_ON_NOW_USD = 3.08
+
+/** What the first agent used of round 1 before its plan was used up, a few seconds in. */
+const GAVE_UP_USD = 0.1
+/** What a loop that has only begun may use, and how long it read its start before. */
+const BEGUN = { budgetUsd: 150, readForMs: 23 * MIN }
 
 /** The model of an agent, as its rounds and its loop name it. */
 export const fakeGoalAgentModel = ({
@@ -814,6 +821,28 @@ const CHECKOUT_BEHIND = TEXT.waitPartlyBroughtIn(
 const MOVED = TEXT.waitNotConfirmed(TEXT.damage(2))
 const MOVED_ROUNDS = TEXT.notConfirmed(TEXT.damage(2))
 
+/** An agent whose plan is used up, and when it opens again. */
+const awayUntilOpen = (now: number) =>
+  ({
+    failure: 'quota-exceeded',
+    why: TEXT.planUsed,
+    until: now + LIMIT_LEFT_MS,
+    isTold: true,
+  }) as const
+
+/** The loop with its round at work handed on to the second agent, after the first used this much of it. */
+function handedOn(loop: GoalLoopView, usd: number): GoalLoopView {
+  const share = { agent: fakeGoalAgentModel(FOUR_AGENTS[0]!), costUsd: usd }
+  return {
+    ...loop,
+    agents: loop.agents.map((agent, i) => {
+      const moved = i === 0 ? usd : i === 1 ? -usd : 0
+      return { ...agent, spentUsd: toCents(agent.spentUsd + moved) }
+    }),
+    rounds: loop.rounds.map((round) => (round.result ? round : { ...round, earlier: [share] })),
+  }
+}
+
 /** The agents of a scene, with what holds one of them up and until when. */
 function agentsOf(
   scene: FakeGoalLoopSceneId,
@@ -830,7 +859,7 @@ function agentsOf(
     return toCents(usdOf(own) + handedOn)
   }
   const planned = { failure: 'quota-exceeded', why: TEXT.planUsed } as const
-  const opens = { ...planned, until: now + LIMIT_LEFT_MS, isTold: true } as const
+  const opens = awayUntilOpen(now)
   switch (scene) {
     case 'agent-away':
       return [
@@ -902,6 +931,15 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
   if (scene === 'reading' || scene === 'reading-again') {
     return installing(READS_FOR_MS, scene === 'reading-again')
   }
+  if (scene === 'agents-begun') {
+    const startedAt = now - REVIEWS_FOR_MS
+    const [first, ...others] = FOUR_AGENTS.slice(0, 3) as [GoalAgentView, ...GoalAgentView[]]
+    const agents = [{ ...first, away: awayUntilOpen(now) }, ...others]
+    const at = { now: startedAt - BEGUN.readForMs, budgetUsd: BEGUN.budgetUsd, agents }
+    const fresh = fakeFreshGoalLoop(projectId, FAKE_GOAL_LOOP_ID, goal, at)
+    const read = { ...fresh, start: START, now: START }
+    return handedOn(fakeGoalLoopWithRound(read, 1, { startedAt, now }), GAVE_UP_USD)
+  }
   const rounds = sampleRounds(scene, now)
   const spentUsd = Math.round(rounds.reduce((sum, round) => sum + round.costUsd, 0) * 100) / 100
   const last = rounds.filter((round) => round.result === 'kept').pop()!
@@ -957,16 +995,7 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       return fakeGoalLoopWithRound(base, 3, roundFor(BUILDS_FOR_MS))
     case 'handed-on': {
       const loop = fakeGoalLoopWithRound(base, 3, roundFor(BUILDS_FOR_MS + 9 * MIN))
-      const share = { agent: fakeGoalAgentModel(FOUR_AGENTS[0]!), costUsd: HANDED_ON_NOW_USD }
-      return {
-        ...loop,
-        estimatedUsd: HANDED_ON.estimatedUsd,
-        agents: loop.agents.map((agent, i) => {
-          const usd = i === 0 ? HANDED_ON_NOW_USD : i === 1 ? -HANDED_ON_NOW_USD : 0
-          return { ...agent, spentUsd: toCents(agent.spentUsd + usd) }
-        }),
-        rounds: loop.rounds.map((round) => (round.result ? round : { ...round, earlier: [share] })),
-      }
+      return { ...handedOn(loop, HANDED_ON_NOW_USD), estimatedUsd: HANDED_ON.estimatedUsd }
     }
     case 'machine': {
       const loop = fakeGoalLoopWithRound(base, 3, roundFor(CHECKS_FOR_MS))
@@ -1069,7 +1098,7 @@ export function fakeGoalLoopScene(
   { now, projectId = FAKE_PROJECT_ID }: { now: number; projectId?: string },
 ): GoalLoopAnswer {
   if (scene === 'none') return { projectId, goals: fakeGoals(now) }
-  const loop = sceneLoop(scene, projectId, now)
+  const loop = withFakeGoalTallies(sceneLoop(scene, projectId, now), now)
   return { projectId, goals: fakeGoals(now, loop.start), loop }
 }
 

@@ -39,6 +39,7 @@ import {
   GOAL_NOW,
   goalAgent,
   goalLoopAtWork,
+  goalTally,
 } from '../../../headless/utils/testUtils/goalLoopFakes'
 import { OverlayProvider } from '../../primitives/Overlay'
 import GoalAgentsList from './GoalAgentsList'
@@ -73,8 +74,12 @@ const LIST = [
     model: 'gemini',
     away: { why: 'its plan is used up for now', failure: 'quota-exceeded' },
   }),
-  goalAgent({ authCredentialId: 'login-2', spentUsd: 39 }),
-  goalAgent({ cli: 'cursor-agent', model: 'composer', spendCapUsd: 100, spentUsd: 12 }),
+  goalAgent({
+    authCredentialId: 'login-2',
+    spentUsd: 39,
+    tally: goalTally({ rounds: [1, 2, 5], attempts: 11, usedUsd: 39 }),
+  }),
+  goalAgent({ cli: 'cursor-agent', model: 'composer', spendCapUsd: 100 }),
 ]
 const loop = goalLoopAtWork({ agents: LIST, live: { ...GOAL_LIVE, agentAt: 1 } })
 const tryAgain = vi.fn()
@@ -166,15 +171,23 @@ describe('the list of agents (native)', () => {
     expect(names()).toEqual(['codex gpt-5', 'cursor-agent composer', 'antigravity gemini'])
   })
 
-  it('shows at each agent how it stands and what it used', () => {
+  it('shows at each agent how it stands, what it did and what it used', async () => {
     render(<Held />)
     const [first, second, third] = rows().map((row) => within(row))
     expect(first!.getByText('Away')).toBeTruthy()
     expect(first!.getByText('Its plan is used up for now')).toBeTruthy()
     expect(second!.getByText('Works on round 5')).toBeTruthy()
     expect(second!.getByText(/^Second login/)).toBeTruthy()
-    expect(third!.getByText('Ready')).toBeTruthy()
-    expect(third!.getByRole('button', { name: /^Spending limit of Cursor.*\$12 of \$100$/ }))
+    expect(second!.getByText('3 rounds · 11 attempts')).toBeTruthy()
+    expect(second!.getByText('3m 12s')).toBeTruthy()
+    expect(third!.getByText('Not used yet')).toBeTruthy()
+    expect(third!.queryByText(/attempt/)).toBeNull()
+    expect(
+      third!.getByRole('button', { name: /^Spending limit of Cursor.*\$0\.00 of \$100$/ }),
+    ).toBeTruthy()
+    fireEvent.click(second!.getByRole('button', { name: '$39.00. Show cost details' }))
+    expect(await screen.findByText('Used in this loop, at list price')).toBeTruthy()
+    expect(screen.getByText('$38.85 of it has no details.')).toBeTruthy()
   })
 
   it('takes a limit in the row, and none of nothing', () => {

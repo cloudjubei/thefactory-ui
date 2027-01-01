@@ -2,6 +2,7 @@ import type { GoalAgentView } from 'thefactory-tools/types'
 import type { LaunchModelChipSlot } from 'thefactory-ui/headless'
 import { FAKE_CLI_AUTH_CACHES, FAKE_CLI_STATE } from '../../src/fakeBackend/fixtures/account'
 import { withFakeGoalAgents } from '../../src/fakeBackend/fixtures/goalLoopAgents'
+import { withFakeGoalTallies } from '../../src/fakeBackend/fixtures/goalLoopTallies'
 import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
 import { fakeGoalLoopScene } from '../../src/fakeBackend/fixtures/goalLoops'
 import { CLI_MODELS, FAKE_LLM_CONFIGS } from '../../src/fakeBackend/fixtures/models'
@@ -79,7 +80,8 @@ export const NO_LIST_PRICE = () => {
 const listed = (change: (agents: GoalAgentView[]) => GoalAgentView[]) => () => {
   const answer = fakeGoalLoopScene('agents', { now: FAKE_GOAL_LOOP_NOW })
   const loop = answer.loop!
-  return { ...answer, loop: withFakeGoalAgents(loop, change(loop.agents), FAKE_GOAL_LOOP_NOW) }
+  const next = withFakeGoalAgents(loop, change(loop.agents), FAKE_GOAL_LOOP_NOW)
+  return { ...answer, loop: withFakeGoalTallies(next, FAKE_GOAL_LOOP_NOW) }
 }
 
 /** Two models on one Codex login, both within one limit. */

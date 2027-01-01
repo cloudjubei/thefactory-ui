@@ -6,6 +6,7 @@ import type { ProcessRun } from 'thefactory-tools/types'
 
 import { ApiProvider, useApi } from '../../headless/api/ApiContext'
 import { AuthProvider } from '../../headless/api/AuthContext'
+import { ProjectsContext, type ProjectsContextValue } from '../../headless/contexts/ProjectsContext'
 import { client } from '../../headless/api/generated/client.gen'
 import { processRunCache, processRunListCache } from '../../headless/hooks/processViewCache'
 import {
@@ -91,6 +92,25 @@ function show(at: ProcessRun) {
         <Pushes>
           <AppRunStrip projectId={STRIP_PROJECT_ID} onOpenRun={onOpenRun} />
         </Pushes>
+      </ApiProvider>
+    </AuthProvider>,
+  )
+}
+
+const NO_ONE_SHOT = (at: ProcessRun): ProcessRun => {
+  const { oneShot: _oneShot, ...plan } = at.plan
+  return { ...at, plan }
+}
+
+function showInProject(at: ProcessRun, metadata: Record<string, unknown>) {
+  run = at
+  const projects = { projects: [{ id: STRIP_PROJECT_ID, metadata }] } as unknown
+  return render(
+    <AuthProvider storage={{ read: () => 'token', write: () => {} }}>
+      <ApiProvider apiBaseUrl="http://backend.invalid" wsBaseUrl={null} client="web">
+        <ProjectsContext.Provider value={projects as ProjectsContextValue}>
+          <AppRunStrip projectId={STRIP_PROJECT_ID} onOpenRun={onOpenRun} />
+        </ProjectsContext.Provider>
       </ApiProvider>
     </AuthProvider>,
   )
@@ -315,5 +335,18 @@ describe('AppRunStrip', () => {
     })
     act(() => push(next))
     expect(await button('Stop')).toBeTruthy()
+  })
+})
+
+describe('a run that is not one-shot', () => {
+  it('shows, with Allow, where Template leaves the Processes tab out', async () => {
+    showInProject(NO_ONE_SHOT(stripRunAt('needs-you')), { templateProvenance: { id: 'x' } })
+    expect(await button('Allow')).toBeTruthy()
+  })
+
+  it('stays with the Processes tab in Dev', async () => {
+    const { container } = showInProject(NO_ONE_SHOT(stripRunAt('needs-you')), { isTemplate: true })
+    await settle()
+    expect(container.textContent).toBe('')
   })
 })

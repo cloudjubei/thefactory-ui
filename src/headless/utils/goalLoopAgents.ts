@@ -14,14 +14,8 @@ import {
   isSameGoalAgent,
 } from 'thefactory-tools/utils'
 import { cliLabel } from './cliRunner'
-import {
-  goalBudget,
-  goalBudgetOf,
-  goalCapital,
-  goalClock,
-  goalCost,
-  goalSpent,
-} from './goalLoopFormat'
+import { goalAgentWork } from './goalLoopAgentWork'
+import { goalBudget, goalBudgetOf, goalCapital, goalClock, goalCost } from './goalLoopFormat'
 import {
   goalLoopCarriedOn,
   goalLoopGoingOn,
@@ -303,13 +297,19 @@ function spentOn({ agents, rounds }: GoalLoopView, agent: GoalAgentPicked): Spen
 const isUsedUp = (usd: number, limitUsd: number | undefined): boolean =>
   limitUsd !== undefined && usd >= limitUsd
 
+/** An agent as the loop's list holds it; absent for one that was only put in, or picked another model for. */
+const heldOf = (
+  { agents }: Pick<GoalLoopView, 'agents'>,
+  agent: GoalAgentPicked,
+): GoalAgentView | undefined => agents.find((of) => isSameGoalAgent(of, agent))
+
 /** Why an agent is away at this moment, when the loop's list holds it: a change of its place, limit, turns or effort ends nothing. */
 function awayOf(
-  { agents }: Pick<GoalLoopView, 'agents'>,
+  loop: Pick<GoalLoopView, 'agents'>,
   agent: GoalAgentPicked,
   now: number,
 ): GoalAgentView['away'] {
-  const held = agents.find((of) => isSameGoalAgent(of, agent))
+  const held = heldOf(loop, agent)
   return held?.away?.failure && isGoalAgentAway(held, now) ? held.away : undefined
 }
 
@@ -343,7 +343,8 @@ function statusOf(
   const givenUp = goalRoundGivenUpBy(loop, agent)
   if (givenUp !== undefined) return { standing: 'away', text: status.gaveUp(givenUp) }
   if (!spent) return undefined
-  return spent.spentUsd > 0
+  const held = heldOf(loop, agent)
+  return (held ? held.tally !== undefined : spent.spentUsd > 0)
     ? { standing: 'ready', text: status.ready }
     : { standing: 'unused', text: status.unused }
 }
@@ -351,19 +352,11 @@ function statusOf(
 function moneyOf(loop: GoalLoopView | undefined, agent: GoalAgentPicked): GoalAgentMoney {
   const { money } = COPY
   const { spendCapUsd: limitUsd } = agent
+  if (limitUsd === undefined) return { text: money.none, hasLimit: false }
   const spent = loop && spentOn(loop, agent)
-  if (!loop || !spent) {
-    return limitUsd === undefined
-      ? { text: money.none, hasLimit: false }
-      : { lead: goalBudget(limitUsd), text: money.limit, hasLimit: true }
-  }
-  const whole = goalSpent(spent.spentUsd)
-  const used = spent.estimatedUsd ? GOAL_LOOP_COPY.about(whole) : whole
-  if (limitUsd === undefined) {
-    return { text: money.used(used), under: money.noneUnder, hasLimit: false }
-  }
+  if (!spent) return { lead: goalBudget(limitUsd), text: money.limit, hasLimit: true }
   return {
-    lead: used,
+    lead: goalCost(spent.spentUsd, spent.estimatedUsd),
     text: money.of(goalBudget(limitUsd)),
     hasLimit: true,
     share: Math.min(1, spent.spentUsd / limitUsd),
@@ -449,6 +442,7 @@ export function goalAgentRows(
     const name = goalAgentName(agent, modelName)
     const status = loop && statusOf(loop, agent, now)
     const more = moreOf(agent, loginName?.(agent))
+    const work = loop && goalAgentWork(heldOf(loop, agent)?.tally, now)
     const problem = problems.find(({ agentAt }) => agentAt === at)
     const trouble =
       refusal?.id === agent.id ? { text: refusal.text } : problem && troubleOf(problem, agent, rows)
@@ -459,6 +453,7 @@ export function goalAgentRows(
       name,
       ...(status ? { status } : {}),
       ...(more && !isBare ? { more } : {}),
+      ...(work ? { work } : {}),
       ...(isBare ? {} : { money: moneyOf(loop, agent) }),
       moneyLabel: COPY.money.label(name),
       ...(count > 1 ? { moveLabel: COPY.move(name, at + 1, count) } : {}),
@@ -725,6 +720,7 @@ export function withGoalAgents(
       spentUsd,
       estimatedUsd,
       away,
+      tally: heldOf(loop, agent)?.tally,
     })
   })
   const { live } = loop

@@ -4,6 +4,7 @@ import {
   GOAL_LOOP_COPY,
   type GoalAgentMoney,
   type GoalAgentStatus,
+  type GoalAgentWork,
   type LaunchModelChipSlot,
   type UseGoalAgentList,
 } from '../../../headless'
@@ -16,6 +17,7 @@ import IconButton from '../../primitives/IconButton'
 import { Input } from '../../primitives/Input'
 import Spinner from '../../primitives/Spinner'
 import ActionMenu from '../ActionMenu'
+import DurCostChips from '../chat/signoff/DurCostChips'
 import GoalLoopLink from './GoalLoopLink'
 import GoalLoopMeter from './GoalLoopMeter'
 import GoalLoopText from './GoalLoopText'
@@ -88,8 +90,28 @@ function Status({ row: { status, more } }: { row: Row }) {
   )
 }
 
+/** What the agent did in the loop: its time and its cost open their details, as a run's do. */
+function Work({ work: { count, ...chips } }: { work: GoalAgentWork }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: nativeSpace[4],
+        rowGap: nativeSpace[2],
+      }}
+    >
+      <DurCostChips {...chips} />
+      <GoalLoopText size={12} tone="secondary" style={{ fontVariant: ['tabular-nums'] }}>
+        {count}
+      </GoalLoopText>
+    </View>
+  )
+}
+
 function Money({
-  money: { lead, text, under, hasLimit, share, isSpent },
+  money: { lead, text, hasLimit, share, isSpent },
   label,
   isOpen,
   isNarrow,
@@ -106,13 +128,13 @@ function Money({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${[lead, text, under].filter(Boolean).join(' ')}`}
+      accessibilityLabel={`${label}: ${[lead, text].filter(Boolean).join(' ')}`}
       accessibilityState={{ expanded: isOpen }}
       onPress={onOpen}
       style={({ pressed }) => ({
-        alignItems: 'flex-end',
+        alignItems: hasLimit ? 'flex-end' : 'center',
         justifyContent: 'center',
-        gap: hasLimit ? 3 : 0,
+        gap: 3,
         minWidth: isNarrow ? 0 : 78,
         minHeight: TOUCH_HEIGHT,
         borderRadius: 7,
@@ -132,11 +154,6 @@ function Money({
         ) : null}
         {text}
       </GoalLoopText>
-      {under ? (
-        <GoalLoopText size={12} tone="muted">
-          {under}
-        </GoalLoopText>
-      ) : null}
       {share === undefined ? null : (
         <GoalLoopMeter
           label={label}
@@ -279,7 +296,7 @@ function Agent({
 } & Pick<GoalAgentsListProps, 'renderModelChip'>) {
   const { theme, status } = useNativeTheme()
   const [isMenuOpen, setMenuOpen] = useState(false)
-  const { id, name, moveLabel, money, menu, trouble } = row
+  const { id, name, moveLabel, money, menu, trouble, work } = row
   const number = list.number?.id === id ? list.number : undefined
   const isBare = !money && menu.length === 0
   const isHeld = drag.draggingId === id
@@ -361,6 +378,7 @@ function Agent({
           ) : null}
         </View>
         <Status row={row} />
+        {work ? <Work work={work} /> : null}
         {number ? <NumberRow key={number.kind} number={number} /> : null}
         {trouble ? <Trouble trouble={trouble} onUse={() => list.takeLimit(id)} /> : null}
       </View>
@@ -387,7 +405,8 @@ function Agent({
 /**
  * Native peer of web's `GoalAgentsList`: the agents of a loop in their order,
  * dragged by their dots or moved from their menu, which comes as a sheet, each
- * with the app's own chooser, how it stands, and what it used of its limit.
+ * with the app's own chooser, how it stands, what it did in the loop, and what is
+ * used of its limit.
  */
 export default function GoalAgentsList({
   list,

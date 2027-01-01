@@ -11,6 +11,7 @@ import {
   goalLoop,
   goalLoopAtSignOff,
   goalLoopAtWork,
+  goalTally,
 } from './testUtils/goalLoopFakes'
 
 const loopId = 'loop-1'
@@ -139,6 +140,14 @@ describe('another list of agents, and one agent tried again', () => {
     expect(still.waits).not.toHaveProperty('until')
     expect(still.waits?.text).toContain('its plan is used up for now')
     expect(after(waiting, save([SECOND, FIRST])).waits?.until).toBe(until)
+  })
+
+  it('keeps what each agent of the list did, and claims nothing for another model', () => {
+    const did = goalTally({ rounds: [1, 2] })
+    const loop = goalLoopAtWork({ agents: [goalAgent({ tally: did }), GOAL_API_AGENT] })
+    const mini = goalAgent({ model: 'mini' })
+    const next = after(loop, save([mini, goalAgent({ spendCapUsd: 90 })]))
+    expect(next.agents.map(({ tally }) => tally)).toEqual([undefined, did])
   })
 
   it('names each agent, what it used, and that a limit is used up', () => {

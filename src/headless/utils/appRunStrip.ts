@@ -44,6 +44,7 @@ import { agentPauseClockTime, processAgentPauseOf } from './processAgentPause'
 import type { ProcessRunWithPause } from './processAgentPauseTypes'
 import { isProcessRunActive } from './processRunCurrent'
 import { isProcessParkWaitingElsewhere } from './processRunWait'
+import type { ProjectView } from './projectViewTypes'
 
 type Standing = Pick<AppRunStripView, 'state' | 'title' | 'line' | 'answers' | 'reply'>
 
@@ -54,11 +55,20 @@ const OPEN: AppRunStripAnswer = {
   action: { kind: 'open' },
 }
 
-/** The run the strip is about: the newest one-shot run of the list, which is newest first. Pure. */
-export function newestOneShotRun<T extends Pick<ProcessRun, 'plan' | 'parentRunId'>>(
+/**
+ * The run the strip is about, of a list that is newest first: one that waits
+ * for the person, else one that works, else the newest. Dev counts one-shot
+ * runs only, as its Processes tab has the others; Template has no such tab, so
+ * there every run counts. Pure.
+ */
+export function appRunStripRun<T extends Pick<ProcessRun, 'plan' | 'parentRunId' | 'status'>>(
   runs: readonly T[],
+  view: ProjectView,
 ): T | undefined {
-  return runs.find((run) => !run.parentRunId && isProcessOneShot(run.plan))
+  const own = runs.filter(
+    (run) => !run.parentRunId && (view === 'template' || isProcessOneShot(run.plan)),
+  )
+  return own.find((run) => run.status === 'parked') ?? own.find(isProcessRunActive) ?? own[0]
 }
 
 function needsYou(line: string, answers: AppRunStripAnswer[], reply?: Standing['reply']): Standing {

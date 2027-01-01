@@ -40,6 +40,7 @@ import {
   isFakeGoalLoopScene,
   type FakeGoalLoopSceneId,
 } from './fixtures/goalLoops'
+import { withFakeGoalTallies } from './fixtures/goalLoopTallies'
 import { FAKE_GROUPS, FAKE_PROJECT_ID, FAKE_PROJECTS } from './fixtures/projects'
 
 type Refuse = FakeRouteRequest['refuse']
@@ -307,7 +308,7 @@ export class FakeGoalLoops {
   }
 
   private _put(loop: GoalLoopView): GoalLoopAnswer {
-    return this._write({ ...this._answer, loop })
+    return this._write({ ...this._answer, loop: withFakeGoalTallies(loop, this._now()) })
   }
 
   private _write(answer: GoalLoopAnswer): GoalLoopAnswer {

@@ -7,7 +7,6 @@ import {
   goalDuration,
   goalDurationRange,
   goalNumber,
-  goalSpent,
   goalStamp,
   goalTook,
 } from './goalLoopFormat'
@@ -50,9 +49,10 @@ describe('the goal loop’s numbers and times in words', () => {
     expect(goalStamp(new Date(2026, 11, 4, 0, 5).getTime())).toBe('4 Dec, 00:05')
   })
 
-  it('prints money: cents for a charge, none for a total, and a budget’s own cents', () => {
+  it('prints money: a charge with its cents, however small, and a budget with those it has', () => {
     expect(goalCost(19.7)).toBe('$19.70')
-    expect(goalSpent(1257.6)).toBe('$1,258')
+    expect(goalCost(0.1)).toBe('$0.10')
+    expect(goalCost(0.004)).toBe('$0.0040')
     expect(goalBudget(1250)).toBe('$1,250')
     expect(goalBudget(99.5)).toBe('$99.50')
   })

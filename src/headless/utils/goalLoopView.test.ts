@@ -140,7 +140,7 @@ describe('the four tiles', () => {
         bar: expect.closeTo(1 / 3),
       },
       rounds: { key: 'rounds', label: 'Rounds', value: '4', sub: '2 kept · 1 round since' },
-      budget: { key: 'budget', label: 'Budget', value: '$44', sub: 'of $200', bar: 0.22 },
+      budget: { key: 'budget', label: 'Budget', value: '$44.00', sub: 'of $200', bar: 0.22 },
     })
   })
 
@@ -176,7 +176,8 @@ describe('the four tiles', () => {
 
   it('draws a spent budget as used up, never past its end', () => {
     const spent = tiles(goalLoop({ state: 'budget', spentUsd: 230 })).budget
-    expect(spent).toMatchObject({ value: '$230', bar: 1, spent: true })
+    expect(spent).toMatchObject({ value: '$230.00', bar: 1, spent: true })
+    expect(tiles(goalLoop({ spentUsd: 0.25 })).budget).toMatchObject({ value: '$0.25' })
   })
 })
 

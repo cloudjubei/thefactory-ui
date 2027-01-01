@@ -15,6 +15,8 @@ export type CostChipProps = {
   cost?: CostSource
   /** What the cost is of, heading its details — "Spent against the cap". */
   title?: string
+  /** What of the cost its rows do not hold, said under its title. */
+  note?: string
   /** The details to open in place of a charge's, for a cost no model has priced yet. */
   details?: ReactNode
   /** `pill` — the neutral cost chip; `text` — muted inline text, for a meta line. */
@@ -51,6 +53,7 @@ export default function CostChip({
   label,
   cost,
   title,
+  note,
   details,
   appearance = 'pill',
   nested = false,
@@ -65,7 +68,8 @@ export default function CostChip({
     ) : (
       <span className="tabular-nums">{label}</span>
     )
-  const content = details ?? (view ? <CostDetailsPanel view={view} title={title} /> : null)
+  const content =
+    details ?? (view ? <CostDetailsPanel view={view} title={title} note={note} /> : null)
   if (!content) return face
   return (
     <span

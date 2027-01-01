@@ -17,6 +17,8 @@ export interface CostChipProps {
   cost?: CostSource
   /** What the cost is of, heading its details sheet — "Spent against the cap". */
   title?: string
+  /** What of the cost its rows do not hold, said under its title. */
+  note?: string
   /** The details to open in place of a charge's, for a cost no model has priced yet. */
   details?: ReactNode
   /** `pill` — the neutral cost chip; `text` — inline text, for a meta line. */
@@ -35,6 +37,7 @@ export default function CostChip({
   label,
   cost,
   title,
+  note,
   details,
   appearance = 'pill',
   textStyle,
@@ -91,7 +94,13 @@ export default function CostChip({
           {details}
         </BottomSheet>
       ) : view ? (
-        <CostDetailsSheet isOpen={open} onClose={() => setOpen(false)} view={view} title={title} />
+        <CostDetailsSheet
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          view={view}
+          title={title}
+          note={note}
+        />
       ) : null}
     </>
   )

@@ -567,9 +567,18 @@ export const GOAL_LOOP_SCENES: Scene[] = [
       panelState({
         id: 'list',
         title: 'The list',
-        description: 'Each agent with how it stands and what it used.',
+        description:
+          'Each agent with how it stands and what it did in the loop: its time, its cost, its rounds and attempts. The time and the cost open where they went.',
         steps: [CHANGE],
         answer: at('agents'),
+      }),
+      panelState({
+        id: 'begun',
+        title: 'A loop that has only begun',
+        description:
+          'One agent gave up after a few cents, the next is at work and its time goes on, and one was not used yet.',
+        steps: [CHANGE],
+        answer: at('agents-begun'),
       }),
       panelState({
         id: 'one',

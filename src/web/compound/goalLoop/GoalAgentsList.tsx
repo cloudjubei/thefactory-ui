@@ -3,6 +3,7 @@ import {
   GOAL_LOOP_COPY,
   type GoalAgentMoney,
   type GoalAgentStatus,
+  type GoalAgentWork,
   type LaunchModelChipSlot,
   type UseGoalAgentList,
 } from '../../../headless'
@@ -11,6 +12,7 @@ import { IconGrip, IconPause, IconPlus } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import Spinner from '../../primitives/Spinner'
+import DurCostChips from '../chat/signoff/DurCostChips'
 import OverflowMenu from '../OverflowMenu'
 import GoalLoopMeter from './GoalLoopMeter'
 
@@ -60,6 +62,18 @@ function Status({ row }: { row: Row }) {
   )
 }
 
+/** What the agent did in the loop: its time and its cost open their details, as a run's do. */
+function Work({ work: { count, ...chips } }: { work: GoalAgentWork }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-(--text-secondary) tabular-nums">
+      <span className="no-drag inline-flex empty:hidden">
+        <DurCostChips {...chips} />
+      </span>
+      {count}
+    </span>
+  )
+}
+
 function Money({
   money,
   label,
@@ -71,21 +85,20 @@ function Money({
   isOpen: boolean
   onOpen: () => void
 }) {
-  const { lead, text, under, hasLimit, share } = money
+  const { lead, text, hasLimit, share } = money
   return (
     <button
       type="button"
       title={COPY.money.hint}
-      aria-label={`${label}: ${[lead, text, under].filter(Boolean).join(' ')}`}
+      aria-label={`${label}: ${[lead, text].filter(Boolean).join(' ')}`}
       aria-expanded={isOpen}
       onClick={onOpen}
-      className={`no-drag flex min-w-[78px] flex-col items-end gap-[3px] rounded-[7px] border px-[7px] py-[3px] text-[12px] leading-[1.35] whitespace-nowrap text-(--text-secondary) tabular-nums hover:border-(--border-strong) hover:bg-(--surface-hover) ${hasLimit ? 'border-(--border-default)' : 'gap-0 border-dashed border-(--border-default)'}`}
+      className={`no-drag flex min-w-[78px] flex-col gap-[3px] rounded-[7px] border px-[7px] py-[3px] text-[12px] leading-[1.35] whitespace-nowrap text-(--text-secondary) tabular-nums hover:border-(--border-strong) hover:bg-(--surface-hover) ${hasLimit ? 'items-end border-(--border-default)' : 'items-center border-dashed border-(--border-default)'}`}
     >
       <span>
         {lead ? <b className="font-semibold text-(--text-primary)">{lead} </b> : null}
         {text}
       </span>
-      {under ? <span className="text-(--text-muted)">{under}</span> : null}
       {share === undefined ? null : (
         <GoalLoopMeter
           label={label}
@@ -164,7 +177,7 @@ function Agent({
   list: UseGoalAgentList
   drag: DragReorder
 } & Pick<GoalAgentsListProps, 'renderModelChip' | 'inForm'>) {
-  const { id, name, moveLabel, money, menu, trouble } = row
+  const { id, name, moveLabel, money, menu, trouble, work } = row
   const number = list.number?.id === id ? list.number : undefined
   const isBare = !money && menu.length === 0
   const side = drag.target?.id === id ? drag.target.side : undefined
@@ -234,6 +247,7 @@ function Agent({
           ) : null}
         </div>
         <Status row={row} />
+        {work ? <Work work={work} /> : null}
         {number ? <NumberRow number={number} /> : null}
         {trouble ? (
           <div
@@ -262,7 +276,8 @@ function Agent({
 /**
  * The agents of a loop in their order, the same at its start and once it is there:
  * dragged by their dots or moved by the arrow keys, each with the app's own
- * chooser, how it stands, what it used of its limit, and the rest in its menu.
+ * chooser, how it stands, what it did in the loop, what is used of its limit, and the
+ * rest in its menu.
  */
 export default function GoalAgentsList({
   list,

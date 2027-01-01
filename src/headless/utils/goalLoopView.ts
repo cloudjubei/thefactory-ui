@@ -18,7 +18,6 @@ import {
   goalNumber,
   goalRoundTried,
   goalSentence,
-  goalSpent,
   goalStamp,
 } from './goalLoopFormat'
 import { goalRoundAgentsUsed } from './goalLoopAgents'
@@ -314,7 +313,7 @@ function tilesOf(loop: GoalLoopView): GoalLoopTile[] {
     {
       key: 'budget',
       label: tiles.budget,
-      value: goalSpent(loop.spentUsd),
+      value: goalCost(loop.spentUsd),
       sub: (loop.estimatedUsd ? tiles.ofEstimated : tiles.of)(goalBudget(loop.budgetUsd)),
       bar: loop.budgetUsd > 0 ? Math.min(1, loop.spentUsd / loop.budgetUsd) : 1,
       ...(loop.spentUsd >= loop.budgetUsd ? { spent: true as const } : {}),

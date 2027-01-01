@@ -1,4 +1,5 @@
 import type {
+  GoalAgentTally,
   GoalAgentView,
   GoalLoopAnswer,
   GoalLoopView,
@@ -94,6 +95,40 @@ export const goalAgent = (over: Partial<GoalAgentView> = {}): GoalAgentView => (
   ...GOAL_AGENT,
   authCredentialId: 'login-1',
   spentUsd: 0,
+  ...over,
+})
+
+/** What an agent did: two attempts of round 1, over, on a plan; most of the time in its tools. */
+export const goalTally = (over: Partial<GoalAgentTally> = {}): GoalAgentTally => ({
+  includedTokens: 30_000,
+  listCostUsd: 0.15,
+  byModel: [
+    {
+      provider: 'openai',
+      model: 'gpt-5',
+      billing: 'subscription',
+      inputTokens: 10_000,
+      outputTokens: 2_000,
+      cacheReadTokens: 18_000,
+      cacheWriteTokens: 0,
+      listCostUsd: 0.15,
+    },
+  ],
+  rounds: [1],
+  attempts: 2,
+  workMs: 192_000,
+  time: {
+    thinkingMs: 57_000,
+    toolMs: 120_000,
+    systemMs: 5_000,
+    otherMs: 10_000,
+    runningMs: 0,
+    waitingMs: 0,
+    tools: [{ name: 'Bash', calls: 31, ms: 120_000 }],
+  },
+  ticking: false,
+  at: GOAL_NOW,
+  usedUsd: 0.15,
   ...over,
 })
 

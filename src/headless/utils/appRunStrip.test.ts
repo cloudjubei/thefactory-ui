@@ -11,7 +11,7 @@ import {
   stripSiteAsk,
   type StripMoment,
 } from '../../testing/appRunStripRuns'
-import { appRunStripPressed, appRunStripView, newestOneShotRun } from './appRunStrip'
+import { appRunStripPressed, appRunStripRun, appRunStripView } from './appRunStrip'
 import { APP_RUN_STRIP_COPY } from './appRunStripConstants'
 import type { AppRunStripView } from './appRunStripTypes'
 import { cliTranscriptToMessages } from './cliRunner'
@@ -22,15 +22,33 @@ const activity = [
 const at = (moment: StripMoment) => appRunStripView({ run: stripRunAt(moment) })
 const labels = (view: AppRunStripView) => view.answers.map((answer) => answer.label)
 
-describe('newestOneShotRun', () => {
-  it('takes the first root one-shot run, past ordinary and nested ones', () => {
-    const { oneShot: _oneShot, ...plan } = stripRun().plan
-    const ordinary = stripRun({ id: 'ordinary', plan })
-    const nested = stripRun({ id: 'nested', parentRunId: 'x' })
-    const mine = stripRun({ id: 'mine' })
-    expect(newestOneShotRun([ordinary, nested, mine, stripRun({ id: 'older' })])).toBe(mine)
-    expect(newestOneShotRun([ordinary])).toBeUndefined()
+describe('appRunStripRun', () => {
+  const { oneShot: _oneShot, ...plan } = stripRun().plan
+  const ordinary = stripRun({ id: 'ordinary', plan })
+  const nested = stripRun({ id: 'nested', parentRunId: 'x', status: 'parked' })
+  const mine = stripRun({ id: 'mine' })
+
+  it('in Dev takes the first root one-shot run, past ordinary and nested ones', () => {
+    expect(appRunStripRun([ordinary, nested, mine, stripRun({ id: 'older' })], 'dev')).toBe(mine)
+    expect(appRunStripRun([ordinary], 'dev')).toBeUndefined()
   })
+
+  it('in Template takes any root run, as no other tab shows it there', () => {
+    expect(appRunStripRun([nested, ordinary, mine], 'template')).toBe(ordinary)
+    expect(appRunStripRun([nested], 'template')).toBeUndefined()
+  })
+
+  it.each(['dev', 'template'] as const)(
+    'in %s takes one that waits before one that works, and both before a newer one that ended',
+    (view) => {
+      const ended = stripRun({ id: 'ended', status: 'succeeded' })
+      const works = stripRun({ id: 'works', status: 'running' })
+      const waits = stripRun({ id: 'waits', status: 'parked' })
+      expect(appRunStripRun([ended, works, waits], view)).toBe(waits)
+      expect(appRunStripRun([ended, works], view)).toBe(works)
+      expect(appRunStripRun([ended, stripRun({ id: 'old', status: 'failed' })], view)).toBe(ended)
+    },
+  )
 })
 
 describe('appRunStripView', () => {

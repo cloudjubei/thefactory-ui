@@ -103,7 +103,7 @@ export function fakeGoalStepsGoingOn(
   const at = names.indexOf(step)
   const usdOf = (name: StepName) => ((TAKES_MS[name] ?? 0) / MIN) * (USD_A_MINUTE[name] ?? 0)
   const others = names.slice(1, at).reduce((sum, name) => sum + usdOf(name), 0)
-  const buildMs = (Math.max(0, usedUsd - others) / (USD_A_MINUTE.Build ?? 1)) * MIN
+  const buildMs = fakeGoalUsdMs(Math.max(0, usedUsd - others))
   let endedAt = startedAt
   return names.map((name, i) => {
     const usual = withUsual(usualOf(name, 'all'))
@@ -192,6 +192,9 @@ export function fakeGoalAgentAt(
   const said = turn > 0 ? FAKE_GOAL_AGENT_TURNS[turn % FAKE_GOAL_AGENT_TURNS.length] : undefined
   return { name, ...(said ? { turn, ...said } : {}), turnLimit: FAKE_GOAL_TURN_LIMIT }
 }
+
+/** How long an agent builds for an amount. */
+export const fakeGoalUsdMs = (usd: number): number => (usd / (USD_A_MINUTE.Build ?? 1)) * MIN
 
 /** What the steps used up to `now`, to the cent. */
 export function fakeGoalStepsUsd(steps: readonly GoalWorkStepView[], now: number): number {

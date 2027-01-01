@@ -526,7 +526,7 @@ describe('the agents of a loop', () => {
     act(() => list().number!.type('120'))
     act(() => list().number!.set())
     expect(list()).not.toHaveProperty('number')
-    expect(list().rows[1]!.money).toMatchObject({ lead: '$44', text: 'of $120' })
+    expect(list().rows[1]!.money).toMatchObject({ lead: '$44.00', text: 'of $120' })
     act(() => list().choose(CODEX, 'turns'))
     expect(list().number!.text).toBe('50')
     act(() => list().number!.type('90'))
@@ -567,7 +567,7 @@ describe('the agents of a loop', () => {
     expect(agents().list.rows.map(({ id }) => id)).toEqual([CODEX, AGY])
     expect(agents().list.number).toMatchObject({ id: CODEX, text: '150' })
     act(() => agents().list.number!.set())
-    expect(agents().list.rows.map(({ money }) => money?.text)).toEqual(['of $150', '$0 used'])
+    expect(agents().list.rows.map(({ money }) => money?.text)).toEqual(['of $150', 'No limit'])
   })
 
   it('are saved with the limit that is typed and not set yet', async () => {

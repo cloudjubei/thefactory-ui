@@ -260,7 +260,7 @@ describe('the sample goal loop', () => {
       kind: 'budget',
       body: '$270.14 of $270. Round 16 stopped at Review and goes on from there once you add budget.',
     })
-    expect(page('budget').tiles[3]).toMatchObject({ value: '$270', sub: 'of $270', spent: true })
+    expect(page('budget').tiles[3]).toMatchObject({ value: '$270.14', sub: 'of $270', spent: true })
     expect(page('budget').work).toMatchObject({ line: 'Round 16 is paused at Review' })
     expect(page('budget-between').banner?.body).toBe(
       '$258.00 of $258. The next round starts once you add budget.',
@@ -346,7 +346,7 @@ describe('the sample goal loop', () => {
         ...panels.flatMap((panel) => panel.diff ?? []),
         ...(goalSignOffPanel(loop)?.diffs ?? []),
       ]
-      expect(refs.length).toBeGreaterThan(10)
+      if (scene !== 'agents-begun') expect(refs.length, scene).toBeGreaterThan(10)
       for (const ref of refs) {
         const diff = fakeGoalLoopDiffOf(loop, { baseRef: ref.from, headRef: ref.commit })
         expect(diff, `${scene} ${goalLoopDiffKey(ref)}`).toBeDefined()

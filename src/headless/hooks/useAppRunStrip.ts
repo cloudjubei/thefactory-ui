@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isReflectedPark, processRunParkChoices } from 'thefactory-tools/utils'
 import type { ProcessParkChoice } from 'thefactory-tools/types'
 
+import { useProjectsOptional } from '../contexts/ProjectsContext'
 import { APP_RUN_STRIP_REFUSED } from '../utils/appRunStripConstants'
-import { appRunStripPressed, appRunStripView, newestOneShotRun } from '../utils/appRunStrip'
+import { appRunStripPressed, appRunStripRun, appRunStripView } from '../utils/appRunStrip'
 import type {
   AppRunStripAnswer,
   AppRunStripPress,
@@ -16,10 +17,11 @@ import { APP_RUN_STRIP_DISMISSED_STORAGE_PREFIX } from '../utils/projectStorageK
 import { useAppRunStripActivity } from './useAppRunStripActivity'
 import { useProcessRun, type UseProcessRun } from './useProcessRun'
 import { useProcessRuns } from './useProcessRuns'
+import { useProjectViews } from './useProjectViews'
 import type { SyncKVStorage } from './useStorageBackedState'
 
 export type UseAppRunStrip = {
-  /** What the strip shows; nothing without a one-shot run, or once its end was dismissed. */
+  /** What the strip shows; nothing without a run to show, or once its end was dismissed. */
   view: AppRunStripView | undefined
   /** The steps and the feed are shown. */
   open: boolean
@@ -67,7 +69,7 @@ function retry(on: UseProcessRun, offer: ProcessParkChoice): Promise<boolean> {
 }
 
 /**
- * The strip above a project's app: the project's newest one-shot run, live
+ * The strip above a project's app: the project's run {@link appRunStripRun} picks, live
  * from the same store as the run list and its page. Its answers go the run
  * page's own way ({@link useProcessRun}) and only ever from a press; each
  * shows at once and comes back with a word when it was refused. One press is
@@ -80,7 +82,10 @@ export function useAppRunStrip(
 ): UseAppRunStrip {
   const { runs } = useProcessRuns(projectId)
   const { dismissedRunId, dismiss: putAway } = useDismissedRun(storage, projectId)
-  const newest = useMemo(() => newestOneShotRun(runs), [runs])
+  const projects = useProjectsOptional()?.projects
+  const { viewOf } = useProjectViews()
+  const projectView = viewOf(projects?.find((project) => project.id === projectId))
+  const newest = useMemo(() => appRunStripRun(runs, projectView), [runs, projectView])
   const runId = newest && newest.id !== dismissedRunId ? newest.id : undefined
   const own = useProcessRun(runId)
   const park = own.run?.park

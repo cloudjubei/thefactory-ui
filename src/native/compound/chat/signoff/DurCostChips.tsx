@@ -8,6 +8,8 @@ export type DurCostChipsProps = {
   facts: Partial<Pick<RunReviewFacts, 'costLabel' | 'durationLabel' | 'cost' | 'timeDetails'>>
   /** What the cost is of, heading its details sheet. */
   costTitle?: string
+  /** What of the cost its rows do not hold, said under its title. */
+  costNote?: string
   /** What the time is of, heading where it went. */
   timeTitle?: string
 }
@@ -19,7 +21,7 @@ export type DurCostChipsProps = {
  * duration pill says the total and a long press opens where it went; the cost
  * pill says the charge alone and a press opens the cost's details.
  */
-export default function DurCostChips({ facts, costTitle, timeTitle }: DurCostChipsProps) {
+export default function DurCostChips({ facts, costTitle, costNote, timeTitle }: DurCostChipsProps) {
   if (!facts.durationLabel && !facts.costLabel) return null
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -27,7 +29,7 @@ export default function DurCostChips({ facts, costTitle, timeTitle }: DurCostChi
         <DurationChip label={facts.durationLabel} details={facts.timeDetails} title={timeTitle} />
       ) : null}
       {facts.costLabel ? (
-        <CostChip label={facts.costLabel} cost={facts.cost} title={costTitle} />
+        <CostChip label={facts.costLabel} cost={facts.cost} title={costTitle} note={costNote} />
       ) : null}
     </View>
   )

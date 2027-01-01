@@ -1,4 +1,12 @@
-import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -26,6 +34,7 @@ import {
   GOAL_NOW,
   goalAgent,
   goalLoopAtWork,
+  goalTally,
 } from '../../../headless/utils/testUtils/goalLoopFakes'
 import GoalAgentsList from './GoalAgentsList'
 
@@ -36,9 +45,15 @@ const LIST = [
     cli: 'antigravity',
     model: 'gemini',
     away: { why: 'its plan is used up for now', failure: 'quota-exceeded' },
+    spentUsd: 0.1,
+    tally: goalTally({ attempts: 1, usedUsd: 0.1 }),
   }),
-  goalAgent({ authCredentialId: 'login-2', spentUsd: 39 }),
-  goalAgent({ cli: 'cursor-agent', model: 'composer', spendCapUsd: 100, spentUsd: 12 }),
+  goalAgent({
+    authCredentialId: 'login-2',
+    spentUsd: 39,
+    tally: goalTally({ rounds: [1, 2, 5], attempts: 11, usedUsd: 39 }),
+  }),
+  goalAgent({ cli: 'cursor-agent', model: 'composer', spendCapUsd: 100 }),
 ]
 const loop = goalLoopAtWork({ agents: LIST, live: { ...GOAL_LIVE, agentAt: 1 } })
 
@@ -135,6 +150,27 @@ describe('the list of agents', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(onWindow).not.toHaveBeenCalled()
     window.removeEventListener('keydown', onWindow)
+  })
+
+  it('shows what each agent did, and where its time and its cost went', async () => {
+    render(<Held />)
+    const [first, second, third] = rows().map((row) => within(row))
+    expect(first!.getByText('Round 1 · 1 attempt')).toBeTruthy()
+    expect(first!.getByText('$0.10')).toBeTruthy()
+    expect(second!.getByText('3 rounds · 11 attempts')).toBeTruthy()
+    expect(third!.getByText('Not used yet')).toBeTruthy()
+    expect(third!.queryByText(/attempt/)).toBeNull()
+    expect(third!.getByText('$0.00')).toBeTruthy()
+    fireEvent.click(second!.getByText('3m 12s'))
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(
+      /Worked in this loop.*Agent thinking.*Bash ×31/,
+    )
+    fireEvent.click(second!.getByText('$39.00'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('tooltip').at(-1)!.textContent).toMatch(
+        /Used in this loop, at list price\$38\.85 of it has no details\./,
+      ),
+    )
   })
 
   it('offers Try again at the agent that is away, and only there', () => {

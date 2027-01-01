@@ -12,7 +12,7 @@ export type AppRunStripProps = {
 
 /**
  * Native peer of the web `AppRunStrip`: the progress strip above a project's
- * app for its newest one-shot run, live. Overseer draws it over the app rather
+ * app for the run that waits for the person, works or ended last, live. Overseer draws it over the app rather
  * than the app itself, so no app can answer a permission for the person.
  */
 export default function AppRunStrip({ projectId, onOpenRun, storage }: AppRunStripProps) {

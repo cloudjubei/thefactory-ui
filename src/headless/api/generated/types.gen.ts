@@ -19189,6 +19189,39 @@ export type SpendReading = {
   estimatedUsd?: number
 }
 
+export type GoalRoundTally = {
+  costUsd?: number
+  unpricedTokens?: number
+  includedTokens?: number
+  listCostUsd?: number
+  byModel?: Array<ModelSpend>
+  agent: {
+    runner: 'api' | 'cli'
+    cli?: string
+    authCredentialId?: string
+    apiKeyCredentialId?: string
+    llmConfigId?: string
+    provider?: string
+    model?: string
+    effort?: string
+    turnLimit: ProcessTurnLimit
+  }
+  attemptIds: Array<string>
+  workMs: number
+  time: {
+    thinkingMs: number
+    toolMs: number
+    systemMs: number
+    otherMs: number
+    runningMs: number
+    waitingMs: number
+    queuedMs?: number
+    tools: Array<ProcessToolTime>
+  }
+  ticking?: true
+  at: number
+}
+
 export type GoalRound = {
   n: number
   batch: number
@@ -19225,6 +19258,7 @@ export type GoalRound = {
     since: number
   }
   times?: Array<GoalStepTime>
+  tallies?: Array<GoalRoundTally>
   changed?: {
     refused: Array<string>
     merge?: string
@@ -19721,6 +19755,32 @@ export type GoalRoundView = {
   commit?: string
 }
 
+export type GoalAgentTally = {
+  costUsd?: number
+  unpricedTokens?: number
+  includedTokens?: number
+  listCostUsd?: number
+  byModel?: Array<ModelSpend>
+  rounds: Array<number>
+  attempts: number
+  workMs: number
+  time: {
+    thinkingMs: number
+    toolMs: number
+    systemMs: number
+    otherMs: number
+    runningMs: number
+    waitingMs: number
+    queuedMs?: number
+    tools: Array<ProcessToolTime>
+  }
+  ticking: boolean
+  at: number
+  usedUsd: number
+  estimatedUsd?: number
+  isPartial?: true
+}
+
 export type GoalAgentView = {
   runner: 'api' | 'cli'
   cli?: string
@@ -19751,6 +19811,31 @@ export type GoalAgentView = {
       | 'provider-error'
       | 'unknown'
   }
+  tally?: {
+    costUsd?: number
+    unpricedTokens?: number
+    includedTokens?: number
+    listCostUsd?: number
+    byModel?: Array<ModelSpend>
+    rounds: Array<number>
+    attempts: number
+    workMs: number
+    time: {
+      thinkingMs: number
+      toolMs: number
+      systemMs: number
+      otherMs: number
+      runningMs: number
+      waitingMs: number
+      queuedMs?: number
+      tools: Array<ProcessToolTime>
+    }
+    ticking: boolean
+    at: number
+    usedUsd: number
+    estimatedUsd?: number
+    isPartial?: true
+  }
 }
 
 export type GoalLiveTool = {
@@ -19775,6 +19860,9 @@ export type GoalLoopLive = {
       usd: number
       estimatedUsd?: number
     }
+  }
+  tallies?: {
+    [key: string]: Array<GoalRoundTally>
   }
 }
 
