@@ -348,7 +348,7 @@ export function videoSetupView(
       title: VIDEO_SETUP_TEXT.webTitle,
       note: VIDEO_SETUP_TEXT.webNote,
       badge: readiness.canFetch ? VIDEO_SETUP_TEXT.ready : VIDEO_SETUP_TEXT.missing,
-      tone: readiness.canFetch ? 'done' : 'empty',
+      tone: readiness.canFetch ? 'done' : 'working',
       rows: [installRow('yt-dlp', checkOf(readiness, 'yt-dlp'), 'yt-dlp', jobs.install['yt-dlp'])],
     },
   ]

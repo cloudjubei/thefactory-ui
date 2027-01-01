@@ -40,7 +40,7 @@ export const VIDEO_SETUP_TEXT = {
   transcriptTitle: 'Transcript',
   transcriptNote: 'Without these, agents see the video but not what was said.',
   webTitle: 'Clips from the web',
-  webNote: 'Only needed to fetch videos from a link.',
+  webNote: 'Without this, agents cannot fetch clips from a link.',
   agentNote: 'An agent goes through what is missing and runs each step. It asks before installing.',
   agentStarting: 'Starting…',
   modelsNote: (megabytes: number) => `About ${megabytes} MB, once. Then everything runs offline.`,

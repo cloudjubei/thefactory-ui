@@ -86,8 +86,9 @@ describe('videoSetupView', () => {
     expect(view.groups.map((g) => [g.id, g.badge, g.tone])).toEqual([
       ['stills', 'Ready', 'done'],
       ['transcript', 'Ready', 'done'],
-      ['web', 'Missing', 'empty'],
+      ['web', 'Missing', 'working'],
     ])
+    expect(view.groups[2]?.note).toBe('Without this, agents cannot fetch clips from a link.')
   })
 
   it('offers to install yt-dlp and shows it under way', () => {

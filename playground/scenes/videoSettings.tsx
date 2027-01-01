@@ -118,7 +118,7 @@ export const VIDEO_SETTINGS_SCENES: Scene[] = [
       {
         id: 'web-clips-missing',
         title: 'Clips from the web missing',
-        description: 'Videos work; yt-dlp is only needed to fetch videos from a link.',
+        description: 'Videos work; without yt-dlp, agents cannot fetch clips from a link.',
         render: () => <Panel state={machine(NO_YTDLP)} />,
       },
       {
