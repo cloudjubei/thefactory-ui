@@ -880,6 +880,7 @@ export type WebSearchApiKeys = {
 export type GitWorkBranch = {
   name: string
   baseSha: string
+  hidden?: Array<string>
 }
 
 export type AgentRunKeptWork = {
@@ -944,6 +945,7 @@ export type AgentRunParams = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
   }
   workBranchHeadSha?: string
   workBranchStartSha?: string
@@ -4075,6 +4077,7 @@ export type ToolName =
   | 'finalizeIsolatedChatTurn'
   | 'snapshotIsolatedChatWorkspace'
   | 'readChatOpenChanges'
+  | 'chooseAtChatDiscardNote'
   | 'rebuildChatReviewOnCheckout'
   | 'verifyCliRunReview'
   | 'setCliRunVerdict'
@@ -7576,9 +7579,35 @@ export type PackageScripts = {
   [key: string]: string
 }
 
+export type JUnitXmlCase = {
+  file?: string
+  classname: string
+  name: string
+  outcome: 'passed' | 'failed' | 'skipped'
+}
+
 export type ChatChangesCarried = {
   runIds: Array<string>
   repoPath: string
+}
+
+export type ChatDiscardNote = {
+  id: string
+  runId: string
+  path: string
+  kind: 'left' | 'out'
+  at: number
+  now: Array<string>
+  other: Array<string>
+  after?: string
+  chosenAt?: number
+}
+
+export type ChatDiscardChoice = {
+  path: string
+  kind: 'left' | 'out'
+  was: Array<string>
+  chosen: Array<string>
 }
 
 export type FilesEmittedFile = {
@@ -7608,6 +7637,8 @@ export type FilesEmittedArtifact = {
     runIds: Array<string>
     repoPath: string
   }
+  discardNotes?: Array<ChatDiscardNote>
+  discardChoices?: Array<ChatDiscardChoice>
   payload: {
     files: Array<FilesEmittedFile>
     mergedCommits?: Array<string>
@@ -7625,6 +7656,14 @@ export type LineHunk = {
   start: number
   end: number
   lines: Array<string>
+}
+
+export type DiscardPlace = {
+  kind: 'left' | 'out'
+  at: number
+  now: Array<string>
+  other: Array<string>
+  after?: string
 }
 
 export type LinesTakenBack = {
@@ -7725,6 +7764,7 @@ export type ChatWorkspaceBranch = {
   name: string
   tipSha: string
   keptWork?: string
+  hidden?: Array<string>
 }
 
 export type CliChatSessionIdentity = {
@@ -7736,6 +7776,7 @@ export type CliChatSessionIdentity = {
     name: string
     tipSha: string
     keptWork?: string
+    hidden?: Array<string>
   }
   readOnlyWorkspace?: boolean
   modelId?: string
@@ -7999,12 +8040,6 @@ export type CliAgentSubscriptionWindowEntry = {
 
 export type FilesEmittedFileStatus = 'added' | 'modified' | 'deleted'
 
-export type PolicyChange = {
-  at: number
-  summary: string
-  decidedBy?: string
-}
-
 export type CliRunParent = {
   runId: string
   via: 'resume' | 'fork'
@@ -8021,6 +8056,12 @@ export type SandboxPolicy = {
   memoryLimit?: string
   pidsLimit?: number
   workspaceSizeCapBytes?: number
+}
+
+export type PolicyChange = {
+  at: number
+  summary: string
+  decidedBy?: string
 }
 
 export type McpCallTiming = {
@@ -8401,6 +8442,17 @@ export type CliRun = {
         group: string
       }
 }
+
+export type ChatDiscardNoteResult =
+  | {
+      ok: true
+      run: CliRun
+      note: ChatDiscardNote
+    }
+  | {
+      ok: false
+      error: string
+    }
 
 export type GitContainedBy = 'merged' | 'no-change' | 'tree' | 'patch-id' | 'reverse-apply'
 
@@ -8784,6 +8836,7 @@ export type ChatOpenChanges = {
     reason: string
   }>
   heldRunIds: Array<string>
+  discardNotes?: Array<ChatDiscardNote>
 }
 
 export type ChatOpenChangesRebuild =
@@ -9013,6 +9066,7 @@ export type PrepareIsolatedChatWorkspaceInput = {
     name: string
     tipSha: string
     keptWork?: string
+    hidden?: Array<string>
   }
   readOnly?: boolean
   dataHome?: string
@@ -18753,6 +18807,41 @@ export type GitWorktreeState = {
   lastUsedAt: number
 }
 
+export type GoalExamReport = {
+  verdict: 'keep' | 'drop' | 'unreadable'
+  reason: string
+  score: number
+  figures?: {
+    [key: string]: unknown
+  }
+}
+
+export type GoalExamHeld =
+  | {
+      report: GoalExamReport
+    }
+  | {
+      problem: string
+    }
+
+export type GoalExamSize = {
+  command: string
+  timeoutMs: number
+}
+
+export type GoalExam = {
+  quick: GoalExamSize
+  full: GoalExamSize
+  files: Array<string>
+  wanted: number
+}
+
+export type GoalRecord = {
+  command: string
+  timeoutMs: number
+  files: Array<string>
+}
+
 export type GoalTier = {
   command: string
   timeoutMs: number
@@ -18795,11 +18884,23 @@ export type GoalSpec = {
   target: number
   baseRef: string
   counted: Array<string>
+  exam?: {
+    quick: GoalExamSize
+    full: GoalExamSize
+    files: Array<string>
+    wanted: number
+  }
   ignored: Array<string>
   minGain: number
   allowed: Array<string>
   deciding: Array<string>
   answers: Array<string>
+  hidden?: Array<string>
+  record?: {
+    command: string
+    timeoutMs: number
+    files: Array<string>
+  }
   watched: Array<string>
   tier: GoalTier
   checks: Array<GoalCheck>
@@ -18878,7 +18979,13 @@ export type GoalLoopPhase =
   | 'sign-off'
   | 'bring-in'
 
-export type GoalWorkPart = 'install' | 'read-base' | 'read-change' | 'run-checks' | 'run-compare'
+export type GoalWorkPart =
+  | 'install'
+  | 'read-base'
+  | 'read-change'
+  | 'run-exam'
+  | 'run-checks'
+  | 'run-compare'
 
 export type GoalRunTests = 'counted' | 'all' | 'again'
 
@@ -18912,6 +19019,7 @@ export type GoalTook = {
   again?: Array<number>
   reading?: Array<number>
   checks?: Array<number>
+  exam?: Array<number>
 }
 
 export type GoalRoundAgent = {
@@ -19027,6 +19135,14 @@ export type GoalVerdict = {
   failingBefore: number
   failingAfter: number
   why: string
+  exam?: {
+    verdict: 'keep' | 'drop' | 'unreadable'
+    reason: string
+    score: number
+    figures?: {
+      [key: string]: unknown
+    }
+  }
   baseKey: string
   candidateKey: string
 }
@@ -19078,6 +19194,7 @@ export type GoalRound = {
   }
   commit?: string
   tried?: string
+  expected?: string
   handover?: string
   progress: {
     step: GoalRoundStepName
@@ -19108,6 +19225,14 @@ export type GoalRound = {
     failingBefore: number
     failingAfter: number
     why: string
+    exam?: {
+      verdict: 'keep' | 'drop' | 'unreadable'
+      reason: string
+      score: number
+      figures?: {
+        [key: string]: unknown
+      }
+    }
     baseKey: string
     candidateKey: string
   }
@@ -19205,6 +19330,24 @@ export type GoalBatch = {
   }
 }
 
+export type GoalExamKind = 'quick' | 'full' | 'itself'
+
+export type GoalExamSitting = {
+  kind: GoalExamKind
+  commit: string
+  against: string
+  seed: number
+  at: number
+  report?: {
+    verdict: 'keep' | 'drop' | 'unreadable'
+    reason: string
+    score: number
+    figures?: {
+      [key: string]: unknown
+    }
+  }
+}
+
 export type GoalLoop = {
   id: string
   projectId: string
@@ -19239,6 +19382,7 @@ export type GoalLoop = {
   phase: GoalLoopPhase
   branch: string
   tip: string
+  bareTip?: string
   tipReadingKey?: string
   work?: {
     phase: GoalLoopPhase
@@ -19253,9 +19397,11 @@ export type GoalLoop = {
     again?: Array<number>
     reading?: Array<number>
     checks?: Array<number>
+    exam?: Array<number>
   }
   rounds: Array<GoalRound>
   batches: Array<GoalBatch>
+  exams?: Array<GoalExamSitting>
   faults: number
   startValue?: number
   lookedAt?: number
@@ -19296,6 +19442,25 @@ export type GoalRoundNotStarted = {
 }
 
 export type GoalTestOutcome = 'passed' | 'failed' | 'skipped'
+
+export type GoalRoundOutcome = {
+  round: number
+  loop: string
+  commit?: string
+  endedAt: number
+  outcome: 'kept' | 'dropped' | 'unfinished'
+  tried?: string
+  expected?: string
+  why: string
+  exam?: {
+    verdict: 'keep' | 'drop' | 'unreadable'
+    reason: string
+    score: number
+    figures?: {
+      [key: string]: unknown
+    }
+  }
+}
 
 export type GoalApproval = {
   at: number
@@ -20275,13 +20440,18 @@ export type HeldProcess = {
   tree: string
   guarded?: Array<string>
   reads?: Array<string>
+  lists?: Array<string>
   writes?: Array<string>
   hosts?: Array<string>
+  env?: {
+    [key: string]: string
+  }
 }
 
 export type HeldAccess = {
   closed: Array<string>
   reads: Array<string>
+  lists: Array<string>
   writes: Array<string>
   temp: Array<string>
   guarded: Array<string>
@@ -23860,6 +24030,7 @@ export type ProcessWorkBranchStack = {
 export type ProcessWorkBranch = {
   name: string
   baseSha: string
+  hidden?: Array<string>
   baseRef: string
   stackedOn?: {
     runId: string
@@ -27928,6 +28099,7 @@ export type ProcessRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -29180,6 +29352,7 @@ export type ProcessStopCauseRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -29606,6 +29779,7 @@ export type ProcessManagerBriefingSources = {
     workBranch?: {
       name: string
       baseSha: string
+      hidden?: Array<string>
       baseRef: string
       stackedOn?: {
         runId: string
@@ -42767,6 +42941,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -43395,6 +43570,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -44030,6 +44206,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -44658,6 +44835,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -45287,6 +45465,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -45915,6 +46094,7 @@ export type CaptureToolSet = {
     | 'finalizeIsolatedChatTurn'
     | 'snapshotIsolatedChatWorkspace'
     | 'readChatOpenChanges'
+    | 'chooseAtChatDiscardNote'
     | 'rebuildChatReviewOnCheckout'
     | 'verifyCliRunReview'
     | 'setCliRunVerdict'
@@ -51643,6 +51823,7 @@ export type NamedLandingRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -51987,6 +52168,7 @@ export type CatchUpRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -52045,6 +52227,7 @@ export type ProcessChecksGateRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -55097,6 +55280,7 @@ export type HeldRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -55954,6 +56138,7 @@ export type ProcessRunChatState = {
     workBranch?: {
       name: string
       baseSha: string
+      hidden?: Array<string>
       baseRef: string
       stackedOn?: {
         runId: string
@@ -57021,6 +57206,7 @@ export type ProcessRunChatState = {
     name: string
     tipSha: string
     keptWork?: string
+    hidden?: Array<string>
   }
 }
 
@@ -57757,6 +57943,7 @@ export type ProcessRunSummary = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -59382,6 +59569,7 @@ export type StartProcessRunInput = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -60823,6 +61011,7 @@ export type ParkChoicesRun = {
   workBranch?: {
     name: string
     baseSha: string
+    hidden?: Array<string>
     baseRef: string
     stackedOn?: {
       runId: string
@@ -110524,6 +110713,70 @@ export type DiscardChatOpenChangesResponses = {
 
 export type DiscardChatOpenChangesResponse =
   DiscardChatOpenChangesResponses[keyof DiscardChatOpenChangesResponses]
+
+export type ChooseAtChatDiscardNoteData = {
+  body: {
+    projectId: string
+    chatContextId: string
+    noteId: string
+    /**
+     * The run whose open changes the review shows.
+     */
+    runId: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/chat-open-changes/discard-note'
+}
+
+export type ChooseAtChatDiscardNoteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ChooseAtChatDiscardNoteError =
+  ChooseAtChatDiscardNoteErrors[keyof ChooseAtChatDiscardNoteErrors]
+
+export type ChooseAtChatDiscardNoteResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    run: CliRun
+    note: ChatDiscardNote
+  }
+}
+
+export type ChooseAtChatDiscardNoteResponse =
+  ChooseAtChatDiscardNoteResponses[keyof ChooseAtChatDiscardNoteResponses]
 
 export type RebuildChatOpenChangesData = {
   body: {

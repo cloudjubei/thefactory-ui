@@ -73,6 +73,7 @@ import {
   reviewOnBaseOfferView,
   useChatOpenChanges,
   useReviewOnBase,
+  withDiscardNotes,
   withDiscardWarnings,
 } from '../../../headless'
 import { nativeAlpha, nativeRadii } from '../../../tokens/native'
@@ -559,6 +560,10 @@ export default function CliRunArtifactPanel({
       ? (reviewDiff?.files ?? []).map(gitDiffChangeFile)
       : (preview?.files ?? []).map((f) => previewToChangeFile(f, isApplied)),
     discarded,
+  )
+  const { files: shownFiles, loose: looseNotes } = withDiscardNotes(
+    changeFiles,
+    openChanges.openChanges?.runId === runId ? openChanges.openChanges.discardNotes : undefined,
   )
   const changesKnown = review ? reviewDiff !== undefined : preview !== undefined
   // GitHub's "Viewed": the user marks each file read; the change is read once all are.
@@ -1050,7 +1055,12 @@ export default function CliRunArtifactPanel({
                 projectId={projectId}
                 {...(viewedChanges ? { viewed: viewedChanges } : {})}
                 review={review}
-                files={changeFiles}
+                files={shownFiles}
+                discardNotes={{
+                  loose: looseNotes,
+                  error: openChanges.noteError,
+                  onAct: (id) => void openChanges.chooseAtNote(id),
+                }}
                 commits={commits}
                 loading={review ? reviewLoading : previewLoading}
                 error={error}
@@ -1121,7 +1131,12 @@ export default function CliRunArtifactPanel({
                     projectId={projectId}
                     {...(viewedChanges ? { viewed: viewedChanges } : {})}
                     review={review}
-                    files={changeFiles}
+                    files={shownFiles}
+                    discardNotes={{
+                      loose: looseNotes,
+                      error: openChanges.noteError,
+                      onAct: (id) => void openChanges.chooseAtNote(id),
+                    }}
                     commits={commits}
                     loading={review ? reviewLoading : previewLoading}
                     error={error}

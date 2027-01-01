@@ -46,6 +46,7 @@ import { GROUP_ADD_REPO_SCENES } from '../scenes/groupAddRepo'
 import { SETTLE_RUN_PROPOSAL_SCENES } from '../scenes/settleRunProposal'
 import { COMMITTED_NOTHING_SCENES } from '../scenes/committedNothing'
 import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
+import { DISCARD_NOTES_SCENES } from '../scenes/discardNotes'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
 import { SCOPE_MEMORY_SCENES } from '../scenes/scopeMemory'
@@ -289,6 +290,7 @@ export const SCENES: readonly Scene[] = [
   ...SETTLE_RUN_PROPOSAL_SCENES,
   ...COMMITTED_NOTHING_SCENES,
   ...CHAT_CHANGES_DOCK_SCENES,
+  ...DISCARD_NOTES_SCENES,
   ...CHECKS_UNFINISHED_SCENES,
   ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
   ...CHECK_RUN_SCENES,

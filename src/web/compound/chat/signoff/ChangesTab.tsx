@@ -1,5 +1,10 @@
 import { useState } from 'react'
 
+import type {
+  FileDiscardNotes,
+  LooseDiscardNote,
+} from '../../../../headless/utils/discardNotesTypes'
+import { LooseDiscardNotes } from './LooseDiscardNotes'
 import type { CliRunReview } from '../../../../headless/api'
 import { formatTime, type BranchCommit, type GitChangeFile } from '../../../../headless'
 import type { ViewedFilesProgress } from '../../../../headless/utils/runReviewTypes'
@@ -12,12 +17,18 @@ import GitFilePath from '../../git/common/GitFilePath'
 import { CommitChip, RefChip } from '../../chips'
 
 /** One changed file, whichever path (review branch, process run or captured artifact) it came from. */
-export type ChangeFile = GitChangeFile
+export type ChangeFile = GitChangeFile & { discardNotes?: FileDiscardNotes }
 
 /** The two commits a change is read between, and the branch it is on when it still has one. */
 export type ChangesSpan = { branch?: string; baseSha: string; headSha?: string }
 
 export type ChangesTabProps = {
+  /** The places an earlier discard left behind that no line of the files shows, and what decides one. */
+  discardNotes?: {
+    loose: readonly LooseDiscardNote[]
+    error?: string | undefined
+    onAct: (id: string) => void
+  }
   /** The project the branch belongs to — where its commits open. */
   projectId: string
   /** The branch's own commits, newest first; empty when they are unknown. */
@@ -40,11 +51,13 @@ export type ChangesTabProps = {
 
 function FileRow({
   file,
+  onNote,
   defaultOpen,
   viewed,
   onToggleViewed,
 }: {
   file: ChangeFile
+  onNote?: (id: string) => void
   defaultOpen: boolean
   viewed?: boolean
   onToggleViewed?: (viewed: boolean) => void
@@ -75,6 +88,14 @@ function FileRow({
               {file.warning}
             </span>
           ) : null}
+          {file.discardNotes ? (
+            <span
+              className="max-w-[45%] shrink-0 truncate text-[11px] font-medium text-orange-700 dark:text-orange-400"
+              title={file.discardNotes.label}
+            >
+              {file.discardNotes.label}
+            </span>
+          ) : null}
           <GitFileChangesPills
             patch={file.patch}
             additions={file.additions}
@@ -99,7 +120,11 @@ function FileRow({
       {open ? (
         <div className="max-h-[270px] overflow-auto bg-(--surface-raised)">
           {file.patch ? (
-            <StructuredUnifiedDiff patch={file.patch} />
+            <StructuredUnifiedDiff
+              patch={file.patch}
+              {...(file.discardNotes ? { notes: file.discardNotes.lines } : {})}
+              {...(onNote ? { onNoteAction: onNote } : {})}
+            />
           ) : (
             <div className="p-3 text-[12px] text-(--text-muted)">
               {file.note ?? 'No textual diff.'}
@@ -127,6 +152,7 @@ export default function ChangesTab({
   commits = [],
   viewed,
   span,
+  discardNotes,
 }: ChangesTabProps) {
   const [commitsOpen, setCommitsOpen] = useState(false)
   const header: ChangesSpan | undefined = review
@@ -223,7 +249,8 @@ export default function ChangesTab({
             <FileRow
               key={file.path}
               file={file}
-              defaultOpen={i === 0 && files.length <= 3}
+              {...(discardNotes ? { onNote: discardNotes.onAct } : {})}
+              defaultOpen={file.discardNotes !== undefined || (i === 0 && files.length <= 3)}
               {...(viewed
                 ? {
                     viewed: viewed.progress.viewed.has(file.path),
@@ -235,6 +262,13 @@ export default function ChangesTab({
         </div>
       ) : !loading && !error ? (
         <div className="text-[12px] text-(--text-muted)">No files changed.</div>
+      ) : null}
+      {discardNotes ? (
+        <LooseDiscardNotes
+          notes={discardNotes.loose}
+          error={discardNotes.error}
+          onAct={discardNotes.onAct}
+        />
       ) : null}
     </div>
   )

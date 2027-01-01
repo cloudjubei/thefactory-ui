@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 // Diff parsing + annotation is single-sourced in
 // `headless/utils/diffAnnotate` so web's `StructuredUnifiedDiff` and
 // native's `UnifiedDiff` share the same hunk model and identical
@@ -13,6 +13,9 @@ import {
   type IntraMode,
   type ParsedDiffHunk,
 } from '../../../headless/utils/diffAnnotate'
+import { diffNotesUnder, isNotedDiffLine } from '../../../headless/utils/discardNotes'
+import type { DiffLineNote } from '../../../headless/utils/discardNotesTypes'
+import { DiffLineNoteRow } from './DiffLineNoteRow'
 
 export { annotateHunks, generateHunkPatch, generateSelectedPatch, selectionKeysForLineRange }
 export type { IntraMode }
@@ -25,8 +28,13 @@ export function parseUnifiedDiff(patch: string): ParsedHunk[] {
   return parseUnifiedDiffAnnotated(patch)
 }
 
+const NO_NOTES: readonly DiffLineNote[] = []
+
 export type StructuredUnifiedDiffProps = {
   patch: string
+  /** Notes on lines of the new file, each drawn under its lines with its button. */
+  notes?: readonly DiffLineNote[]
+  onNoteAction?: (id: string) => void
   ignoreWhitespace?: boolean
   wrap?: boolean
   intraline?: IntraMode
@@ -301,6 +309,8 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
     onUnstageLines,
     onDiscardLines,
     legible = false,
+    notes = NO_NOTES,
+    onNoteAction,
   } = props
   const look = LINE_CLASS[legible ? 'legible' : 'coloured']
   const dragMode = selectionMode === 'drag'
@@ -490,6 +500,8 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                       bgCls = look.del
                       marker = '-'
                     }
+                    if (isNotedDiffLine(ln, notes)) bgCls = 'bg-orange-500/15'
+                    const under = diffNotesUnder(ln, notes)
 
                     const isSelectableLine = ln.type === 'add' || ln.type === 'del'
                     // Highlight every row the drag covers — including context
@@ -499,7 +511,7 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                     const isTextSelectLine =
                       textSelectLine?.hunkIndex === i && textSelectLine?.lineIndex === j
 
-                    return (
+                    const row = (
                       <div
                         key={j}
                         data-diff-line-row
@@ -614,6 +626,19 @@ export function StructuredUnifiedDiff(props: StructuredUnifiedDiffProps) {
                           )}
                         </div>
                       </div>
+                    )
+                    if (under.length === 0) return row
+                    return (
+                      <Fragment key={j}>
+                        {row}
+                        {under.map((note) => (
+                          <DiffLineNoteRow
+                            key={note.id}
+                            note={note}
+                            {...(onNoteAction ? { onAct: onNoteAction } : {})}
+                          />
+                        ))}
+                      </Fragment>
                     )
                   })}
                 </div>

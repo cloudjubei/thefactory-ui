@@ -22,7 +22,9 @@ export type ChatChangesBarProps = {
 export function ChatChangesBar({ view, compact = false, onReview }: ChatChangesBarProps) {
   const { theme, status } = useNativeTheme()
   const rest = [view.waited, view.unfit].filter((part): part is string => part !== undefined)
-  const label = [view.shortTitle, view.verdict?.label, ...rest].filter(Boolean).join(' · ')
+  const label = [view.shortTitle, view.verdict?.label, view.left, ...rest]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,18 +60,23 @@ export function ChatChangesBar({ view, compact = false, onReview }: ChatChangesB
             </Text>
           ) : null}
         </Text>
-        {!compact && (view.verdict || rest.length > 0) ? (
+        {!compact && (view.verdict || view.left || rest.length > 0) ? (
           <Text numberOfLines={1} style={{ fontSize: 11.5, color: theme.text.secondary }}>
             {view.verdict ? (
               <Text style={{ color: toneText(view.verdict.tone, theme) }}>
                 {view.verdict.label}
               </Text>
             ) : null}
+            {view.left ? (
+              <Text style={{ color: toneText('warning', theme) }}>
+                {`${view.verdict ? ' · ' : ''}${view.left}`}
+              </Text>
+            ) : null}
             {rest.length > 0 ? (
               <Text
                 style={view.overdue || view.unfit ? { color: status.on_hold.softFg } : undefined}
               >
-                {`${view.verdict ? ' · ' : ''}${rest.join(' · ')}`}
+                {`${view.verdict || view.left ? ' · ' : ''}${rest.join(' · ')}`}
               </Text>
             ) : null}
           </Text>

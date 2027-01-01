@@ -202,6 +202,9 @@ import type {
   CheckProviderConnectionData,
   CheckProviderConnectionErrors,
   CheckProviderConnectionResponses,
+  ChooseAtChatDiscardNoteData,
+  ChooseAtChatDiscardNoteErrors,
+  ChooseAtChatDiscardNoteResponses,
   ChooseDesignProposalData,
   ChooseDesignProposalErrors,
   ChooseDesignProposalResponses,
@@ -12971,6 +12974,27 @@ export const discardChatOpenChanges = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/chat-open-changes/discard',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * At a place a discard left behind in the open changes — a line of the discarded change still there, or an edit that went out with it — put the other version there. Again on the same note undoes it.
+ */
+export const chooseAtChatDiscardNote = <ThrowOnError extends boolean = false>(
+  options: Options<ChooseAtChatDiscardNoteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ChooseAtChatDiscardNoteResponses,
+    ChooseAtChatDiscardNoteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/chat-open-changes/discard-note',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -89,6 +89,8 @@ export type ChatChangesBarView = {
   /** "10 files wait for you" — for a phone's row. */
   shortTitle: string
   verdict?: ChatChangesTag
+  /** What a discard left behind in them to look at. */
+  left?: string
   /** That they no longer fit the checkout. */
   unfit?: string
   /** How long they have waited, once an hour or more. */

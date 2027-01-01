@@ -509,6 +509,9 @@ export {
   openChangesWaitWords,
 } from './utils/openChangesNotice'
 export { OPEN_CHANGES_NOTICE_COPY } from './utils/openChangesNoticeConstants'
+export { DISCARD_NOTES_COPY } from './utils/discardNotesConstants'
+export { withDiscardNotes } from './utils/discardNotes'
+export type { DiffLineNote, FileDiscardNotes, LooseDiscardNote } from './utils/discardNotesTypes'
 export type {
   OpenChangesNoticeBusy,
   OpenChangesNoticeInput,

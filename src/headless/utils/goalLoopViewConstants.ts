@@ -264,6 +264,7 @@ export const GOAL_LOOP_COPY = {
       install: 'Install the container',
       'read-base': 'Read the starting point',
       'read-change': 'Read the change',
+      'run-exam': 'Exam',
       'run-checks': 'Checks',
       'run-compare': 'Compare real projects',
     },

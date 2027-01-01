@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { discardChatOpenChanges, getChatOpenChanges, rebuildChatOpenChanges, useApi } from '../api'
+import {
+  chooseAtChatDiscardNote,
+  discardChatOpenChanges,
+  getChatOpenChanges,
+  rebuildChatOpenChanges,
+  useApi,
+} from '../api'
 import type { ChatOpenChanges } from '../api/generated'
 import { extractErrorMessage } from '../api/errorMessage'
 import {
@@ -8,6 +14,8 @@ import {
   isRunStateUpdate,
   isRunUpdateForProject,
 } from '../utils/runUpdateRefresh'
+import { withDiscardNoteChosen } from '../utils/discardNotes'
+import { DISCARD_NOTES_COPY } from '../utils/discardNotesConstants'
 import { OPEN_CHANGES_NOTICE_ERROR } from '../utils/openChangesNoticeConstants'
 import type { OpenChangesNoticeInput } from '../utils/openChangesNoticeTypes'
 
@@ -17,6 +25,10 @@ export type ChatOpenChangesTarget = { projectId: string; chatContextId: string }
 export type UseChatOpenChanges = Omit<OpenChangesNoticeInput, 'runId'> & {
   discard: () => Promise<void>
   rebuild: () => Promise<void>
+  /** At a place a discard left behind, puts the other version there, or undoes that. */
+  chooseAtNote: (noteId: string) => Promise<void>
+  /** Why the last choice at such a place did not go through. */
+  noteError?: string
 }
 
 function namesProject(data: unknown, projectId: string): boolean {
@@ -41,6 +53,7 @@ export function useChatOpenChanges(target: ChatOpenChangesTarget | undefined): U
   const [busy, setBusy] = useState<'discarding' | 'rebuilding' | undefined>(undefined)
   const [conflicts, setConflicts] = useState<OpenChangesNoticeInput['conflicts']>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
+  const [noteError, setNoteError] = useState<string | undefined>(undefined)
   const alive = useRef(true)
 
   const read = useCallback(async () => {
@@ -128,6 +141,36 @@ export function useChatOpenChanges(target: ChatOpenChangesTarget | undefined): U
     }
   }, [projectId, chatContextId, refresh])
 
+  const chooseAtNote = useCallback(
+    async (noteId: string) => {
+      if (!projectId || !chatContextId || !shownRunId) return
+      setNoteError(undefined)
+      const flip = () =>
+        setOpenChanges((shown) =>
+          shown?.discardNotes
+            ? {
+                ...shown,
+                discardNotes: withDiscardNoteChosen(shown.discardNotes, noteId, Date.now()),
+              }
+            : shown,
+        )
+      flip()
+      try {
+        await chooseAtChatDiscardNote({
+          body: { projectId, chatContextId, runId: shownRunId, noteId },
+          throwOnError: true,
+        })
+      } catch (err) {
+        if (!alive.current) return
+        flip()
+        setNoteError(extractErrorMessage(err, DISCARD_NOTES_COPY.error))
+      } finally {
+        void refresh()
+      }
+    },
+    [projectId, chatContextId, shownRunId, refresh],
+  )
+
   return {
     openChanges,
     ...(busy ? { busy } : {}),
@@ -135,5 +178,7 @@ export function useChatOpenChanges(target: ChatOpenChangesTarget | undefined): U
     ...(error ? { error } : {}),
     discard,
     rebuild,
+    chooseAtNote,
+    ...(noteError ? { noteError } : {}),
   }
 }

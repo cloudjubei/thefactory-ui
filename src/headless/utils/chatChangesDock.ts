@@ -18,6 +18,7 @@ import type {
   ChatReviewLayout,
 } from './chatChangesDockTypes'
 import { chatChangesNotice, heldChatChangesNote } from './chatChangesView'
+import { discardNotesLabel } from './discardNotes'
 import { commitReceiptFiles } from './gitChangeApproval'
 import { openChangesWaitWords } from './openChangesNotice'
 import { ALREADY_ON_BASE_TITLE, VERDICT_LABELS, VERDICT_TONES } from './runReviewConstants'
@@ -147,6 +148,7 @@ export function chatChangesBarView(
   if (!open || input.alreadyOnBase) return undefined
   const count = open.files.length
   const waitedMs = now - open.openSince
+  const left = discardNotesLabel(open.discardNotes)
   return {
     runId: open.runId,
     title: input.approved
@@ -156,6 +158,7 @@ export function chatChangesBarView(
       ? CHAT_CHANGES_DOCK_COPY.barApprovedShortTitle(count)
       : CHAT_CHANGES_DOCK_COPY.barShortTitle(count),
     ...(input.verdict ? { verdict: chatChangesVerdictTag(input.verdict) } : {}),
+    ...(left ? { left } : {}),
     ...(open.changed.length > 0 ? { unfit: CHAT_CHANGES_DOCK_COPY.unfit } : {}),
     ...(waitedMs >= HOUR_MS ? { waited: openChangesWaitWords(waitedMs) } : {}),
     overdue: isChatOpenChangesOverdue(open.openSince, now),

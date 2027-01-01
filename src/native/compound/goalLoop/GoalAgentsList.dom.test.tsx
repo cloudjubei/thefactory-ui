@@ -1,4 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -104,14 +113,20 @@ const grip = (name: string) => screen.getByLabelText(new RegExp(`^Move ${name}`)
 /** Once every row told its height, which react-native-web does a tick later. */
 const laidOut = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)))
 
-/** A finger on the dots of an agent, moved by as much. */
+let eventTime = 0
+
+/** A finger on the dots of an agent, moved by as much. A move at the time of the one before it is ignored, so each has its own. */
 function drag(name: string, byY: number, end: 'up' | 'held' = 'up') {
   const held = grip(name)
-  const at = (clientY: number) => ({ clientX: 10, clientY, button: 0, buttons: 1 })
-  fireEvent.mouseDown(held, at(200))
-  fireEvent.mouseMove(held, at(200 + byY / 2))
-  fireEvent.mouseMove(held, at(200 + byY))
-  if (end === 'up') fireEvent.mouseUp(held, at(200 + byY))
+  const fire = (type: 'mouseDown' | 'mouseMove' | 'mouseUp', clientY: number) => {
+    const event = createEvent[type](held, { clientX: 10, clientY, button: 0, buttons: 1 })
+    Object.defineProperty(event, 'timeStamp', { value: (eventTime += 16) })
+    fireEvent(held, event)
+  }
+  fire('mouseDown', 200)
+  fire('mouseMove', 200 + byY / 2)
+  fire('mouseMove', 200 + byY)
+  if (end === 'up') fire('mouseUp', 200 + byY)
 }
 
 describe('the list of agents (native)', () => {

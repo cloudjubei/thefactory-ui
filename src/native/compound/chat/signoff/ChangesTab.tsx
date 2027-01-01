@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
+import type {
+  FileDiscardNotes,
+  LooseDiscardNote,
+} from '../../../../headless/utils/discardNotesTypes'
+import { LooseDiscardNotes } from './LooseDiscardNotes'
 import type { CliRunReview } from '../../../../headless/api'
 import { formatTime, type BranchCommit, type GitChangeFile } from '../../../../headless'
 import { nativeRadii } from '../../../../tokens/native'
@@ -18,12 +23,18 @@ import { useGitFilePath } from '../../git/GitFilePath'
 import { toneText } from './tones'
 
 /** One changed file, whichever path (review branch, process run or captured artifact) it came from. */
-export type ChangeFile = GitChangeFile
+export type ChangeFile = GitChangeFile & { discardNotes?: FileDiscardNotes }
 
 /** The two commits a change is read between, and the branch it is on when it still has one. */
 export type ChangesSpan = { branch?: string; baseSha: string; headSha?: string }
 
 export type ChangesTabProps = {
+  /** The places an earlier discard left behind that no line of the files shows, and what decides one. */
+  discardNotes?: {
+    loose: readonly LooseDiscardNote[]
+    error?: string | undefined
+    onAct: (id: string) => void
+  }
   /** The project the branch belongs to — where its commits open. */
   projectId: string
   /** The branch's own commits, newest first; empty when they are unknown. */
@@ -48,12 +59,14 @@ const DIFF_MAX_HEIGHT = 270
 
 function FileRow({
   file,
+  onNote,
   defaultOpen,
   last,
   viewed,
   onToggleViewed,
 }: {
   file: ChangeFile
+  onNote?: (id: string) => void
   defaultOpen: boolean
   last: boolean
   viewed?: boolean
@@ -98,6 +111,20 @@ function FileRow({
             {file.warning}
           </Text>
         ) : null}
+        {file.discardNotes ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              flexShrink: 0,
+              maxWidth: '45%',
+              fontSize: 11,
+              fontWeight: '500',
+              color: toneText('warning', theme),
+            }}
+          >
+            {file.discardNotes.label}
+          </Text>
+        ) : null}
         <GitFileChangesPills
           patch={file.patch}
           additions={file.additions}
@@ -121,7 +148,12 @@ function FileRow({
       {open ? (
         <View style={{ backgroundColor: theme.surface.raised }}>
           {file.patch ? (
-            <UnifiedDiff patch={file.patch} maxHeight={DIFF_MAX_HEIGHT} />
+            <UnifiedDiff
+              patch={file.patch}
+              maxHeight={DIFF_MAX_HEIGHT}
+              {...(file.discardNotes ? { notes: file.discardNotes.lines } : {})}
+              {...(onNote ? { onNoteAction: onNote } : {})}
+            />
           ) : (
             <Text style={{ padding: 12, fontSize: 12, color: theme.text.muted }}>
               {file.note ?? 'No textual diff.'}
@@ -149,6 +181,7 @@ export default function ChangesTab({
   commits = [],
   viewed,
   span,
+  discardNotes,
 }: ChangesTabProps) {
   const { theme } = useNativeTheme()
   const [commitsOpen, setCommitsOpen] = useState(false)
@@ -278,7 +311,8 @@ export default function ChangesTab({
             <FileRow
               key={file.path}
               file={file}
-              defaultOpen={i === 0 && files.length <= 3}
+              {...(discardNotes ? { onNote: discardNotes.onAct } : {})}
+              defaultOpen={file.discardNotes !== undefined || (i === 0 && files.length <= 3)}
               last={i === files.length - 1}
               {...(viewed
                 ? {
@@ -291,6 +325,13 @@ export default function ChangesTab({
         </View>
       ) : !loading && !error ? (
         <Text style={{ fontSize: 12, color: theme.text.muted }}>No files changed.</Text>
+      ) : null}
+      {discardNotes ? (
+        <LooseDiscardNotes
+          notes={discardNotes.loose}
+          error={discardNotes.error}
+          onAct={discardNotes.onAct}
+        />
       ) : null}
     </View>
   )

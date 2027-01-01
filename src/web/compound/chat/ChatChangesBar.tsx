@@ -66,10 +66,15 @@ export function ChatChangesBar({
                 </span>
               ) : null}
             </span>
-            {!compact && (view.verdict || rest.length > 0) ? (
+            {!compact && (view.verdict || view.left || rest.length > 0) ? (
               <span className="truncate text-[11.5px] text-(--text-secondary)">
                 {view.verdict ? (
                   <span className={TONE_TEXT[view.verdict.tone]}>{view.verdict.label}</span>
+                ) : null}
+                {view.left ? (
+                  <span className={TONE_TEXT.warning}>
+                    {`${view.verdict ? ' · ' : ''}${view.left}`}
+                  </span>
                 ) : null}
                 {rest.length > 0 ? (
                   <span
@@ -77,7 +82,7 @@ export function ChatChangesBar({
                       view.overdue || view.unfit ? 'text-(--status-on_hold-soft-fg)' : undefined
                     }
                   >
-                    {`${view.verdict ? ' · ' : ''}${rest.join(' · ')}`}
+                    {`${view.verdict || view.left ? ' · ' : ''}${rest.join(' · ')}`}
                   </span>
                 ) : null}
               </span>
@@ -115,6 +120,13 @@ export function ChatChangesBar({
           <IconFile className="h-4 w-4 shrink-0 text-(--text-secondary)" />
           <span className="text-[13.5px] font-semibold text-(--text-primary)">{view.title}</span>
           {verdict}
+          {view.left ? (
+            <span
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONE_CHIP.warning}`}
+            >
+              {view.left}
+            </span>
+          ) : null}
           {view.unfit ? (
             <span className="text-[12.5px] text-(--status-on_hold-soft-fg)">{view.unfit}</span>
           ) : null}

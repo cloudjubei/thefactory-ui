@@ -246,6 +246,14 @@ describe('chatChangesBarView', () => {
     })
   })
 
+  it('says what an earlier discard left behind in them, until the person has decided it', () => {
+    const note = { id: 'n', runId: 'd', path: 'a.ts', kind: 'left' as const, at: 1, other: [] }
+    const withNotes = (discardNotes: NonNullable<ChatOpenChanges['discardNotes']>) =>
+      chatChangesBarView({ openChanges: { ...open(), discardNotes } }, SINCE)?.left
+    expect(withNotes([{ ...note, now: ['x\n'] }])).toBe('1 discarded line still here')
+    expect(withNotes([{ ...note, now: [], other: ['x\n'], chosenAt: 2 }])).toBeUndefined()
+  })
+
   it('says changes approved but kept on their branch are approved, not waiting for a decision', () => {
     const view = chatChangesBarView({ openChanges: open(), approved: true }, SINCE)
     expect(view?.title).toBe('10 files approved, still on their branch')

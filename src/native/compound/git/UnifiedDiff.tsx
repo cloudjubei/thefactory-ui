@@ -9,11 +9,18 @@ import {
   type ParsedDiffHunk,
   type ParsedDiffLine,
 } from '../../../headless/utils/diffAnnotate'
+import { diffNotesUnder, isNotedDiffLine } from '../../../headless/utils/discardNotes'
+import type { DiffLineNote } from '../../../headless/utils/discardNotesTypes'
 import { nativeAlpha, nativePalette, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { Button } from '../../primitives/Button'
+import { toneText } from '../chat/signoff/tones'
 import BinaryDiffView, { type BinaryDiffRecovery } from './BinaryDiffView'
 
 export interface UnifiedDiffProps {
+  /** Notes on lines of the new file, each drawn under its lines with its button. */
+  notes?: readonly DiffLineNote[]
+  onNoteAction?: (id: string) => void
   /** Unified-diff patch body. */
   patch?: string
   /** Project-relative path — used only in the binary-diff view's copy. */
@@ -87,6 +94,9 @@ export interface UnifiedDiffProps {
   legible?: boolean
 }
 
+const NO_NOTES: readonly DiffLineNote[] = []
+const NOTE_BG = 'rgba(249,115,22,0.14)'
+
 const LINE_BG: Record<ParsedDiffLine['type'], string> = {
   add: 'rgba(22,163,74,0.12)',
   del: 'rgba(220,38,38,0.12)',
@@ -143,6 +153,8 @@ export default function UnifiedDiff({
   onDiscardHunk,
   inline = false,
   legible = false,
+  notes = NO_NOTES,
+  onNoteAction,
 }: UnifiedDiffProps) {
   const { theme } = useNativeTheme()
   const hunksRaw = useMemo<ParsedDiffHunk[]>(
@@ -261,18 +273,36 @@ export default function UnifiedDiff({
         legible={legible}
       />,
     )
-    children.push(
-      <HunkBody
-        key={`b-${hi}`}
-        hunk={hunk}
-        hunkIndex={hi}
-        wrap={wrap}
-        selectable={selectable}
-        selectedLines={selectedLines}
-        onToggleLineSelection={onToggleLineSelection}
-        legible={legible}
-      />,
-    )
+    // The lines scroll sideways and a note does not, so a hunk with notes is
+    // drawn in pieces, each note between the lines above it and the next.
+    let from = 0
+    const pieceUpTo = (to: number) => {
+      children.push(
+        <HunkBody
+          key={`b-${hi}-${from}`}
+          hunk={hunk}
+          hunkIndex={hi}
+          from={from}
+          to={to}
+          notes={notes}
+          wrap={wrap}
+          selectable={selectable}
+          selectedLines={selectedLines}
+          onToggleLineSelection={onToggleLineSelection}
+          legible={legible}
+        />,
+      )
+      from = to
+    }
+    hunk.lines.forEach((line, li) => {
+      const under = diffNotesUnder(line, notes)
+      if (under.length === 0) return
+      pieceUpTo(li + 1)
+      for (const note of under) {
+        children.push(<NoteRow key={`n-${note.id}`} note={note} onAct={onNoteAction} />)
+      }
+    })
+    if (from < hunk.lines.length) pieceUpTo(hunk.lines.length)
   })
 
   if (inline) {
@@ -382,9 +412,41 @@ function HunkHeader({
   )
 }
 
+function NoteRow({
+  note,
+  onAct,
+}: {
+  note: DiffLineNote
+  onAct?: ((id: string) => void) | undefined
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View style={{ backgroundColor: NOTE_BG, paddingHorizontal: 8, paddingVertical: 6, gap: 6 }}>
+      {note.gone.length > 0 ? (
+        <Text style={{ fontFamily: 'Menlo', fontSize: 11, color: theme.text.primary }}>
+          {note.gone.join('\n')}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <Text style={{ fontSize: 11, fontWeight: '500', color: toneText('warning', theme) }}>
+          {note.text}
+        </Text>
+        {onAct ? (
+          <Button size="sm" variant="secondary" onPress={() => onAct(note.id)}>
+            {note.action}
+          </Button>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
 function HunkBody({
   hunk,
   hunkIndex,
+  from,
+  to,
+  notes,
   wrap,
   selectable,
   selectedLines,
@@ -393,6 +455,10 @@ function HunkBody({
 }: {
   hunk: ParsedDiffHunk
   hunkIndex: number
+  /** The lines of the hunk drawn here: from this one up to, not including, `to`. */
+  from: number
+  to: number
+  notes: readonly DiffLineNote[]
   wrap: boolean
   selectable: boolean
   selectedLines?: Set<string>
@@ -425,8 +491,11 @@ function HunkBody({
   const visible = useMemo(() => {
     return hunk.lines
       .map((l, idx) => ({ l, idx }))
+      .slice(from, to)
       .filter(({ l }) => !l._hidden && l.type !== 'meta')
-  }, [hunk])
+  }, [hunk, from, to])
+  const backgroundOf = (line: ParsedDiffLine) =>
+    isNotedDiffLine(line, notes) ? NOTE_BG : background[line.type]
 
   // Fixed (non-scrolling) left column: checkbox? + line numbers + marker.
   // Rendered once per visible line, height-matched to the text rows.
@@ -442,7 +511,7 @@ function HunkBody({
               flexDirection: 'row',
               alignItems: 'center',
               minHeight: look.lineHeight,
-              backgroundColor: background[l.type],
+              backgroundColor: backgroundOf(l),
               borderRightWidth: 1,
               borderRightColor: theme.border.subtle,
             }}
@@ -518,7 +587,7 @@ function HunkBody({
           style={{
             minHeight: look.lineHeight,
             justifyContent: 'center',
-            backgroundColor: background[l.type],
+            backgroundColor: backgroundOf(l),
             paddingHorizontal: 4,
             ...(wrap ? { flex: 1 } : {}),
           }}

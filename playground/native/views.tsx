@@ -73,6 +73,7 @@ import { DEPLOYMENT_VIEWS } from './deploymentViews'
 import { FAKE_DATA_VIEWS } from './fakeDataViews'
 import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { DECISION_NOTE_VIEWS } from './decisionNotesViews'
+import { DISCARD_NOTES_VIEWS } from './discardNotesViews'
 import { LIVE_BACKEND_VIEWS } from './liveBackendViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GOAL_LOOP_VIEWS } from './goalLoopViews'
@@ -875,6 +876,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
   ...DECISION_NOTE_VIEWS,
+  ...DISCARD_NOTES_VIEWS,
   ...LIVE_BACKEND_VIEWS,
   ...PR_FIRST_DELIVERY_VIEWS,
   ...GROUP_LEG_PUBLISH_VIEWS,
