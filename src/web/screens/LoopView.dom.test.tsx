@@ -179,6 +179,25 @@ describe('LoopView', () => {
     expect(onOpenRun).toHaveBeenCalledWith('fake-goal-round-16')
   })
 
+  it('says which round the one at work repairs', async () => {
+    await open('repairing')
+    expect(workingNow().card.getByText('repairs round 16')).toBeTruthy()
+    cleanup()
+    await open('working')
+    expect(workingNow().card.queryByText(/repairs/)).toBeNull()
+  })
+
+  it('leads from a round to the one it repairs', async () => {
+    await open('repaired')
+    fireEvent.click(screen.getByRole('button', { name: /Round 17 · repairs round 16/ }))
+    await settled()
+    const note = 'Taken off again. Round 17 goes on from its work.'
+    expect(screen.queryByText(note)).toBeNull()
+    await press('round 16')
+    expect(screen.getByText(note)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'round 16' })).toBeNull()
+  })
+
   it('shows the agent at work in its own words, and no bar for it', async () => {
     await open('building')
     const [build] = workingNow().steps

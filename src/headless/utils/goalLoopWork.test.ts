@@ -12,6 +12,7 @@ import {
   goalLoop,
   goalLoopAtSignOff,
   goalLoopAtWork,
+  goalLoopPaused,
   goalRound,
 } from './testUtils/goalLoopFakes'
 
@@ -237,6 +238,17 @@ describe('a round at work', () => {
   ])('says what the agent does with %j', (tool, text) => {
     const { rows } = inRound([build(), ...next], { agent: { name: 'x', tool } })
     expect(rows[0]!.doing!.text).toBe(text)
+  })
+
+  it('says whose work the round goes on from, at work and paused', () => {
+    const repairing = (loop: GoalLoopView): GoalLoopView => ({
+      ...loop,
+      rounds: loop.rounds.map((round) => (round.n === 5 ? { ...round, repairs: 2 } : round)),
+    })
+    const work = { at: 'round', round: 5, steps: [build(), ...next] } satisfies GoalWorkView
+    expect(view(repairing(goalLoopAtWork({ work }))).repairs).toBe('repairs round 2')
+    expect(view(repairing(goalLoopPaused())).repairs).toBe('repairs round 2')
+    expect(view(goalLoopAtWork({ work }))).not.toHaveProperty('repairs')
   })
 
   it('says what is not known yet by leaving it out', () => {

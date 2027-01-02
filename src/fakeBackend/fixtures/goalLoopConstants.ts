@@ -8,6 +8,8 @@ export const FAKE_GOAL_LOOP_SCENES = [
   'reading-again',
   'building',
   'working',
+  'repairing',
+  'repaired',
   'machine',
   'agent-away',
   'agents',
@@ -166,7 +168,8 @@ export const FAKE_GOAL_LOOP_TEXT = {
   noGain: 'no gain',
   gainTooSmall: (turned: number, atLeast: number) =>
     `gain too small: ${turned} of at least ${atLeast}`,
-  damage: (count: number) => `${count} tests that passed now fail`,
+  damage: (count: number) =>
+    `${count === 1 ? '1 test' : `${count} tests`} that passed now ${count === 1 ? 'fails' : 'fail'}`,
   path: (path: string) => `changed a path it may not: ${path}`,
   notBuilt: (why: string) => `not built: ${why}`,
   reportMissing: 'the test report was missing',

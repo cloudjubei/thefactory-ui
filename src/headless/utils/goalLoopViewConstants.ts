@@ -192,6 +192,11 @@ export const GOAL_LOOP_COPY = {
   diffAgain: 'Try again',
   roundName: (n: number) => `Round ${n}`,
 
+  repairs: {
+    lead: 'repairs',
+    name: (n: number) => `round ${n}`,
+  },
+
   stop: {
     button: 'Stop the loop',
     askWithRound:
@@ -504,7 +509,8 @@ export const GOAL_LOOP_COPY = {
     donePaused: (done: string, paused: number) => `${done} · ${paused} paused`,
     all: 'All',
     kept: 'Kept',
-    line: (n: number, why: string) => `Round ${n} · ${why}`,
+    line: (round: string, why: string) => `${round} · ${why}`,
+    repairing: (round: string, repairs: string) => `${round} · ${repairs}`,
     showAll: (count: number) => `Show all ${count}`,
     showFewer: 'Show fewer',
   },
@@ -595,6 +601,9 @@ export const GOAL_LOOP_COPY = {
     kept: 'Kept by the loop.',
     keptOnly: 'Kept by the loop. It reaches the project only with your sign-off.',
     takenOff: 'Taken off again. The next rounds see why, so it is not tried twice.',
+    repairedBy: (round: string) => `Taken off again. ${round} goes on from its work.`,
+    mayBeRepaired: 'Taken off again. A later round may go on from its work.',
+    passedOver: (why: string) => `Taken off again. No round goes on from its work: ${why}.`,
   },
 
   signOff: {

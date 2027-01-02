@@ -47,6 +47,16 @@ describe('GoalRoundPanelView (native)', () => {
     expect([off('Earlier round'), off('Later round')]).toEqual([true, false])
   })
 
+  it('leads to the round it repairs, and to none where it repairs none', () => {
+    const repaired = fakeGoalLoopScene('repaired', { now: FAKE_GOAL_LOOP_NOW }).loop!
+    const { openRound } = show(goalRoundPanel(repaired, 17)!)
+    fireEvent.click(button('round 16'))
+    expect(openRound).toHaveBeenCalledWith(16)
+    cleanup()
+    show(goalRoundPanel(repaired, 16)!)
+    expect(screen.queryByText('repairs')).toBeNull()
+  })
+
   it('reads its own change again when that failed', () => {
     const { readDiff } = show(LAST, { diffOf: () => ({ state: 'failed', error: 'No.' }) })
     fireEvent.click(button('Try again'))

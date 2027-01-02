@@ -349,7 +349,7 @@ export type GoalRoundRow = {
   /** “Kept”. */
   resultLabel: string
   tried: string
-  /** “Round 15 · 3 fewer failing”. */
+  /** “Round 15 · 3 fewer failing”, and between the two the round it repairs. */
   line: string
   /** “6 h ago”. */
   when: string
@@ -457,6 +457,8 @@ export type GoalWorkRow = {
 export type GoalLoopWork = {
   /** “Round 16”, “Before round 1”. */
   title: string
+  /** “repairs round 16”, beside its title, where it goes on from that one's work. */
+  repairs?: string
   /** What the round tries, once its agent said so. */
   tried?: string
   /** The agents of the round in their order, where several worked on it. */
@@ -583,6 +585,8 @@ export type GoalRoundPanel = GoalRoundEvidence & {
   tone: ProcessStatusTone
   /** “What breaks? · 24 Dec, 08:24”. */
   meta: string
+  /** The round whose work it goes on from: “repairs”, and “round 16”, which opens that one. */
+  repairs?: { lead: string; name: string; n: number }
   measure: string
   /** “15 → 12”, or that it was not measured. */
   number: string

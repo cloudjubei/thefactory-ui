@@ -8,6 +8,7 @@ import IconButton from '../../primitives/IconButton'
 import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
+import GoalLoopLink from './GoalLoopLink'
 import GoalLoopPanelFrame from './GoalLoopPanelFrame'
 import GoalLoopText from './GoalLoopText'
 import GoalRoundProof from './GoalRoundProof'
@@ -75,6 +76,7 @@ export default function GoalRoundPanelView({
   readDiff,
 }: GoalRoundPanelViewProps) {
   const { theme } = useNativeTheme()
+  const { repairs } = round
   const facts = [
     [round.measure, round.number],
     [WORDS.why, round.why],
@@ -96,7 +98,14 @@ export default function GoalRoundPanelView({
         </>
       }
     >
-      <GoalLoopText tone="muted">{round.meta}</GoalLoopText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: nativeSpace[2] }}>
+        <GoalLoopText tone="muted">
+          {repairs ? `${round.meta} · ${repairs.lead}` : round.meta}
+        </GoalLoopText>
+        {repairs ? (
+          <GoalLoopLink label={repairs.name} onPress={() => openRound(repairs.n)} />
+        ) : null}
+      </View>
       <GoalLoopText accessibilityRole="header" size={17} weight="600">
         {round.tried}
       </GoalLoopText>

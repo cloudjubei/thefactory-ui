@@ -102,6 +102,8 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     'reading-again': { answer: at('reading-again') },
     building: { answer: at('building') },
     working: { answer: at('working') },
+    repairing: { answer: at('repairing') },
+    repaired: { answer: at('repaired') },
     machine: { answer: at('machine') },
     'agent-away': { answer: at('agent-away') },
     'handed-on': { answer: at('handed-on') },
@@ -162,6 +164,8 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
       answer: at('handed-on'),
       steps: [{ press: 'Follow dynamic imports' }],
     },
+    repairs: { answer: at('repaired'), steps: [{ press: 'Link a callback only' }] },
+    'repaired-by': { answer: at('repaired'), steps: [{ press: 'Follow callbacks stored' }] },
   },
   'goal-loop-sign-off': {
     open: { answer: at('needs'), steps: [REVIEW] },

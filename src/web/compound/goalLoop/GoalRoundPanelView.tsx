@@ -56,6 +56,7 @@ export default function GoalRoundPanelView({
   diffOf,
   readDiff,
 }: GoalRoundPanelViewProps) {
+  const { repairs } = round
   return (
     <GoalLoopPanelFrame
       title={round.title}
@@ -76,7 +77,21 @@ export default function GoalRoundPanelView({
         key={round.n}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 *:shrink-0"
       >
-        <span className="text-(--text-muted)">{round.meta}</span>
+        <span className="text-(--text-muted)">
+          {round.meta}
+          {repairs ? (
+            <>
+              {` · ${repairs.lead} `}
+              <button
+                type="button"
+                onClick={() => openRound(repairs.n)}
+                className="font-medium text-(--accent-primary) hover:underline"
+              >
+                {repairs.name}
+              </button>
+            </>
+          ) : null}
+        </span>
         <h3 className="m-0 text-[17px] leading-[1.35] font-semibold text-(--text-primary)!">
           {round.tried}
         </h3>

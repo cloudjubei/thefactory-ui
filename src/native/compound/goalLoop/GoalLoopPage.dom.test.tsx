@@ -326,6 +326,14 @@ describe('GoalLoopPage (native)', () => {
     expect(loop.rounds.toggleAll).toHaveBeenCalledTimes(1)
   })
 
+  it('says which round a round repairs, at work and in the list', () => {
+    show(useLoop(loopOf('repairing')))
+    expect(screen.getByText('repairs round 16')).toBeTruthy()
+    cleanup()
+    show(useLoop(loopOf('repaired')))
+    expect(screen.getByText('Round 17 · repairs round 16 · 4 fewer failing')).toBeTruthy()
+  })
+
   it('steps from round to round in its sheet, and stops at the last one', () => {
     const needs = loopOf('needs')
     const loop = useLoop(needs, { panel: goalRoundPanel(needs, 15) })

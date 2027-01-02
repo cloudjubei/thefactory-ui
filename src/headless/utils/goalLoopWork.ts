@@ -16,6 +16,7 @@ import {
   goalCost,
   goalDuration,
   goalDurationRange,
+  goalRoundRepairs,
   goalSentence,
   goalTook,
 } from './goalLoopFormat'
@@ -229,6 +230,11 @@ const workedOnBy = (
   return names.length > 1 ? { by: GOAL_LOOP_COPY.round.agentsInOrder(names) } : {}
 }
 
+const goesOnFrom = (round: GoalRoundView | undefined): { repairs?: string } => {
+  const repairs = goalRoundRepairs(round)
+  return repairs ? { repairs } : {}
+}
+
 /** A row that stands for something paused, whoever sends it on. */
 const pausedRow = (
   name: string,
@@ -302,13 +308,12 @@ function roundWork(at: StepContext): GoalLoopWork {
   const step = work.steps.find(({ state }) => state === 'now')
   const title = roundName(n)
   const line = step ? COPY.line.step(title, step.name) : title
+  const round = loop.rounds.find((of) => of.n === n)
   return {
     title,
+    ...goesOnFrom(round),
     ...(live?.tried ? { tried: live.tried } : {}),
-    ...workedOnBy(
-      loop.rounds.find((round) => round.n === n),
-      modelName,
-    ),
+    ...workedOnBy(round, modelName),
     line: withMore(line, roundLineMore(at, step)),
     mood: 'working',
     rows: rowsOf(at, partName),
@@ -490,6 +495,7 @@ function pausedWork({ round, asks, facts, line, modelName }: PausedFacts): GoalL
   }
   return {
     title,
+    ...goesOnFrom(round),
     ...(tried ? { tried } : {}),
     ...workedOnBy(round, modelName),
     line: line ?? PAUSED.line(title, goalPausedStep(round)),

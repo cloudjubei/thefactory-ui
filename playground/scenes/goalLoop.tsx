@@ -183,6 +183,20 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('working')} />,
       },
       {
+        id: 'repairing',
+        title: 'A round repairs another',
+        description:
+          'The round before repaired more tests than it broke: this one goes on from its work, and says so beside its name.',
+        render: () => <Loop answer={at('repairing')} />,
+      },
+      {
+        id: 'repaired',
+        title: 'A round repaired another',
+        description:
+          'The list has the round that was dropped and, above it, the one that put it right and was kept.',
+        render: () => <Loop answer={at('repaired')} />,
+      },
+      {
         id: 'machine',
         title: 'A round waits its turn',
         description:
@@ -454,6 +468,20 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         description: 'Each one with what it used.',
         steps: [{ press: 'Follow dynamic imports' }],
         answer: at('handed-on'),
+      }),
+      panelState({
+        id: 'repairs',
+        title: 'It repairs another round',
+        description: 'Which one is said beside its time, and opens from there.',
+        steps: [{ press: 'Link a callback only' }],
+        answer: at('repaired'),
+      }),
+      panelState({
+        id: 'repaired-by',
+        title: 'Another round repairs it',
+        description: 'It was taken off, and the round that goes on from its work is named.',
+        steps: [{ press: 'Follow callbacks stored' }],
+        answer: at('repaired'),
       }),
     ],
   },

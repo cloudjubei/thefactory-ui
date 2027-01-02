@@ -167,6 +167,8 @@ describe('showcase registry', () => {
       'reading-again',
       'building',
       'working',
+      'repairing',
+      'repaired',
       'machine',
       'agent-away',
       'handed-on',

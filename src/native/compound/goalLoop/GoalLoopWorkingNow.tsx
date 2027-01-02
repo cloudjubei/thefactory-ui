@@ -60,6 +60,11 @@ export default function GoalLoopWorkingNow({ work, quiet, onOpenRun }: GoalLoopW
       <View style={{ paddingHorizontal: nativeSpace[8], paddingBottom: nativeSpace[4] }}>
         <GoalLoopText size={14} weight="700">
           {work.title}
+          {work.repairs ? (
+            <GoalLoopText size={12} tone="muted">
+              {`  ${work.repairs}`}
+            </GoalLoopText>
+          ) : null}
         </GoalLoopText>
         {work.tried ? <GoalLoopText tone="secondary">{work.tried}</GoalLoopText> : null}
         {work.by ? (

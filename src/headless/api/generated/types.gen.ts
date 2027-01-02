@@ -19229,6 +19229,14 @@ export type GoalRound = {
   startedAt: number
   endedAt?: number
   from: string
+  repairs?: {
+    round: number
+    commit: string
+  }
+  passedOver?: {
+    onto: string
+    why: string
+  }
   agent?: {
     runner: 'api' | 'cli'
     cli?: string
@@ -19503,6 +19511,7 @@ export type GoalTestOutcome = 'passed' | 'failed' | 'skipped'
 export type GoalRoundOutcome = {
   round: number
   loop: string
+  repairs?: number
   commit?: string
   endedAt: number
   outcome: 'kept' | 'dropped' | 'unfinished'
@@ -19750,6 +19759,8 @@ export type GoalRoundView = {
     approved: boolean
     text: string
   }
+  repairs?: number
+  passedOver?: string
   broughtIn: boolean
   from: string
   commit?: string
@@ -64663,6 +64674,85 @@ export type ProcessAgentPauseView = {
    * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
    */
   actions: Array<'resume' | 'retry' | 'stop'>
+}
+
+export type GoalRoundRepairs = {
+  round: number
+  commit: string
+}
+
+export type GoalRoundTold = {
+  n: number
+  batch: number
+  runId: string
+  result?: 'kept' | 'dropped' | 'void'
+  cause?:
+    | 'gain'
+    | 'no-gain'
+    | 'gain-too-small'
+    | 'damage'
+    | 'path'
+    | 'build'
+    | 'checks'
+    | 'review'
+    | 'question'
+    | 'spent'
+    | 'turns'
+    | 'no-change'
+    | 'stopped'
+    | 'rejected'
+    | 'unmeasured'
+    | 'agent'
+    | 'host-fault'
+  tried: string
+  handover?: string
+  why: string
+  startedAt: number
+  endedAt?: number
+  agent: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  earlier?: Array<GoalRoundShareView>
+  paused?: {
+    cause: GoalRoundPauseCause
+    why: string
+    since: number
+  }
+  costUsd: number
+  estimatedUsd?: number
+  before: number
+  after?: number
+  steps: Array<{
+    name: GoalRoundStepName
+    state: 'done' | 'off' | 'bad' | 'now' | 'paused'
+  }>
+  repaired: Array<string>
+  lost: Array<GoalLostTest>
+  unstable: Array<string>
+  shownFirst: Array<GoalShownItem>
+  review?: {
+    approved: boolean
+    text: string
+  }
+  repairs?: number
+  passedOver?: string
+  broughtIn: boolean
+  from: string
+  commit?: string
+  goesOnFrom?: string
+}
+
+export type GoalRepairTold = {
+  round: number
+  tried: Array<{
+    round: number
+    tried: string
+  }>
+  repaired: Array<string>
+  lost: Array<GoalLostTest>
 }
 
 export type HealthData = {

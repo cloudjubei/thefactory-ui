@@ -1,3 +1,4 @@
+import type { GoalRoundView } from 'thefactory-tools/types'
 import { formatCostUSD } from './costDetails'
 import {
   GOAL_LOOP_BUDGET_CENTS_COMMA,
@@ -32,6 +33,14 @@ export function goalSentence(text: string): string {
 /** What a round tried, or its number while it has said nothing of it: its agent never started. Pure. */
 export function goalRoundTried({ n, tried }: { n: number; tried: string }): string {
   return tried || GOAL_LOOP_COPY.roundName(n)
+}
+
+/** Which round a round goes on from, to put right what that one broke: “repairs round 16”. Absent where it began afresh. Pure. */
+export function goalRoundRepairs(
+  round: Pick<GoalRoundView, 'repairs'> | undefined,
+): string | undefined {
+  const { lead, name } = GOAL_LOOP_COPY.repairs
+  return round?.repairs === undefined ? undefined : `${lead} ${name(round.repairs)}`
 }
 
 /** The goal's number, or that it was not read. Pure. */

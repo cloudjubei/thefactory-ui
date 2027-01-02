@@ -48,6 +48,7 @@ describe('the sample goal loop', () => {
       [FAKE.fewerFailing(3), round.fewerFailing(3)],
       [FAKE.noGain, round.noGain],
       [FAKE.gainTooSmall(1, 2), round.gainTooSmall(1, 2)],
+      [FAKE.damage(1), round.damage(1)],
       [FAKE.damage(3), round.damage(3)],
       [FAKE.path('a'), round.path(['a'])],
       [FAKE.notBuilt('a'), round.notBuilt('a')],
@@ -301,6 +302,26 @@ describe('the sample goal loop', () => {
     })
     expect(answer('none')).not.toHaveProperty('loop')
     expect(answer('none').goals[0]!.line).toBe('Counted tests failing: down to 0')
+  })
+
+  it('has a round that repaired more than it broke, and the next one going on from its work', () => {
+    for (const scene of ['repairing', 'repaired'] as const) {
+      const [near, repair] = loopOf(scene).rounds.slice(15)
+      expect(near, scene).toMatchObject({ n: 16, result: 'dropped', lost: [{ now: 'failed' }] })
+      expect(near!.repaired.length, scene).toBeGreaterThan(near!.lost.length)
+      expect(repair, scene).toMatchObject({ n: 17, repairs: 16, from: near!.from })
+    }
+    expect(page('repairing').work).toMatchObject({
+      title: 'Round 17',
+      repairs: 'repairs round 16',
+      tried: 'Link a callback only inside its own class',
+    })
+    const [repair, near] = goalRoundRows(loopOf('repaired'), { now, only: 'all', all: false }).rows
+    expect(near!.line).toBe('Round 16 · 1 test that passed now fails')
+    expect(repair).toMatchObject({
+      result: 'kept',
+      line: 'Round 17 · repairs round 16 · 4 fewer failing',
+    })
   })
 
   it('opens with what is new since the look, in the figures of the accepted board', () => {

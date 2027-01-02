@@ -155,6 +155,8 @@ type Sample = {
   failed?: true
   /** How many tests that passed it broke. */
   broken?: number
+  /** The round before whose work it goes on from. */
+  repairs?: number
 }
 
 const kept = (
@@ -227,6 +229,14 @@ const TO_THE_TARGET: readonly Sample[] = [
   kept(10.52, 0, 3, 'Read links out of type-only imports', 1.1, 17.7),
 ]
 
+/** It repaired four tests and broke one, so the next round goes on from its work. */
+const NEAR_MISS: Sample = {
+  ...dropped(10.47, 8, 'Follow callbacks stored on a class', TEXT.damage(1), 1.1, 18.2),
+  broken: 1,
+}
+const REPAIR_TRIED = 'Link a callback only inside its own class'
+const REPAIR: Sample = { ...kept(10.53, 8, 4, REPAIR_TRIED, 1.2, 14.6), repairs: 16 }
+
 const WITHOUT_A_KEEP: readonly Sample[] = [
   dropped(10.4, 12, 'Follow callbacks stored on a class', TEXT.noGain, 1.1, 18.2),
   dropped(10.46, 11, 'Link getters to the fields they read', TEXT.gainTooSmall(1, 2), 1.2, 19.1),
@@ -261,6 +271,8 @@ const LAST_ENDED_ON_DAY: Partial<Record<FakeGoalLoopSceneId, number>> = {
 const AFTER_THE_SAMPLES: Partial<Record<FakeGoalLoopSceneId, readonly Sample[]>> = {
   reached: TO_THE_TARGET,
   ended: WITHOUT_A_KEEP,
+  repairing: [NEAR_MISS],
+  repaired: [NEAR_MISS, REPAIR],
 }
 
 /** What the rounds after the sample ones try, by number; the later ones go round again. */
@@ -560,6 +572,7 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
             },
           }
         : {}),
+      ...(sample.repairs === undefined ? {} : { repairs: sample.repairs }),
       broughtIn: sample.result === 'kept' && batchOf(scene, n) < batchOf(scene, samples.length),
       from: keptBefore(rounds, n),
       ...(sample.reached === 'Build' ? {} : { commit: fakeGoalCommit(n) }),
@@ -577,8 +590,10 @@ function signOffInOf(rounds: readonly GoalRoundView[], batch: number): GoalLoopV
   return { kept: Math.max(0, 3 - kept), rounds: Math.max(0, 8 - counted) }
 }
 
-const nextTried = (n: number): string =>
-  NEXT_TRIED[(n - SAMPLES.length - 1 + NEXT_TRIED.length * 4) % NEXT_TRIED.length]!
+const nextTried = ({ n, repairs }: GoalRoundView): string =>
+  repairs !== undefined
+    ? REPAIR_TRIED
+    : NEXT_TRIED[(n - SAMPLES.length - 1 + NEXT_TRIED.length * 4) % NEXT_TRIED.length]!
 
 /** The place of the first agent of the list that can work. */
 const agentToWork = ({ agents }: GoalLoopView, now: number): number =>
@@ -591,11 +606,11 @@ const agentToWork = ({ agents }: GoalLoopView, now: number): number =>
 const timesOf = ({ rounds }: GoalLoopView): FakeGoalTimes =>
   rounds.some((round) => round.result) ? 'all' : 'reading'
 
-/** A loop with its next round at work since `startedAt`, in the batch given, as far as it comes by `now`. */
+/** A loop with its next round at work since `startedAt`, in the batch given and on the work of the round it repairs, as far as it comes by `now`. */
 export function fakeGoalLoopWithRound(
   loop: GoalLoopView,
   batch: number,
-  { startedAt, now }: { startedAt: number; now: number },
+  { startedAt, now, repairs }: { startedAt: number; now: number; repairs?: number },
 ): GoalLoopView {
   const n = Math.max(0, ...loop.rounds.map((round) => round.n)) + 1
   const runId = `fake-goal-round-${n}`
@@ -616,6 +631,7 @@ export function fakeGoalLoopWithRound(
     lost: [],
     unstable: [],
     shownFirst: [],
+    ...(repairs === undefined ? {} : { repairs }),
     broughtIn: false,
     from: keptBefore(loop.rounds, n),
   }
@@ -654,7 +670,7 @@ function roundOnClock(loop: GoalLoopView, work: Work, now: number): GoalLoopView
   const agentAt = loop.live ? loop.live.agentAt : agentToWork(loop, round.startedAt)
   const atWork = agentAt === undefined ? undefined : loop.agents[agentAt]
   const agent = fakeGoalAgentAt(atWork?.name ?? fakeGoalAgentName(round.agent), step, now)
-  const tried = step.name === 'Build' ? '' : nextTried(round.n)
+  const tried = step.name === 'Build' ? '' : nextTried(round)
   const { agent: _agent, ...rest } = work
   const next: GoalLoopView = {
     ...loop,
@@ -989,6 +1005,8 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
     case 'working':
     case 'none':
       return fakeGoalLoopWithRound(base, 3, roundFor(LIVE_FOR_MS))
+    case 'repairing':
+      return fakeGoalLoopWithRound(base, 3, { ...roundFor(LIVE_FOR_MS), repairs: 16 })
     case 'building':
     case 'agent-away':
     case 'agents':
@@ -1021,6 +1039,7 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       return fakeGoalLoopWaiting(halted(from, place, { cause: 'agent', why }), now)
     }
     case 'confirm':
+    case 'repaired':
       return together(CONFIRMS_FOR_MS)
     case 'bring-in':
       return { ...base, work: { at: 'bring-in', since: now - MIN / 2, steps: [] } }

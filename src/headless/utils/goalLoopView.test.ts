@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
-import type { GoalLoopView } from 'thefactory-tools/types'
+import type { GoalLoopView, GoalRoundView } from 'thefactory-tools/types'
 import { applyGoalLoopAction } from './goalLoopActions'
 import { goalBudgetOf } from './goalLoopFormat'
 import { GOAL_LOOP_COPY, GOAL_LOOP_TONES } from './goalLoopViewConstants'
@@ -410,6 +410,55 @@ describe('the rounds’ list', () => {
     expect(round!.n).toBe(1)
     const list = rows(goalLoop({ rounds: [goalRound(1, { endedAt: undefined })] }))
     expect(list.rows[0]).toMatchObject({ when: '2 days ago', duration: '0m' })
+  })
+})
+
+describe('a round that goes on from the work of another', () => {
+  const near = goalRound(2, { after: 15, why: '1 test that passed now fails' })
+  const loop = goalLoop({
+    rounds: [goalRound(1), near, goalRound(3, { repairs: 2, result: 'kept', why: '5 fewer' })],
+  })
+
+  it('says so in its row, between its number and how it ended', () => {
+    const { rows } = goalRoundRows(loop, { now: GOAL_NOW, only: 'all', all: false })
+    expect(rows.map(({ line }) => line)).toEqual([
+      'Round 3 · repairs round 2 · 5 fewer',
+      'Round 2 · 1 test that passed now fails',
+      'Round 1 · no gain',
+    ])
+  })
+
+  it('leads to that round once it is open, and no other round does', () => {
+    expect(goalRoundPanel(loop, 3)!.repairs).toEqual({ lead: 'repairs', name: 'round 2', n: 2 })
+    expect(goalRoundPanel(loop, 2)).not.toHaveProperty('repairs')
+  })
+
+  it('is named in the round it repairs: that one was taken off, but is tried again', () => {
+    expect(goalRoundPanel(loop, 2)!.note).toBe('Taken off again. Round 3 goes on from its work.')
+    expect(goalRoundPanel(loop, 1)!.note).toBe(GOAL_LOOP_COPY.round.takenOff)
+    const twice = goalLoop({ rounds: [...loop.rounds, goalRound(4, { repairs: 2 })] })
+    expect(goalRoundPanel(twice, 2)!.note).toBe('Taken off again. Round 4 goes on from its work.')
+  })
+
+  it('does not say that work is never tried again while a round may still go on from it', () => {
+    const passing = (count: number) => Array.from({ length: count }, (_, at) => `t › ${at}`)
+    const broken = (n: number, repaired: number, over: Partial<GoalRoundView> = {}) =>
+      goalRound(n, {
+        ...{ cause: 'damage', commit: `c${n}`, repaired: passing(repaired) },
+        lost: [{ id: 'g › one', now: 'failed' }],
+        ...over,
+      })
+    const noteOf = (n: number, ...rounds: GoalRoundView[]) =>
+      goalRoundPanel(goalLoop({ rounds }), n)!.note
+    expect(noteOf(1, broken(1, 4))).toBe('Taken off again. A later round may go on from its work.')
+    expect(noteOf(1, broken(1, 4, { passedOver: 'too little of it is left' }))).toBe(
+      'Taken off again. No round goes on from its work: too little of it is left.',
+    )
+    expect(noteOf(1, broken(1, 1))).toBe(GOAL_LOOP_COPY.round.takenOff)
+    expect(noteOf(1, broken(1, 4, { cause: 'review' }))).toBe(GOAL_LOOP_COPY.round.takenOff)
+    expect(noteOf(2, broken(1, 4), broken(2, 3, { repairs: 1 }))).toBe(
+      GOAL_LOOP_COPY.round.takenOff,
+    )
   })
 })
 

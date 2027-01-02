@@ -16,6 +16,7 @@ import {
   goalDay,
   goalDuration,
   goalNumber,
+  goalRoundRepairs,
   goalRoundTried,
   goalSentence,
   goalStamp,
@@ -100,11 +101,15 @@ function listedRounds(loop: Pick<GoalLoopView, 'rounds'>): ListedRound[] {
   ].sort((a, b) => a.n - b.n)
 }
 
-const roundLine = (round: GoalRoundView): string =>
-  COPY.rounds.line(
-    round.n,
+function roundLine(round: GoalRoundView): string {
+  const { line, repairing } = COPY.rounds
+  const name = COPY.roundName(round.n)
+  const repairs = goalRoundRepairs(round)
+  return line(
+    repairs ? repairing(name, repairs) : name,
     round.paused && !round.result ? COPY.paused.at(goalPausedStep(round)) : round.why,
   )
+}
 
 /** Where the paused round of a loop stands and that it goes on from there, or that nothing kept was lost. */
 function whatIsKept(loop: GoalLoopView): string {
@@ -523,7 +528,23 @@ const mayBeComingIn = ({ rounds, state, waits, work }: GoalLoopView): boolean =>
   return !isOwnFault && (state === 'working' || isHeldUp)
 }
 
-/** How a round goes on that stands still, or whether one that ended was taken off or is in the project. */
+/** By how much a round that was dropped for what it broke had repaired more than that; 0 for any other. */
+const gainOf = ({ result, cause, commit, repaired, lost }: GoalRoundView): number =>
+  result === 'dropped' && cause === 'damage' && commit
+    ? Math.max(0, repaired.length - lost.length)
+    : 0
+
+/** What becomes of the work of a round that was taken off. */
+function takenOffNote({ rounds }: GoalLoopView, round: GoalRoundView): string {
+  const { repairedBy, mayBeRepaired, passedOver, takenOff } = COPY.round
+  const repair = rounds.filter(({ repairs }) => repairs === round.n).pop()
+  if (repair) return repairedBy(COPY.roundName(repair.n))
+  const before = rounds.find(({ n }) => n === round.repairs)
+  if (gainOf(round) <= (before ? gainOf(before) : 0)) return takenOff
+  return round.passedOver ? passedOver(round.passedOver) : mayBeRepaired
+}
+
+/** How a round goes on that stands still, or whether one that ended was taken off, is gone on from, or is in the project. */
 function noteOf(loop: GoalLoopView, round: GoalRoundView): string {
   const { round: words, paused: ofPaused } = COPY
   const paused = goalPausedRound({ rounds: [round] })
@@ -533,7 +554,7 @@ function noteOf(loop: GoalLoopView, round: GoalRoundView): string {
     return when ? ofPaused.note(goalPausedStep(paused), when) : ofPaused.kept
   }
   if (round.result === 'void' && round.cause === 'rejected') return ofPaused.ended
-  if (round.result !== 'kept') return words.takenOff
+  if (round.result !== 'kept') return takenOffNote(loop, round)
   if (round.broughtIn) return words.signedOff
   return mayBeComingIn(loop) ? words.kept : words.keptOnly
 }
@@ -570,6 +591,15 @@ export function goalRoundPanel(
     resultLabel: view.label,
     tone: view.tone,
     meta: `${loop.name} · ${goalStamp(endOf(round))}`,
+    ...(round.repairs === undefined
+      ? {}
+      : {
+          repairs: {
+            lead: COPY.repairs.lead,
+            name: COPY.repairs.name(round.repairs),
+            n: round.repairs,
+          },
+        }),
     measure: loop.measure,
     number:
       round.after === undefined
